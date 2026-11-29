@@ -22,7 +22,7 @@ Cadrage rédigé (note v1.2). En attente : relecture de la note par les deux cof
 - Anglophone après SVT, logiciel traduisible dès le départ (D-021).
 - Budget < 1 M FCFA avant revenus ; dépenses calées sur les premiers paiements (D-022).
 - Équipe : porteur = simulateur seul, cofondatrice = tout le reste (relevé, prix, démos…) ; école d'appui dirigée par un proche (D-023).
-- Cofondatrice associée et co-décisionnaire : décisions importantes d'un commun accord, tests, validation avant toute diffusion externe ; entreprise Trigenys (Trigenys Group) porte le projet ; SARLU à revoir (deux associés) (D-027).
+- Cofondatrice associée et co-décisionnaire : décisions importantes d'un commun accord, tests, validation avant toute diffusion externe ; entreprise Trigenys (Trigenys Group) porte le projet ; SARLU à revoir (deux associés) : réponse attendue de la cofondatrice, qui détient les décisions de Trigenys sur le positionnement (D-027).
 - Planning réaliste ~8 h/semaine, remplace D-018 (D-024).
 - 10 expériences E1-E10 ; démo de juin E5 + E3 (+ E8) ; 6e-5e à confirmer (D-025).
 - Étude tarifaire : entretiens de 5-10 directeurs, règle des 60 % (D-026).

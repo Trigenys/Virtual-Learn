@@ -35,7 +35,7 @@ Format : identifiant · date · décision · raison.
 
 ## Points de cadrage restants
 À trancher d'un commun accord par les deux cofondateurs (D-027 ; détail : `docs/note-de-cadrage.md` § 12) :
-1. Structure juridique : forme (SARL à deux associés plutôt que SARLU), rattachement à Trigenys, date de création et entité qui facture le premier pilote (D-020 / D-022 / D-027).
+1. Structure juridique : forme (SARL à deux associés plutôt que SARLU), rattachement à Trigenys, date de création et entité qui facture le premier pilote (D-020 / D-022 / D-027). Réponse attendue de la cofondatrice, qui détient les décisions déjà prises par Trigenys sur son positionnement d'entreprise.
 2. Support de démonstration pour le test des prix de décembre 2026 (D-026).
 3. Application de la règle des 60 % tranche par tranche (D-026).
 4. Périmètre du POC minimal : mode classe 2 PC et test Android (D-015 / D-024).

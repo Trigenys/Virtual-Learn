@@ -133,7 +133,7 @@ Attendus du terrain :
 
 À trancher d'un commun accord par les cofondateurs :
 
-5. Structure juridique : forme (SARL à deux associés plutôt que SARLU), rattachement à Trigenys, date de création et entité qui facture le premier pilote (D-020, D-022, D-027).
+5. Structure juridique : forme (SARL à deux associés plutôt que SARLU), rattachement à Trigenys, date de création et entité qui facture le premier pilote (D-020, D-022, D-027). Réponse attendue de la cofondatrice, qui détient les décisions déjà prises par Trigenys sur son positionnement.
 6. Support montré aux directeurs en décembre 2026 lors du test des prix, avant tout prototype (maquette, vidéo ?).
 7. Application de la règle des 60 % tranche par tranche (nombre minimal d'avis par tranche, arrondi).
 8. Périmètre du POC minimal : maintien ou non du mode classe 2 PC et du test Android.

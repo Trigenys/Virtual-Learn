@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Virtual Learn — Note de cadrage</title>
+<meta name="author" content="Virtual Learn">
+<style>
+  @page { size: A4; margin: 18mm 17mm 18mm 17mm;
+    @bottom-left { content: "Virtual Learn · Note de cadrage v1.1 · Confidentiel"; font: 7.5pt "Segoe UI", sans-serif; color: #66717f; }
+    @bottom-right { content: counter(page) " / " counter(pages); font: 7.5pt "Segoe UI", sans-serif; color: #66717f; }
+  }
+  @page :first { margin: 0; @bottom-left { content: none; } @bottom-right { content: none; } }
+
+  :root { --ink:#1d2733; --muted:#5d6b7c; --line:#dde3ea; --brand:#0f4c5c; --brand2:#1b7a8c; --soft:#eef5f6; --accent:#e0a526; --accentsoft:#fdf5e2; --red:#b5483a; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin:0; font-family:"Segoe UI", Calibri, sans-serif; font-size:9.8pt; line-height:1.5; color:var(--ink); }
+  h1,h2,h3 { font-family: Cambria, Georgia, serif; color:var(--brand); margin:0; }
+  h2 { font-size:17pt; margin:0 0 3mm; display:flex; align-items:baseline; gap:3mm; }
+  h2 .n { font-family:"Segoe UI",sans-serif; font-size:10pt; font-weight:700; color:#fff; background:var(--brand2); border-radius:50%; width:7mm; height:7mm; display:inline-flex; align-items:center; justify-content:center; flex:none; transform:translateY(-1mm); }
+  h3 { font-size:11.5pt; margin:4mm 0 1.5mm; }
+  p { margin:0 0 2mm; }
+  ul { margin:0 0 2mm; padding-left:4.5mm; }
+  li { margin-bottom:1mm; }
+  .lead { font-size:11pt; color:var(--muted); margin-bottom:4mm; }
+  .ref { font-size:7.5pt; color:#66717f; white-space:nowrap; }
+  section { margin-bottom:6mm; break-inside:auto; }
+  .page { break-before: page; }
+  .keep { break-inside: avoid; }
+
+  /* Couverture */
+  .cover { height:297mm; background:linear-gradient(160deg,#0f4c5c 0%,#155f70 55%,#1b7a8c 100%); color:#fff; padding:30mm 22mm 22mm; display:flex; flex-direction:column; position:relative; overflow:hidden; }
+  .cover .tag { font-size:9pt; letter-spacing:.25em; text-transform:uppercase; opacity:.75; }
+  .cover h1 { color:#fff; font-size:44pt; line-height:1.05; margin:10mm 0 4mm; }
+  .cover .sub { font-size:15pt; font-family:Cambria,Georgia,serif; opacity:.92; max-width:140mm; }
+  .cover .promise { margin-top:16mm; border-top:1px solid rgba(255,255,255,.35); padding-top:5mm; font-size:12pt; max-width:135mm; opacity:.95; }
+  .cover .meta { margin-top:auto; display:flex; gap:12mm; font-size:9pt; border-top:1px solid rgba(255,255,255,.3); padding-top:6mm; }
+  .cover .meta b { display:block; font-size:7.5pt; letter-spacing:.15em; text-transform:uppercase; opacity:.65; font-weight:600; margin-bottom:1mm; }
+  .cover .conf { position:absolute; top:22mm; right:22mm; font-size:8pt; letter-spacing:.15em; text-transform:uppercase; border:1px solid rgba(255,255,255,.5); padding:1.5mm 3mm; border-radius:2mm; }
+  .cover svg.deco { position:absolute; right:-25mm; bottom:45mm; width:150mm; opacity:.10; }
+
+  /* Chiffres clés */
+  .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:3mm; margin:3mm 0 5mm; }
+  .kpi { background:var(--soft); border-radius:2.5mm; padding:3.5mm 3mm; }
+  .kpi .v { font-family:Cambria,Georgia,serif; font-size:20pt; color:var(--brand); line-height:1.1; font-weight:700; }
+  .kpi .l { font-size:8.3pt; color:var(--muted); line-height:1.35; margin-top:1mm; }
+
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:4mm; }
+  .grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:3mm; }
+  .card { border:1px solid var(--line); border-radius:2.5mm; padding:3.5mm 4mm; break-inside:avoid; }
+  .card h3 { margin:0 0 1.5mm; font-size:9.8pt; color:var(--brand); }
+  .card.soft { background:var(--soft); border-color:transparent; }
+  .card.warn { background:var(--accentsoft); border-color:#f0d58f; }
+  .callout { background:var(--accentsoft); border:1px solid #f0d58f; padding:3mm 4mm; border-radius:2mm; margin:3mm 0; break-inside:avoid; }
+  .callout b:first-child { color:#8a6210; }
+
+  /* Tableaux */
+  table { width:100%; border-collapse:collapse; margin:2mm 0 3mm; font-size:9.2pt; break-inside:avoid; }
+  th { text-align:left; font-size:8pt; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); font-weight:600; border-bottom:1.5px solid var(--brand); padding:1.8mm 2mm; }
+  td { border-bottom:1px solid var(--line); padding:2mm; vertical-align:top; }
+  td.big { font-family:Cambria,Georgia,serif; font-size:12pt; color:var(--brand); font-weight:700; white-space:nowrap; }
+
+  /* Inclus / exclu */
+  .scope .card h3 { display:flex; align-items:center; gap:2mm; }
+  .dot { width:2.6mm; height:2.6mm; border-radius:50%; display:inline-block; flex:none; }
+  .ok { background:#2f8f5b; } .no { background:#b8c0ca; }
+  .scope ul { list-style:none; padding:0; }
+  .scope li { padding-left:4mm; position:relative; }
+  .scope .in li::before { content:"✓"; position:absolute; left:0; color:#2f8f5b; font-weight:700; }
+  .scope .out li::before { content:"–"; position:absolute; left:0; color:#66717f; }
+  .scope .out li span { color:var(--muted); font-size:8.5pt; }
+
+  /* Expériences */
+  .levels { display:grid; grid-template-columns:repeat(4,1fr); gap:2.5mm; }
+  .lvl { border-radius:2.5mm; overflow:hidden; border:1px solid var(--line); break-inside:avoid; }
+  .lvl .hd { background:var(--brand); color:#fff; padding:2mm 3mm; font-weight:700; font-size:10pt; display:flex; justify-content:space-between; align-items:center; }
+  .lvl .hd small { font-weight:400; font-size:7.5pt; opacity:.85; }
+  .lvl.tbc .hd { background:#7f97a0; }
+  .xp { padding:2.2mm 3mm; border-top:1px solid var(--line); font-size:8.8pt; line-height:1.35; }
+  .xp:first-of-type { border-top:none; }
+  .xp b { color:var(--brand); display:block; font-size:8pt; }
+  .xp.demo { background:var(--accentsoft); }
+  .legend { font-size:8pt; color:var(--muted); margin-top:2mm; display:flex; gap:5mm; }
+  .sw { display:inline-block; width:3mm; height:3mm; border-radius:.6mm; vertical-align:-0.4mm; margin-right:1mm; }
+
+  /* Flux POC */
+  .flow { display:flex; align-items:stretch; gap:0; margin:3mm 0; }
+  .flow .st { flex:1; background:var(--soft); padding:3mm; border-radius:2mm; font-size:8.8pt; }
+  .flow .st b { display:block; color:var(--brand); font-size:9.5pt; margin-bottom:.8mm; }
+  .flow .ar { width:6mm; display:flex; align-items:center; justify-content:center; color:var(--brand2); font-size:13pt; }
+
+  /* Entonnoir */
+  .funnel { display:flex; flex-direction:column; align-items:center; gap:1.5mm; margin:2mm 0; }
+  .funnel div { color:#fff; text-align:center; padding:2mm; border-radius:1.5mm; font-size:9pt; }
+  .funnel div b { font-family:Cambria,Georgia,serif; font-size:13pt; margin-right:1.5mm; }
+
+  /* Planning */
+  .tl { position:relative; margin:3mm 0 2mm; padding-left:6mm; }
+  .tl::before { content:""; position:absolute; left:1.6mm; top:1mm; bottom:1mm; width:.7mm; background:var(--line); }
+  .ev { position:relative; display:grid; grid-template-columns:31mm 1fr; gap:3mm; padding:1.6mm 0; break-inside:avoid; }
+  .ev::before { content:""; position:absolute; left:-5.6mm; top:2.7mm; width:2.8mm; height:2.8mm; border-radius:50%; background:#fff; border:.7mm solid var(--brand2); }
+  .ev .d { font-weight:700; color:var(--brand); font-size:9.2pt; }
+  .ev.ms::before { background:var(--accent); border-color:var(--accent); width:3.6mm; height:3.6mm; left:-6mm; top:2.3mm; }
+  .ev.ms .what { font-weight:600; }
+  .ev.later .d, .ev.later .what { color:var(--muted); }
+  .pill { display:inline-block; background:var(--accent); color:#3d2a00; font-size:7.5pt; font-weight:700; padding:.3mm 2mm; border-radius:3mm; margin-left:1.5mm; vertical-align:.3mm; }
+
+  /* Points ouverts */
+  .q { display:flex; gap:3mm; padding:2.2mm 0; border-bottom:1px solid var(--line); break-inside:avoid; }
+  .q .num { flex:none; width:6mm; height:6mm; border-radius:50%; background:var(--soft); color:var(--brand); font-weight:700; display:flex; align-items:center; justify-content:center; font-size:8.5pt; }
+  .q.dec .num { background:var(--accent); color:#3d2a00; }
+  .q small { color:var(--muted); display:block; }
+
+  .summary-box { border:1.5px solid var(--brand); border-radius:3mm; padding:4mm 5mm; margin-top:4mm; break-inside:avoid; }
+  .summary-box h3 { margin-top:0; }
+  .foot { font-size:8pt; color:var(--muted); margin-top:5mm; border-top:1px solid var(--line); padding-top:2mm; }
+</style>
+</head>
+<body>
+
+<!-- COUVERTURE -->
+<div class="cover">
+  <svg class="deco" viewBox="0 0 200 200" fill="none" stroke="#fff" stroke-width="3">
+    <path d="M75 20h50M85 20v55L40 160a12 12 0 0 0 11 18h98a12 12 0 0 0 11-18L115 75V20"/>
+    <path d="M58 125h84"/><circle cx="90" cy="145" r="6"/><circle cx="115" cy="155" r="4"/><circle cx="105" cy="132" r="3"/>
+  </svg>
+  <div class="conf">Confidentiel</div>
+  <div class="tag">Note de cadrage</div>
+  <h1>Virtual Learn</h1>
+  <div class="sub">Le laboratoire virtuel de sciences pour les collèges du Cameroun</div>
+  <div class="promise">Faire les travaux pratiques de physique-chimie du programme officiel, en classe, sur les PC déjà présents dans les écoles, sans matériel, sans réactifs et sans internet.</div>
+  <div class="meta">
+    <div><b>Version</b>1.1</div>
+    <div><b>Date</b>29 novembre 2026</div>
+    <div><b>Statut</b>À relire par le porteur et le 2e développeur</div>
+    <div><b>Référence</b>Décisions D-001 à D-026</div>
+  </div>
+</div>
+
+<!-- L'ESSENTIEL -->
+<section class="page">
+  <h2>L'essentiel en une page</h2>
+  <p class="lead">Un logiciel de TP virtuels de PCT pour le collège (6e à 3e), vendu aux établissements sous forme de licence annuelle. Il tourne hors ligne sur les PC modestes des écoles, et l'enseignant pilote toute la classe depuis son poste.</p>
+
+  <div class="kpis">
+    <div class="kpi"><div class="v">10</div><div class="l">expériences du programme en V1, de la 6e à la 3e</div></div>
+    <div class="kpi"><div class="v">Sept. 2027</div><div class="l">lancement de la V1, avec 4-5 expériences</div></div>
+    <div class="kpi"><div class="v">PC 2014</div><div class="l">4 Go de RAM, sans internet : la machine de référence</div></div>
+    <div class="kpi"><div class="v">&lt; 1 M</div><div class="l">FCFA de budget avant les premiers revenus</div></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card soft">
+      <h3>Pour qui</h3>
+      Les collèges privés de Yaoundé et Douala d'abord : l'établissement paie, l'enseignant de PCT l'utilise. Un abonnement élève viendra ensuite, en offre secondaire.
+    </div>
+    <div class="card soft">
+      <h3>Pourquoi ça peut marcher</h3>
+      Les écoles manquent de matériel et de réactifs, mais beaucoup ont une salle informatique. Le produit colle aux activités officielles et fonctionne là où internet manque.
+    </div>
+    <div class="card soft">
+      <h3>Comment on le construit</h3>
+      Le porteur développe le simulateur (~8 h/semaine), le second développeur prend tout le reste (~4 h/semaine). Le moteur 3D sera choisi fin février 2027, à l'issue d'un POC.
+    </div>
+    <div class="card soft">
+      <h3>Comment on le vend</h3>
+      Démonstrations groupées, puis un pilote d'un trimestre à -50 % qui bascule automatiquement en payant. Objectif : au moins 6 écoles payantes en janvier 2028.
+    </div>
+  </div>
+
+  <div class="summary-box">
+    <h3>Ce qu'on attend des lecteurs</h3>
+    <ul>
+      <li><b>Relire</b> la note et signaler tout désaccord ou oubli.</li>
+      <li><b>Trancher les 4 points</b> réservés au porteur (page « Points encore ouverts ») : création de la SARLU, support de démo de décembre, règle des 60 %, périmètre du POC.</li>
+      <li><b>Lancer le terrain en décembre 2026</b> : relevé des PC, entretiens de prix, agrément MINESEC, validation des expériences 6e-5e.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 1-2 OBJET ET PERIMETRE -->
+<section class="page">
+  <h2><span class="n">1</span>Ce que fait Virtual Learn</h2>
+  <p>Un laboratoire virtuel de sciences expérimentales pour le secondaire camerounais (sous-système francophone, programmes MINESEC). Il permet de réaliser en classe, sur les PC existants, des travaux pratiques du programme sans matériel ni réactifs.</p>
+  <div class="grid2">
+    <div class="card"><h3>Clients</h3>Les établissements (collèges privés en priorité), qui paient une licence annuelle. Les élèves indépendants en offre secondaire. <span class="ref">D-002 à D-005, D-019</span></div>
+    <div class="card"><h3>Promesse</h3>Un labo fluide et réaliste sur des PC modestes, utilisable sans internet, aligné sur les activités expérimentales officielles. <span class="ref">D-007, D-012, D-025</span></div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="n">2</span>Périmètre de la V1</h2>
+  <div class="grid2 scope">
+    <div class="card in"><h3><span class="dot ok"></span>Dans la V1</h3>
+      <ul>
+        <li>PCT, collège complet (6e à 3e)</li>
+        <li>10 expériences (2 / 2 / 3 / 3 par niveau)</li>
+        <li>Version PC Windows, hors ligne</li>
+        <li>Mode classe en réseau local</li>
+        <li>Compte rendu de TP, tableau de bord enseignant</li>
+      </ul>
+    </div>
+    <div class="card out"><h3><span class="dot no"></span>Plus tard</h3>
+      <ul>
+        <li>SVT <span>(2029)</span>, lycée</li>
+        <li>Mobile et web <span>(2e semestre 2028)</span></li>
+        <li>Paiement en ligne des élèves</li>
+        <li>Sous-système anglophone <span>(après la SVT)</span></li>
+        <li>Devoirs à la maison, suivi parents</li>
+      </ul>
+    </div>
+  </div>
+  <div class="callout"><b>Livraison progressive.</b> Lancement en septembre 2027 avec 4-5 expériences, mode classe complet en octobre 2027, les 10 expériences vers mars 2028 par mises à jour. Le logiciel est traduisible dès le départ (textes dans des fichiers de langue). <span class="ref">D-011, D-013, D-016, D-021, D-024</span></div>
+</section>
+
+<!-- 3 EXPERIENCES -->
+<section>
+  <h2><span class="n">3</span>Les 10 expériences</h2>
+  <div class="levels">
+    <div class="lvl tbc"><div class="hd">6e <small>à confirmer</small></div>
+      <div class="xp"><b>E1</b>Changements d'état (températures de fusion et d'ébullition)</div>
+      <div class="xp"><b>E2</b>Circuit simple (conducteurs / isolants)</div>
+    </div>
+    <div class="lvl tbc"><div class="hd">5e <small>à confirmer</small></div>
+      <div class="xp demo"><b>E3</b>Masse volumique (balance + éprouvette)</div>
+      <div class="xp"><b>E4</b>Combustions du carbone et du fer (CO₂ du carbone identifié à l'eau de chaux)</div>
+    </div>
+    <div class="lvl"><div class="hd">4e</div>
+      <div class="xp demo"><b>E5 · expérience du POC</b>Intensité et tension au multimètre</div>
+      <div class="xp"><b>E6</b>Résistance, loi d'Ohm</div>
+      <div class="xp"><b>E7</b>Poids au dynamomètre, poussée d'Archimède</div>
+    </div>
+    <div class="lvl"><div class="hd">3e <small>BEPC</small></div>
+      <div class="xp demo"><b>E8 · si le temps le permet</b>Tests d'identification des ions</div>
+      <div class="xp"><b>E9</b>pH, réaction acide-base</div>
+      <div class="xp"><b>E10</b>Installation domestique (simple allumage, va-et-vient)</div>
+    </div>
+  </div>
+  <div class="legend"><span><span class="sw" style="background:var(--accentsoft);border:1px solid #f0d58f"></span>Démo de juin 2027</span><span><span class="sw" style="background:#7f97a0"></span>Niveau à valider par l'enseignant référent</span></div>
+  <p style="margin-top:2.5mm;font-size:9pt">Les expériences de 4e-3e viennent des progressions harmonisées PCT 2021-2022 ; celles de 6e-5e sont à valider avec l'enseignant référent (<a href="avis-enseignant-experiences.pdf">fiche d'avis</a>), sans changer la répartition. Chaque expérience fait l'objet d'une fiche validée avant tout développement. <span class="ref">D-001, D-025</span></p>
+</section>
+
+<!-- 4 EXIGENCES -->
+<section class="page">
+  <h2><span class="n">4</span>Exigences produit</h2>
+  <h3>Le PC de référence <span class="ref">D-012</span></h3>
+  <table>
+    <tr><th style="width:32%">Élément</th><th>Exigence</th></tr>
+    <tr><td>Système</td><td>Windows 10 64 bits. Windows 7 non supporté, sous réserve du relevé terrain (<a href="fiche-releve-pc.md">fiche de relevé</a>)</td></tr>
+    <tr><td>Processeur et mémoire</td><td>Double cœur ~2014 (Core i3 / Pentium de 4e génération), 4 Go de RAM</td></tr>
+    <tr><td>Graphique et écran</td><td>GPU intégré Intel HD 4000 ou supérieur, écran 1366×768</td></tr>
+    <tr><td>Performance</td><td>30 i/s en expérience, installation &lt; 2 Go, fonctionnement hors ligne</td></tr>
+    <tr><td>Qualité</td><td>Deux niveaux de qualité automatiques, résultats scientifiques identiques</td></tr>
+  </table>
+
+  <h3>Le mode classe en réseau local <span class="ref">D-013</span></h3>
+  <div class="grid3">
+    <div class="card"><h3>Chaque PC élève</h3>Calcule sa propre expérience. Groupes de 2-3 élèves par PC.</div>
+    <div class="card"><h3>Le poste enseignant</h3>Lance le TP, bloque les écrans, suit l'avancement, projette, ramasse les comptes rendus.</div>
+    <div class="card"><h3>Sans réseau</h3>PC autonomes, comptes rendus récupérés par clé USB.</div>
+  </div>
+  <p style="margin-top:2.5mm">Découverte automatique du poste enseignant, aucun internet requis. La licence est vérifiée à l'installation puis périodiquement (mécanisme à définir en conception).</p>
+
+  <h3>Mobile et web, après la V1 <span class="ref">D-014</span></h3>
+  <p>Calcul local, pas de streaming. Android 8+ et 3 Go de RAM. Expériences téléchargées une à une (~20-50 Mo), utilisables hors ligne. Version web pour les PC personnels.</p>
+</section>
+
+<!-- 5 TECHNIQUE -->
+<section>
+  <h2><span class="n">5</span>Choix technique <span class="ref">D-015, D-024</span></h2>
+  <p>Le moteur 3D n'est pas encore choisi : on le décide sur preuve, avec un POC comparatif en janvier-février 2027.</p>
+  <div class="flow keep">
+    <div class="st"><b>1. Construire</b>L'expérience E5 (circuit + multimètre + incertitude) en Babylon.js et en Unity, en version minimale</div>
+    <div class="ar">→</div>
+    <div class="st"><b>2. Mesurer</b>Sur le PC d'école le plus ancien : 30 i/s, chargement &lt; 15 s, installation &lt; 2 Go, aucun plantage en 30 min</div>
+    <div class="ar">→</div>
+    <div class="st"><b>3. Faire juger</b>Test à l'aveugle « labo ou jeu ? » auprès de 3-5 enseignants, et temps de développement réel</div>
+    <div class="ar">→</div>
+    <div class="st" style="background:var(--accentsoft)"><b>4. Décider</b>À résultats proches : Babylon.js. Unity s'il est nettement plus réaliste ou fluide. Godot écarté.</div>
+  </div>
+  <ul>
+    <li><b>Architecture imposée</b> : moteur scientifique séparé du rendu et couvert par des tests automatiques ; expériences décrites en données ; packs téléchargeables.</li>
+    <li><b>Outils</b> : Blender piloté par script / MCP for Blender ; Unity en mode batch + scripts éditeur, MCP for Unity si Unity est retenu.</li>
+    <li><b>À confirmer</b> : maintien, dans le POC minimal, du mode classe sur 2 PC et du test sur Android bas de gamme prévus par D-015.</li>
+  </ul>
+</section>
+
+<!-- 6 OFFRE -->
+<section class="page">
+  <h2><span class="n">6</span>Offre et tarifs</h2>
+  <div class="grid2">
+    <div class="card soft"><h3>Licence établissement</h3>Tout ce qui sert à faire cours : mode classe, tableau de bord et export des notes, installation multi-PC, rendu PC complet, comptes élèves pour la maison (avec le mobile/web, 2e semestre 2028). <span class="ref">D-016</span></div>
+    <div class="card"><h3>Abonnement élève</h3>La révision individuelle : un compte, un appareil, rendu allégé. ≈ 1 000 FCFA/mois ou 6 000 FCFA/an, avec le mobile/web (2e semestre 2028).</div>
+  </div>
+  <h3>Grille provisoire, pack PCT collège <span class="ref">D-017</span></h3>
+  <table>
+    <tr><th>Effectif de l'établissement</th><th>Forfait annuel HT</th><th>1re année pilote (-50 %)</th></tr>
+    <tr><td>Moins de 300 élèves</td><td class="big">≈ 300 000 FCFA</td><td>≈ 150 000 FCFA</td></tr>
+    <tr><td>300 à 800 élèves</td><td class="big">≈ 600 000 FCFA</td><td>≈ 300 000 FCFA</td></tr>
+    <tr><td>Plus de 800 élèves</td><td class="big">≈ 900 000 FCFA</td><td>≈ 450 000 FCFA</td></tr>
+  </table>
+  <ul>
+    <li><b>Lancement</b> : -50 % la 1re année pour 5-10 écoles pilotes, contre retour et recommandation. <span class="ref">D-017, D-019</span></li>
+    <li><b>Encaissement V1</b> : facture, virement ou Mobile Money + code d'activation.</li>
+  </ul>
+  <div class="callout"><b>Ces prix seront testés avant d'être fixés.</b> Entretiens avec 5-10 directeurs (<a href="fiche-entretien-directeur.pdf">fiche d'entretien</a>) : une tranche est maintenue si au moins 60 % des directeurs interrogés (6 sur 10) la jugent acceptable ou bon marché ; sinon la grille est corrigée. <span class="ref">D-026</span></div>
+</section>
+
+<!-- 7 COMMERCIAL -->
+<section>
+  <h2><span class="n">7</span>Stratégie commerciale <span class="ref">D-019</span></h2>
+  <div class="grid2">
+    <div>
+      <ul>
+        <li><b>Cible</b> : collèges privés de Yaoundé et Douala ; la démo s'adresse à l'enseignant de PCT.</li>
+        <li><b>Prospection</b> : démonstrations groupées (fédérations, animations pédagogiques, écoles pilotes hôtes), visites individuelles pour conclure.</li>
+        <li><b>Pilote d'un trimestre</b> sous convention : prix de 1re année fixé d'avance, objectifs chiffrés, passage automatique en payant.</li>
+        <li><b>Leviers</b> : « frais de labo virtuel » intégrés à la scolarité, remise sur contrat de 2-3 ans, caution d'inspecteurs pédagogiques, positionnement en complément de l'initiative MINESEC.</li>
+        <li><b>Règle</b> : signer une école coûte moins d'un tiers de son revenu de 1re année. L'abonnement élève n'entre pas dans les prévisions.</li>
+      </ul>
+    </div>
+    <div class="card keep">
+      <h3>Objectifs</h3>
+      <div class="funnel">
+        <div style="width:100%;background:var(--brand)"><b>20</b>collèges en démo groupée · juin 2027</div>
+        <div style="width:78%;background:var(--brand2)"><b>10</b>écoles pilotes</div>
+        <div style="width:56%;background:var(--accent);color:#3d2a00"><b>≥ 6</b>écoles payantes · janv. 2028</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 8 JURIDIQUE -->
+<section class="page">
+  <h2><span class="n">8</span>Cadre juridique et données <span class="ref">D-020, D-022</span></h2>
+  <div class="grid2">
+    <div class="card"><h3>Société et fiscalité</h3>
+      <ul>
+        <li>SARLU (OHADA) créée via le CFCE avant juin 2027, financée par les premiers paiements des pilotes : calendrier à concilier (point 5).</li>
+        <li>Prix affichés HT ; TVA 19,25 % au-delà du seuil ; aucune exonération supposée.</li>
+        <li>À vérifier dès décembre 2026 : agrément MINESEC « prestataire de services informatiques ».</li>
+      </ul>
+    </div>
+    <div class="card"><h3>Données personnelles (loi 2024/017)</h3>
+      <ul>
+        <li>Le mode classe n'envoie aucune donnée élève : noms stockés sur les PC de l'école, licence vérifiée par identifiant d'école.</li>
+        <li>L'école est responsable du traitement. L'abonnement élève est ouvert par le parent.</li>
+        <li>Aucune donnée élève hors du Cameroun sans autorisation de l'APDP.</li>
+      </ul>
+    </div>
+  </div>
+  <h3>Contrats</h3>
+  <p>Écoles vérifiées dans le répertoire MINESEC, paiement par trimestre d'avance, clause de résiliation ; CGV publiées ; cessions de droits de l'enseignant référent et des prestataires ; registre des licences 3D ; ni copie de manuels ni logos de marques réelles.</p>
+  <div class="grid2" style="margin-top:2mm">
+    <div class="card soft"><h3>Avant juin 2027</h3>Consultation juridique ciblée sur les contrats.</div>
+    <div class="card soft"><h3>Après les premiers revenus</h3>Relecture complète par un juriste camerounais ; marque OAPI (classes 9 et 41, ~600-800 k FCFA, après une recherche d'antériorité gratuite).</div>
+  </div>
+</section>
+
+<!-- 9 ORGANISATION -->
+<section>
+  <h2><span class="n">9</span>Équipe et budget</h2>
+  <div class="grid3">
+    <div class="card"><h3>Le porteur · ~8 h/semaine</h3>Développe seul le simulateur. <span class="ref">D-023, D-024</span></div>
+    <div class="card"><h3>Le 2e développeur · ~4 h/semaine</h3>Tout le reste : relevé, démos, prospection, administratif, licences, installateur, site.</div>
+    <div class="card"><h3>L'école d'appui</h3>Dirigée par un proche du porteur : relevé, tests et pilote. Son principal introduit l'enseignant PCT référent (rémunéré par commission sur les écoles qu'il apporte) et d'autres chefs d'établissement. <span class="ref">D-022, D-023</span></div>
+  </div>
+  <div class="callout"><b>Budget : moins de 1 M FCFA avant les premiers revenus</b>, dont ~300-400 k FCFA de déplacements, démos et consultation juridique ciblée. Outils et ressources gratuits (moteurs, Blender, modèles 3D CC0). Toute autre dépense attend les paiements des pilotes. <span class="ref">D-022</span></div>
+</section>
+
+<!-- 10 PLANNING -->
+<section class="page">
+  <h2><span class="n">10</span>Planning <span class="ref">D-024</span></h2>
+  <div class="tl">
+    <div class="ev"><div class="d">Déc. 2026</div><div class="what">Relevé PC (3-5 écoles), test des prix, 3 fiches d'expérience (E5 en premier), validation des expériences 6e-5e, agrément MINESEC vérifié</div></div>
+    <div class="ev ms"><div class="d">Janv. → fév. 2027</div><div class="what">POC Babylon.js / Unity <span class="pill">Décision moteur fin février</span></div></div>
+    <div class="ev ms"><div class="d">Mars → mai 2027</div><div class="what">Socle (moteur scientifique, rendu, compte rendu) + 2 expériences <span class="pill">Démo prête fin mai</span></div></div>
+    <div class="ev"><div class="d">Juin 2027</div><div class="what">Démos groupées, pilote à l'école d'appui</div></div>
+    <div class="ev"><div class="d">Juil. → août 2027</div><div class="what">3e et 4e expériences développées, licences, installateur</div></div>
+    <div class="ev ms"><div class="d">Sept. 2027</div><div class="what">Lancement de la V1 avec 4-5 expériences <span class="pill">Lancement</span></div></div>
+    <div class="ev"><div class="d">Oct. 2027</div><div class="what">Mode classe LAN complet</div></div>
+    <div class="ev"><div class="d">Oct. 2027 → mars 2028</div><div class="what">~1 expérience par mois jusqu'aux 10</div></div>
+    <div class="ev later"><div class="d">2e sem. 2028</div><div class="what">Mobile / web + paiement élèves</div></div>
+    <div class="ev later"><div class="d">2029</div><div class="what">SVT</div></div>
+  </div>
+  <div class="callout"><b>Règle de pilotage.</b> Point d'étape chaque fin de mois. En cas de retard supérieur à un mois, on réduit le contenu, jamais la qualité. Marge de 20 % intégrée.</div>
+</section>
+
+<!-- 11 RISQUES -->
+<section>
+  <h2><span class="n">11</span>Risques principaux</h2>
+  <table>
+    <tr><th style="width:40%">Risque</th><th>Parade</th></tr>
+    <tr><td>Parc PC plus ancien que prévu (Windows 7, &lt; 4 Go)</td><td>Relevé terrain avant le POC ; configuration minimale confirmée ou ajustée sur ses résultats</td></tr>
+    <tr><td>Rendu jugé « jeu » plutôt que « labo »</td><td>Test à l'aveugle avec des enseignants dans le POC</td></tr>
+    <tr><td>Retard dû au temps disponible limité</td><td>Démo et lancement sur un contenu réduit ; expériences ajoutées par mises à jour</td></tr>
+    <tr><td>Prix refusés par les directeurs</td><td>Entretiens de prix avant le lancement, règle de décision D-026</td></tr>
+    <tr><td>Pilotes gratuits non convertis</td><td>Pilote à -50 % sous convention, passage automatique en payant</td></tr>
+    <tr><td>Non-conformité réglementaire (données, agrément)</td><td>Aucune donnée élève hors des écoles en V1 ; vérification de l'agrément en décembre 2026 ; consultation juridique ciblée avant juin 2027</td></tr>
+    <tr><td>Concurrence (simulations MINESEC, EcoVirtual Lab)</td><td>Veille ; positionnement en complément ; fonctionnement hors ligne sur PC modestes</td></tr>
+  </table>
+</section>
+
+<!-- 12 POINTS OUVERTS -->
+<section class="page">
+  <h2><span class="n">12</span>Points encore ouverts</h2>
+  <div class="grid2">
+    <div>
+      <h3 style="margin-top:0">Attendus du terrain · décembre 2026</h3>
+      <div class="q"><div class="num">1</div><div><b>Relevé PC</b><small>Confirmation de la configuration minimale (dont le couple CPU / GPU) et de l'exclusion de Windows 7.</small></div></div>
+      <div class="q"><div class="num">2</div><div><b>Expériences 6e-5e</b><small>Validation par l'enseignant référent ; place de la PCT en 6e-5e (matière « Sciences » ?).</small></div></div>
+      <div class="q"><div class="num">3</div><div><b>Entretiens de prix</b><small>Grille D-017 confirmée ou corrigée.</small></div></div>
+      <div class="q"><div class="num">4</div><div><b>Agrément MINESEC</b><small>Requis ou non.</small></div></div>
+    </div>
+    <div>
+      <h3 style="margin-top:0">À trancher par le porteur</h3>
+      <div class="q dec"><div class="num">5</div><div><b>SARLU</b><small>Date de création et entité qui facture le premier pilote (D-020 et D-022 divergent).</small></div></div>
+      <div class="q dec"><div class="num">6</div><div><b>Support de démo de décembre</b><small>Ce qu'on montre aux directeurs lors du test des prix, avant tout prototype (maquette, vidéo ?).</small></div></div>
+      <div class="q dec"><div class="num">7</div><div><b>Règle des 60 %</b><small>Application tranche par tranche (nombre minimal d'avis par tranche, arrondi).</small></div></div>
+      <div class="q dec"><div class="num">8</div><div><b>Périmètre du POC minimal</b><small>Maintien ou non du mode classe 2 PC et du test Android.</small></div></div>
+    </div>
+  </div>
+  <div class="summary-box">
+    <h3>Prochaine étape</h3>
+    Fiche détaillée de l'expérience E5 (base du POC), puis lancement du POC en janvier 2027.
+  </div>
+  <p class="foot">Synthèse des décisions D-001 à D-026. En cas d'écart, le journal des décisions (DECISIONS.md) fait foi.</p>
+</section>
+
+</body>
+</html>

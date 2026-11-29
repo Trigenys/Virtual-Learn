@@ -9,6 +9,7 @@ Laboratoire virtuel de sciences expérimentales pour le secondaire camerounais (
 | Fichier | Rôle |
 |---|---|
 | [docs/note-de-cadrage.md](docs/note-de-cadrage.md) | Synthèse du projet : périmètre, expériences, technique, offre, planning, risques |
+| [docs/note-de-cadrage.pdf](docs/note-de-cadrage.pdf) | Version mise en page de la note, à lire et à diffuser (source : `note-de-cadrage.html`, export PDF via Edge) |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Journal des décisions (fait foi) |
 | [docs/fiche-releve-pc.md](docs/fiche-releve-pc.md) | Relevé du parc informatique des écoles |
 | `docs/avis-enseignant-experiences` (.docx / .pdf) | Validation des 10 expériences par un enseignant de PCT — **confidentiel**, remis à l'enseignant |

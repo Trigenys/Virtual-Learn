@@ -33,6 +33,8 @@ Cadrage rédigé (note v1.1). En attente : relecture de la note par le porteur e
 4. [ ] Relecture de la note par le porteur et le 2e dev + décision sur les 4 points restants ←
 5. [ ] Fiche détaillée de l'expérience E5 (base du POC)
 
+**Hors plan** : faits non vérifiés (liste dans `docs/revues/cadrage.md`), à confirmer par le juriste ou sur le terrain.
+
 **Terrain (2e dev, déc. 2026)** : relevé dans 3-5 écoles avant le POC ; entretiens de prix ; agrément MINESEC ; validation des expériences 6e-5e par l'enseignant référent.
 
 ## Pièges / contexte

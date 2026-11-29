@@ -1,6 +1,8 @@
 # Fiche de relevé : parc informatique des écoles
 
-À remplir dans chaque école visitée (objectif : 3 à 5 écoles), avant le POC.
+**Confidentiel — usage interne.** Fiche remplie conservée hors du dépôt (elle contient des noms et des contacts).
+
+À remplir dans chaque école visitée (objectif : 3 à 5 écoles), avant le POC (D-012, D-024).
 
 ## École
 - Nom, ville, public ou privé :
@@ -15,14 +17,14 @@
 - Internet : aucun / faible / correct :
 - Qui gère les PC (enseignant, technicien, personne) :
 
-## Relevé par PC (au moins 3 PC représentatifs, idéalement le plus ancien)
-Méthode : touche Windows + R, taper `dxdiag`, Entrée. Photographier l'onglet « Système » puis l'onglet « Affichage ».
+## Relevé par PC (au moins 3 PC représentatifs, dont obligatoirement le plus ancien)
+Méthode : touche Windows + R, taper `dxdiag`, Entrée. Photographier l'onglet « Système » puis l'onglet « Affichage ». Le PC le plus ancien (année d'achat, sinon processeur le plus faible) sert de référence au POC (D-015).
 
-| PC | Système (ex. Windows 10 64 bits) | Processeur | Mémoire (RAM) | Carte graphique | Espace disque libre |
-|---|---|---|---|---|---|
-| 1 | | | | | |
-| 2 | | | | | |
-| 3 | | | | | |
+| PC | Année d'achat (approx.) | Système (ex. Windows 10 64 bits) | Processeur | Mémoire (RAM) | Carte graphique | Version DirectX | Résolution d'écran | Espace disque libre | Navigateur et version |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | | | | | | | | | |
+| 2 | | | | | | | | | |
+| 3 | | | | | | | | | |
 
 ## Remarques
 - Logiciels déjà utilisés en sciences (PhET, autres) :

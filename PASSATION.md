@@ -1,11 +1,11 @@
 # Passation — Virtual Learn
 
 ## Objectif en cours
-Cadrage rédigé (note v1.1). En attente : relecture de la note par le porteur et le 2e développeur, puis décision sur les 4 points à trancher (`docs/DECISIONS.md`, « Points de cadrage restants »).
+Cadrage rédigé (note v1.2). En attente : relecture de la note par les deux cofondateurs, puis décision commune sur les 4 points à trancher (`docs/DECISIONS.md`, « Points de cadrage restants »).
 
 ## Fait
-- Journal des décisions : `docs/DECISIONS.md` (D-001 à D-026, contradictions entre décisions annotées).
-- Note de cadrage : `docs/note-de-cadrage.md` (v1.1, contrôlée par deux passes de revue).
+- Journal des décisions : `docs/DECISIONS.md` (D-001 à D-027, contradictions entre décisions annotées).
+- Note de cadrage : `docs/note-de-cadrage.md` (v1.2, contrôlée par deux passes de revue) ; version mise en page à diffuser : `docs/note-de-cadrage.pdf` (8 p., source `note-de-cadrage.html`).
 - Registre des écarts de revue : `docs/revues/cadrage.md`.
 - Fiche de relevé du parc PC : `docs/fiche-releve-pc.md`.
 - Fiches terrain (Word + PDF, A4) : `avis-enseignant-experiences` (confidentiel, remis à l'enseignant), `fiche-entretien-directeur` (confidentiel, usage interne).
@@ -21,7 +21,8 @@ Cadrage rédigé (note v1.1). En attente : relecture de la note par le porteur e
 - Tarifs D-017 (pilote -50 %), stratégie commerciale D-019, juridique D-020.
 - Anglophone après SVT, logiciel traduisible dès le départ (D-021).
 - Budget < 1 M FCFA avant revenus ; dépenses calées sur les premiers paiements (D-022).
-- Équipe : porteur = simulateur seul, 2e dev = tout le reste (relevé, prix, démos…) ; école d'appui dirigée par un proche (D-023).
+- Équipe : porteur = simulateur seul, cofondatrice = tout le reste (relevé, prix, démos…) ; école d'appui dirigée par un proche (D-023).
+- Cofondatrice associée et co-décisionnaire : décisions importantes d'un commun accord, tests, validation avant toute diffusion externe ; entreprise Trigenys (Trigenys Group) porte le projet ; SARLU à revoir (deux associés) (D-027).
 - Planning réaliste ~8 h/semaine, remplace D-018 (D-024).
 - 10 expériences E1-E10 ; démo de juin E5 + E3 (+ E8) ; 6e-5e à confirmer (D-025).
 - Étude tarifaire : entretiens de 5-10 directeurs, règle des 60 % (D-026).
@@ -30,18 +31,20 @@ Cadrage rédigé (note v1.1). En attente : relecture de la note par le porteur e
 1. [x] Points de cadrage 1 à 12 (D-001 à D-023)
 2. [x] Planning réaliste (D-024), liste des expériences (D-025), méthode d'étude tarifaire (D-026)
 3. [x] Note de cadrage formelle + deux passes de revue
-4. [ ] Relecture de la note par le porteur et le 2e dev + décision sur les 4 points restants ←
+4. [ ] Relecture de la note par les deux cofondateurs + décision commune sur les 4 points restants ←
 5. [ ] Fiche détaillée de l'expérience E5 (base du POC)
 
 **Hors plan** : faits non vérifiés (liste dans `docs/revues/cadrage.md`), à confirmer par le juriste ou sur le terrain.
 
-**Terrain (2e dev, déc. 2026)** : relevé dans 3-5 écoles avant le POC ; entretiens de prix ; agrément MINESEC ; validation des expériences 6e-5e par l'enseignant référent.
+**Terrain (cofondatrice, déc. 2026)** : relevé dans 3-5 écoles avant le POC ; entretiens de prix ; agrément MINESEC ; validation des expériences 6e-5e par l'enseignant référent.
 
 ## Pièges / contexte
+- Ne jamais présenter la cofondatrice comme « 2e développeur » : associée, co-décisionnaire, juge avant diffusion externe (D-027).
 - Le porteur veut un seul point à la fois, terminé avant le suivant ; réponses concises, recommandation claire.
 - Enregistrer chaque décision validée dans `docs/DECISIONS.md` (ligne D-xxx + retirer le point de la liste « restants ») et répercuter dans la note.
 - Dépôt privé ; fiches terrain confidentielles ; fiches remplies (noms, contacts, prix) jamais versionnées ; ne jamais rendre le dépôt public.
 - Faits juridiques à faire confirmer par le juriste : intitulé APDP / loi 2024/017, amendes, chiffres de fermetures d'écoles, coût OAPI, circulaires MINESEC 2005/2010, seuil de TVA.
 - Sources programmes : progressions harmonisées PCT 2021-2022 (sujetexa.com, PDF) = listes officielles d'activités 4e/3e. Programme officiel 6e-5e introuvable en ligne → enseignant référent.
 - Fiches Word : modifier le .docx puis régénérer le PDF avec Word (export PDF), vérifier 1 page A4.
+- Note PDF : modifier `note-de-cadrage.md` ET `note-de-cadrage.html`, puis `msedge --headless=new --no-pdf-header-footer --print-to-pdf=...pdf file:///...html` ; vérifier pagination (aucune page quasi vide).
 - Poste de dev (Ryzen 5 5500 + RX 6600 XT) non représentatif des PC des écoles.

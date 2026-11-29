@@ -1,7 +1,7 @@
 # Note de cadrage — Virtual Learn
 
-Version 1.1 · 2026-11-29 · Statut : à relire par le porteur et le 2e développeur.
-Synthèse des décisions D-001 à D-026 : [DECISIONS.md](DECISIONS.md) fait foi en cas d'écart.
+Version 1.2 · 2026-11-29 · Projet porté par Trigenys · Statut : à relire et valider par les deux cofondateurs.
+Synthèse des décisions D-001 à D-027 : [DECISIONS.md](DECISIONS.md) fait foi en cas d'écart.
 
 ## 1. Objet
 
@@ -80,7 +80,7 @@ Abonnement élève (avec le mobile/web, 2e semestre 2028) : ≈ 1 000 FCFA/mois 
 
 ## 8. Cadre juridique et données (D-020, D-022)
 
-- SARLU (OHADA) créée via le CFCE avant juin 2027 (D-020), financée par les premiers paiements des pilotes (D-022) : calendrier à concilier (voir § 12).
+- Structure : Trigenys (Trigenys Group), entreprise fondée par les deux cofondateurs, porte Virtual Learn et d'autres projets (D-027). D-020 prévoyait une SARLU (OHADA) via le CFCE avant juin 2027, financée par les premiers paiements des pilotes (D-022) : forme (SARL à deux associés), rattachement et calendrier à trancher (voir § 12).
 - Prix affichés HT ; TVA 19,25 % au-delà du seuil ; aucune exonération supposée.
 - Données personnelles (loi 2024/017) : le mode classe n'envoie aucune donnée élève (noms stockés sur les PC de l'école, licence vérifiée par identifiant d'école) ; l'école est responsable du traitement. Abonnement élève ouvert par le parent. Aucune donnée élève hors du Cameroun sans autorisation de l'APDP.
 - À vérifier dès décembre 2026 : agrément MINESEC « prestataire de services informatiques ».
@@ -89,7 +89,8 @@ Abonnement élève (avec le mobile/web, 2e semestre 2028) : ≈ 1 000 FCFA/mois 
 
 ## 9. Organisation et budget
 
-- **Équipe (D-023, D-024)** : le porteur développe seul le simulateur (~8 h/semaine) ; le second développeur prend tout le reste : relevé, démos, prospection, administratif, licences, installateur, site (~4 h/semaine).
+- **Équipe (D-023, D-024, D-027)** : deux cofondateurs. Le porteur développe seul le simulateur (~8 h/semaine) ; la cofondatrice prend tout le reste : relevé, démos, prospection, administratif, licences, installateur, site (~4 h/semaine).
+- **Gouvernance (D-027)** : la cofondatrice est associée et co-décisionnaire. Toute décision importante est prise d'un commun accord ; elle apporte son avis et son expertise, teste, et valide tout livrable avant qu'il parte vers l'extérieur.
 - **Appuis (D-022, D-023)** : une école dirigée par un proche du porteur sert d'école de relevé, de test et de pilote ; son principal introduit l'enseignant PCT référent (rémunéré par commission sur les écoles qu'il apporte) et d'autres chefs d'établissement.
 - **Budget (D-022)** : moins de 1 M FCFA avant les premiers revenus, dont ~300-400 k FCFA de déplacements, démos et consultation juridique ciblée. Outils et ressources gratuits (moteurs, Blender, modèles 3D CC0). Toute autre dépense attend les paiements des pilotes.
 
@@ -130,9 +131,9 @@ Attendus du terrain :
 3. Résultat des entretiens de prix : grille D-017 confirmée ou corrigée.
 4. Agrément MINESEC requis ou non.
 
-À trancher par le porteur :
+À trancher d'un commun accord par les cofondateurs :
 
-5. Date de création de la SARLU et entité qui facture le premier pilote (D-020 et D-022 divergent).
+5. Structure juridique : forme (SARL à deux associés plutôt que SARLU), rattachement à Trigenys, date de création et entité qui facture le premier pilote (D-020, D-022, D-027).
 6. Support montré aux directeurs en décembre 2026 lors du test des prix, avant tout prototype (maquette, vidéo ?).
 7. Application de la règle des 60 % tranche par tranche (nombre minimal d'avis par tranche, arrondi).
 8. Périmètre du POC minimal : maintien ou non du mode classe 2 PC et du test Android.

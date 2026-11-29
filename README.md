@@ -2,7 +2,7 @@
 
 Laboratoire virtuel de sciences expérimentales pour le secondaire camerounais (sous-système francophone, programmes MINESEC). V1 : Physique-Chimie-Technologie, collège (6e à 3e), version PC hors ligne avec mode classe en réseau local (complet en octobre 2027) ; lancement en septembre 2027 avec 4-5 expériences, les 10 vers mars 2028.
 
-**Phase actuelle : cadrage rédigé (note v1.1 à relire), 4 points à trancher, aucun code.** Prochaine étape : fiche de l'expérience E5, puis POC comparatif Babylon.js / Unity (janv.-fév. 2027).
+**Phase actuelle : cadrage rédigé (note v1.2 à relire et valider par les deux cofondateurs ; projet porté par Trigenys), 4 points à trancher, aucun code.** Prochaine étape : fiche de l'expérience E5, puis POC comparatif Babylon.js / Unity (janv.-fév. 2027).
 
 ## Documents
 

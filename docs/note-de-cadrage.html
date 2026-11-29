@@ -2,11 +2,11 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Virtual Learn — Note de cadrage</title>
+<title>Virtual Learn — Note de cadrage v1.2</title>
 <meta name="author" content="Virtual Learn">
 <style>
   @page { size: A4; margin: 18mm 17mm 18mm 17mm;
-    @bottom-left { content: "Virtual Learn · Note de cadrage v1.1 · Confidentiel"; font: 7.5pt "Segoe UI", sans-serif; color: #66717f; }
+    @bottom-left { content: "Virtual Learn · Note de cadrage v1.2 · Trigenys · Confidentiel"; font: 7.5pt "Segoe UI", sans-serif; color: #66717f; }
     @bottom-right { content: counter(page) " / " counter(pages); font: 7.5pt "Segoe UI", sans-serif; color: #66717f; }
   }
   @page :first { margin: 0; @bottom-left { content: none; } @bottom-right { content: none; } }
@@ -125,15 +125,15 @@
     <path d="M58 125h84"/><circle cx="90" cy="145" r="6"/><circle cx="115" cy="155" r="4"/><circle cx="105" cy="132" r="3"/>
   </svg>
   <div class="conf">Confidentiel</div>
-  <div class="tag">Note de cadrage</div>
+  <div class="tag">Trigenys · Note de cadrage</div>
   <h1>Virtual Learn</h1>
   <div class="sub">Le laboratoire virtuel de sciences pour les collèges du Cameroun</div>
   <div class="promise">Faire les travaux pratiques de physique-chimie du programme officiel, en classe, sur les PC déjà présents dans les écoles, sans matériel, sans réactifs et sans internet.</div>
   <div class="meta">
-    <div><b>Version</b>1.1</div>
+    <div><b>Version</b>1.2</div>
     <div><b>Date</b>29 novembre 2026</div>
-    <div><b>Statut</b>À relire par le porteur et le 2e développeur</div>
-    <div><b>Référence</b>Décisions D-001 à D-026</div>
+    <div><b>Statut</b>À relire et valider par les deux cofondateurs</div>
+    <div><b>Référence</b>Décisions D-001 à D-027</div>
   </div>
 </div>
 
@@ -160,7 +160,7 @@
     </div>
     <div class="card soft">
       <h3>Comment on le construit</h3>
-      Le porteur développe le simulateur (~8 h/semaine), le second développeur prend tout le reste (~4 h/semaine). Le moteur 3D sera choisi fin février 2027, à l'issue d'un POC.
+      Deux cofondateurs, au sein de Trigenys : le porteur développe le simulateur (~8 h/semaine) ; la cofondatrice prend tout le reste (~4 h/semaine), co-décide et valide tout ce qui part vers l'extérieur. Le moteur 3D sera choisi fin février 2027, à l'issue d'un POC.
     </div>
     <div class="card soft">
       <h3>Comment on le vend</h3>
@@ -172,7 +172,7 @@
     <h3>Ce qu'on attend des lecteurs</h3>
     <ul>
       <li><b>Relire</b> la note et signaler tout désaccord ou oubli.</li>
-      <li><b>Trancher les 4 points</b> réservés au porteur (page « Points encore ouverts ») : création de la SARLU, support de démo de décembre, règle des 60 %, périmètre du POC.</li>
+      <li><b>Trancher ensemble les 4 points</b> réservés aux cofondateurs (page « Points encore ouverts ») : structure juridique, support de démo de décembre, règle des 60 %, périmètre du POC.</li>
       <li><b>Lancer le terrain en décembre 2026</b> : relevé des PC, entretiens de prix, agrément MINESEC, validation des expériences 6e-5e.</li>
     </ul>
   </div>
@@ -336,7 +336,8 @@
   <div class="grid2">
     <div class="card"><h3>Société et fiscalité</h3>
       <ul>
-        <li>SARLU (OHADA) créée via le CFCE avant juin 2027, financée par les premiers paiements des pilotes : calendrier à concilier (point 5).</li>
+        <li>Le projet est porté par Trigenys (Trigenys Group), entreprise fondée par les deux cofondateurs. <span class="ref">D-027</span></li>
+        <li>D-020 prévoyait une SARLU (OHADA) via le CFCE avant juin 2027, financée par les premiers paiements des pilotes : forme (SARL à deux associés), rattachement et calendrier à trancher (point 5).</li>
         <li>Prix affichés HT ; TVA 19,25 % au-delà du seuil ; aucune exonération supposée.</li>
         <li>À vérifier dès décembre 2026 : agrément MINESEC « prestataire de services informatiques ».</li>
       </ul>
@@ -359,10 +360,10 @@
 
 <!-- 9 ORGANISATION -->
 <section>
-  <h2><span class="n">9</span>Équipe et budget</h2>
+  <h2><span class="n">9</span>Équipe, gouvernance et budget</h2>
   <div class="grid3">
-    <div class="card"><h3>Le porteur · ~8 h/semaine</h3>Développe seul le simulateur. <span class="ref">D-023, D-024</span></div>
-    <div class="card"><h3>Le 2e développeur · ~4 h/semaine</h3>Tout le reste : relevé, démos, prospection, administratif, licences, installateur, site.</div>
+    <div class="card"><h3>Le porteur · ~8 h/semaine</h3>Cofondateur. Développe seul le simulateur. <span class="ref">D-023, D-024</span></div>
+    <div class="card"><h3>La cofondatrice · ~4 h/semaine</h3>Associée et co-décisionnaire. Tout le reste : relevé, démos, prospection, administratif, licences, installateur, site. Avis, expertise et tests ; elle valide tout livrable avant qu'il parte vers l'extérieur. <span class="ref">D-027</span></div>
     <div class="card"><h3>L'école d'appui</h3>Dirigée par un proche du porteur : relevé, tests et pilote. Son principal introduit l'enseignant PCT référent (rémunéré par commission sur les écoles qu'il apporte) et d'autres chefs d'établissement. <span class="ref">D-022, D-023</span></div>
   </div>
   <div class="callout"><b>Budget : moins de 1 M FCFA avant les premiers revenus</b>, dont ~300-400 k FCFA de déplacements, démos et consultation juridique ciblée. Outils et ressources gratuits (moteurs, Blender, modèles 3D CC0). Toute autre dépense attend les paiements des pilotes. <span class="ref">D-022</span></div>
@@ -413,8 +414,8 @@
       <div class="q"><div class="num">4</div><div><b>Agrément MINESEC</b><small>Requis ou non.</small></div></div>
     </div>
     <div>
-      <h3 style="margin-top:0">À trancher par le porteur</h3>
-      <div class="q dec"><div class="num">5</div><div><b>SARLU</b><small>Date de création et entité qui facture le premier pilote (D-020 et D-022 divergent).</small></div></div>
+      <h3 style="margin-top:0">À trancher ensemble par les cofondateurs</h3>
+      <div class="q dec"><div class="num">5</div><div><b>Structure juridique</b><small>Forme (SARL à deux associés plutôt que SARLU), rattachement à Trigenys, date de création, entité qui facture le premier pilote (D-020, D-022, D-027).</small></div></div>
       <div class="q dec"><div class="num">6</div><div><b>Support de démo de décembre</b><small>Ce qu'on montre aux directeurs lors du test des prix, avant tout prototype (maquette, vidéo ?).</small></div></div>
       <div class="q dec"><div class="num">7</div><div><b>Règle des 60 %</b><small>Application tranche par tranche (nombre minimal d'avis par tranche, arrondi).</small></div></div>
       <div class="q dec"><div class="num">8</div><div><b>Périmètre du POC minimal</b><small>Maintien ou non du mode classe 2 PC et du test Android.</small></div></div>
@@ -424,7 +425,7 @@
     <h3>Prochaine étape</h3>
     Fiche détaillée de l'expérience E5 (base du POC), puis lancement du POC en janvier 2027.
   </div>
-  <p class="foot">Synthèse des décisions D-001 à D-026. En cas d'écart, le journal des décisions (DECISIONS.md) fait foi.</p>
+  <p class="foot">Synthèse des décisions D-001 à D-027 ; toute décision importante est prise d'un commun accord par les deux cofondateurs. En cas d'écart, le journal des décisions (DECISIONS.md) fait foi.</p>
 </section>
 
 </body>

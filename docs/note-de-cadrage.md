@@ -1,14 +1,15 @@
 # Note de cadrage — Virtual Learn
 
-Version 1.2 · 2026-11-29 · Projet porté par Trigenys · Statut : à relire et valider par les deux cofondateurs.
-Synthèse des décisions D-001 à D-027 : [DECISIONS.md](DECISIONS.md) fait foi en cas d'écart.
+Version 1.3 · 2026-11-29 · Projet porté par Trigenys · Statut : à relire et valider par les deux cofondateurs.
+Synthèse des décisions D-001 à D-028 : [DECISIONS.md](DECISIONS.md) fait foi en cas d'écart.
 
 ## 1. Objet
 
-Virtual Learn est un laboratoire virtuel de sciences expérimentales pour le secondaire camerounais (sous-système francophone, programmes MINESEC). Il permet de réaliser en classe, sur les PC existants des établissements, des travaux pratiques du programme sans matériel ni réactifs.
+Virtual Learn est le laboratoire numérique de sciences expérimentales pour le secondaire camerounais (sous-système francophone, programmes MINESEC). Il permet de réaliser en classe, sur les PC existants des établissements, des travaux pratiques du programme sans matériel ni réactifs.
 
 - **Clients** : établissements, collèges privés en priorité, qui paient une licence annuelle ; élèves indépendants en offre secondaire (D-002 à D-005, D-019).
-- **Promesse** : un labo fluide et réaliste sur des PC modestes, utilisable sans internet (D-007, D-012), aligné sur les activités expérimentales officielles (D-025).
+- **Promesse** : un laboratoire fluide et réaliste sur des PC modestes, utilisable sans internet (D-007, D-012), aligné sur les activités expérimentales officielles (D-025).
+- **Positionnement (D-028)** : on vend un laboratoire numérique d'établissement (TP du programme, simulateur), jamais une « appli » ; tout document externe suit la [charte de communication](charte-communication.md).
 
 ## 2. Périmètre de la V1
 
@@ -20,7 +21,7 @@ Virtual Learn est un laboratoire virtuel de sciences expérimentales pour le sec
 | Mode classe en réseau local | Sous-système anglophone (après SVT) |
 | Compte rendu de TP, tableau de bord enseignant | Devoirs à la maison, suivi parents |
 
-Sources : D-011, D-013, D-016, D-021, D-024. La V1 est livrée progressivement : lancement en septembre 2027 avec 4-5 expériences, les 10 vers mars 2028 par mises à jour ; mode classe LAN complet en octobre 2027 (D-024). Logiciel traduisible dès le départ (textes dans des fichiers de langue).
+Sources : D-011, D-013, D-016, D-021, D-024. La V1 est livrée progressivement : 10 TP déployés au fil de l'année scolaire 2027-2028 : 4-5 dès la rentrée de septembre 2027, les 10 en mars 2028 par mises à jour ; mode classe LAN complet en octobre 2027 (D-024). Logiciel traduisible dès le départ (textes dans des fichiers de langue).
 
 ## 3. Les 10 expériences (D-025)
 
@@ -65,7 +66,7 @@ Sources : D-011, D-013, D-016, D-021, D-024. La V1 est livrée progressivement :
 
 Abonnement élève (avec le mobile/web, 2e semestre 2028) : ≈ 1 000 FCFA/mois ou 6 000 FCFA/an.
 
-- Lancement : -50 % la 1re année pour 5-10 écoles pilotes, contre retour et recommandation (D-017, D-019).
+- Lancement : programme écoles pionnières, tarif fondateur (-50 % la 1re année) pour 5-10 écoles, contre retour et recommandation (D-017, D-019).
 - Encaissement V1 : facture, virement ou Mobile Money + code d'activation.
 - **Validation (D-026)** : entretiens de 5-10 directeurs ([fiche-entretien-directeur.pdf](fiche-entretien-directeur.pdf)) ; une tranche est maintenue si au moins 60 % des directeurs interrogés (6 sur 10) la jugent acceptable ou bon marché, sinon la grille est corrigée.
 
@@ -74,7 +75,7 @@ Abonnement élève (avec le mobile/web, 2e semestre 2028) : ≈ 1 000 FCFA/mois 
 - Cible : collèges privés de Yaoundé et Douala ; la démo s'adresse à l'enseignant de PCT.
 - Prospection par démonstrations groupées (fédérations, animations pédagogiques, écoles pilotes hôtes), visites individuelles pour conclure.
 - Pilote d'un trimestre sous convention : prix de 1re année fixé d'avance, objectifs chiffrés, passage automatique en payant.
-- Leviers : « frais de labo virtuel » intégrés à la scolarité, remise sur contrat de 2-3 ans, caution d'inspecteurs pédagogiques, positionnement en complément de l'initiative MINESEC.
+- Leviers : « frais de laboratoire numérique » intégrés à la scolarité, remise sur contrat de 2-3 ans, caution d'inspecteurs pédagogiques, positionnement en complément de l'initiative MINESEC.
 - Règle : le coût de signature d'une école reste < 1/3 de son revenu de 1re année. L'abonnement élève n'entre pas dans les prévisions.
 - **Objectifs** : 20 collèges en démo groupée en juin 2027, 10 pilotes, au moins 6 écoles payantes en janvier 2028.
 
@@ -91,7 +92,7 @@ Abonnement élève (avec le mobile/web, 2e semestre 2028) : ≈ 1 000 FCFA/mois 
 
 - **Équipe (D-023, D-024, D-027)** : deux cofondateurs. Le porteur développe seul le simulateur (~8 h/semaine) ; la cofondatrice prend tout le reste : relevé, démos, prospection, administratif, licences, installateur, site (~4 h/semaine).
 - **Gouvernance (D-027)** : la cofondatrice est associée et co-décisionnaire. Toute décision importante est prise d'un commun accord ; elle apporte son avis et son expertise, teste, et valide tout livrable avant qu'il parte vers l'extérieur.
-- **Appuis (D-022, D-023)** : une école dirigée par un proche du porteur sert d'école de relevé, de test et de pilote ; son principal introduit l'enseignant PCT référent (rémunéré par commission sur les écoles qu'il apporte) et d'autres chefs d'établissement.
+- **Appuis (D-022, D-023)** : une école partenaire de référence, dirigée par un proche du porteur, sert d'école de relevé, de test et de premier site pionnier ; son principal introduit l'enseignant PCT référent (associé, rémunéré à la performance sur les écoles qu'il apporte) et d'autres chefs d'établissement.
 - **Budget (D-022)** : moins de 1 M FCFA avant les premiers revenus, dont ~300-400 k FCFA de déplacements, démos et consultation juridique ciblée. Outils et ressources gratuits (moteurs, Blender, modèles 3D CC0). Toute autre dépense attend les paiements des pilotes.
 
 ## 10. Planning (D-024)
@@ -103,7 +104,7 @@ Abonnement élève (avec le mobile/web, 2e semestre 2028) : ≈ 1 000 FCFA/mois 
 | Mars → mai 2027 | Socle (moteur scientifique, rendu, compte rendu) + 2 expériences ; **démo prête fin mai** (2-3 expériences + projection) |
 | Juin 2027 | Démos groupées, pilote à l'école d'appui |
 | Juil. → août 2027 | 3e et 4e expériences développées, licences, installateur |
-| **Sept. 2027** | **Lancement V1** avec 4-5 expériences |
+| **Sept. 2027** | **Lancement V1** : 4-5 TP dès la rentrée |
 | Oct. 2027 | Mode classe LAN complet |
 | Oct. 2027 → mars 2028 | ~1 expérience par mois jusqu'aux 10 |
 | 2e sem. 2028 | Mobile / web + paiement élèves |
@@ -119,7 +120,7 @@ Point d'étape chaque fin de mois : en cas de retard supérieur à un mois, on r
 | Rendu jugé « jeu » plutôt que « labo » | Test à l'aveugle avec des enseignants dans le POC |
 | Retard dû au temps disponible limité | Démo et lancement sur un contenu réduit ; expériences ajoutées par mises à jour |
 | Prix refusés par les directeurs | Entretiens de prix avant le lancement, règle de décision D-026 |
-| Pilotes gratuits non convertis | Pilote à -50 % sous convention, passage automatique en payant |
+| Écoles pionnières non converties | Tarif fondateur (-50 %) sous convention, passage automatique en payant |
 | Non-conformité réglementaire (données, agrément) | Aucune donnée élève hors des écoles en V1 ; vérification de l'agrément en décembre 2026 ; consultation juridique ciblée avant juin 2027 |
 | Concurrence (simulations MINESEC, EcoVirtual Lab) | Veille ; positionnement en complément ; fonctionnement hors ligne sur PC modestes |
 
@@ -137,5 +138,6 @@ Attendus du terrain :
 6. Support montré aux directeurs en décembre 2026 lors du test des prix, avant tout prototype (maquette, vidéo ?).
 7. Application de la règle des 60 % tranche par tranche (nombre minimal d'avis par tranche, arrondi).
 8. Périmètre du POC minimal : maintien ou non du mode classe 2 PC et du test Android.
+9. Nom du produit : « Virtual Learn » à conserver ou remplacer (D-028).
 
 Prochaine étape : fiche détaillée de l'expérience E5 (base du POC), puis lancement du POC en janvier 2027.

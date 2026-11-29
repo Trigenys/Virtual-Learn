@@ -1,11 +1,11 @@
 # Passation — Virtual Learn
 
 ## Objectif en cours
-Cadrage rédigé (note v1.2). En attente : relecture de la note par les deux cofondateurs, puis décision commune sur les 4 points à trancher (`docs/DECISIONS.md`, « Points de cadrage restants »).
+Cadrage rédigé (note v1.3). En attente : relecture de la note par les deux cofondateurs, puis décision commune sur les 5 points à trancher (`docs/DECISIONS.md`, « Points de cadrage restants »).
 
 ## Fait
-- Journal des décisions : `docs/DECISIONS.md` (D-001 à D-027, contradictions entre décisions annotées).
-- Note de cadrage : `docs/note-de-cadrage.md` (v1.2, contrôlée par deux passes de revue) ; version mise en page à diffuser : `docs/note-de-cadrage.pdf` (8 p., source `note-de-cadrage.html`).
+- Journal des décisions : `docs/DECISIONS.md` (D-001 à D-028, contradictions entre décisions annotées).
+- Note de cadrage : `docs/note-de-cadrage.md` (v1.3, contrôlée par deux passes de revue) ; version mise en page à diffuser : `docs/note-de-cadrage.pdf` (8 p., source `note-de-cadrage.html`).
 - Registre des écarts de revue : `docs/revues/cadrage.md`.
 - Fiche de relevé du parc PC : `docs/fiche-releve-pc.md`.
 - Fiches terrain (Word + PDF, A4) : `avis-enseignant-experiences` (confidentiel, remis à l'enseignant), `fiche-entretien-directeur` (confidentiel, usage interne).
@@ -23,6 +23,7 @@ Cadrage rédigé (note v1.2). En attente : relecture de la note par les deux cof
 - Budget < 1 M FCFA avant revenus ; dépenses calées sur les premiers paiements (D-022).
 - Équipe : porteur = simulateur seul, cofondatrice = tout le reste (relevé, prix, démos…) ; école d'appui dirigée par un proche (D-023).
 - Cofondatrice associée et co-décisionnaire : décisions importantes d'un commun accord, tests, validation avant toute diffusion externe ; entreprise Trigenys (Trigenys Group) porte le projet ; SARLU à revoir (deux associés) : réponse attendue de la cofondatrice, qui détient les décisions de Trigenys sur le positionnement (D-027).
+- Positionnement : « laboratoire numérique » d'établissement (TP, simulateur), jamais « appli » ; offre de lancement = écoles pionnières / tarif fondateur ; charte `docs/charte-communication.md` pour tout document externe (D-028).
 - Planning réaliste ~8 h/semaine, remplace D-018 (D-024).
 - 10 expériences E1-E10 ; démo de juin E5 + E3 (+ E8) ; 6e-5e à confirmer (D-025).
 - Étude tarifaire : entretiens de 5-10 directeurs, règle des 60 % (D-026).
@@ -31,7 +32,7 @@ Cadrage rédigé (note v1.2). En attente : relecture de la note par les deux cof
 1. [x] Points de cadrage 1 à 12 (D-001 à D-023)
 2. [x] Planning réaliste (D-024), liste des expériences (D-025), méthode d'étude tarifaire (D-026)
 3. [x] Note de cadrage formelle + deux passes de revue
-4. [ ] Relecture de la note par les deux cofondateurs + décision commune sur les 4 points restants ←
+4. [ ] Relecture de la note par les deux cofondateurs + décision commune sur les 5 points restants ←
 5. [ ] Fiche détaillée de l'expérience E5 (base du POC)
 
 **Hors plan** : faits non vérifiés (liste dans `docs/revues/cadrage.md`), à confirmer par le juriste ou sur le terrain.

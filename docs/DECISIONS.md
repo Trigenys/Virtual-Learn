@@ -44,9 +44,11 @@ Format : identifiant · date · décision · raison.
 
 ## Arbitrages proposés — 2026-11-30 (non ratifiés)
 
-Les deux premiers arbitrages ont reçu l'accord de la cofondatrice. Ils restent soumis à l'approbation des deux cofondateurs conformément à D-027 ; aucune décision historique n'est annulée.
+Les trois premiers arbitrages ont reçu l'accord de la cofondatrice. Ils restent soumis à l'approbation des deux cofondateurs conformément à D-027 ; aucune décision historique n'est annulée.
 
 - A-01 — Rattachement : Virtual Learn, produit exploité par Trigenys Group SARL, sans société dédiée. Constitution, facturation et droits à formaliser avant engagement commercial ; modalités juridiques et calendrier à confirmer.
 - A-02 — Supports : application/UX responsable des maquettes haute fidélité et de la landing page ; simulation/3D responsable du prototype visuel et de la vidéo conceptuelle ; brochure réalisée ensemble. Revue commune avant diffusion. Supports explicitement conceptuels, conformément à D-026 et D-028.
 
-Voir la note de cadrage, § 13. Les règles de prix et le nom restent à arbitrer.
+Voir la note de cadrage, § 13. Le nom reste à arbitrer ; la proposition tarifaire est en attente de ratification commune.
+
+- A-03 — Étude tarifaire : accord de la cofondatrice pour conserver la grille D-017 à titre d'hypothèse et proposer 15 établissements minimum (5 par tranche), objectif 30 (10 par tranche), Douala et Yaoundé, entretiens répartis entre les cofondateurs. Seuil indicatif de 60 % par tranche, arrondi au supérieur ; les réponses acceptables ou bon marché comptent. Distinguer intérêt, acceptabilité, intention d'achat et engagement concret. Échantillon exploratoire non représentatif ; réviser selon les résultats et la capacité terrain. Ratification commune requise avant modification de D-026 et du protocole officiel.

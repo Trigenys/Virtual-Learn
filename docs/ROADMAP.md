@@ -1,0 +1,17 @@
+# Roadmap V1 — jalons
+
+Statut : proposition dérivée du cadrage, calendrier détaillé à confirmer. Aucun changement des décisions existantes.
+
+| Phase AppFactory | Livrable | Condition de sortie |
+|---|---|---|
+| Cadrage | Périmètre, fiches pédagogiques, relevé matériel, critères POC | Fiche E5 approuvée; points ouverts arbitrés; machine cible connue |
+| POC | Comparaison Babylon.js / Unity sur E5 minimal | Tests scientifiques et mesures de performance documentés; ADR accepté |
+| MVP | Tranche verticale E5, catalogue, socle, compte rendu | Flux complet hors ligne; tests et export; expériences de démonstration validées |
+| Pilote | Démonstration et essai en établissement | Retours enseignants, stabilité et conditions de déploiement documentés |
+| V1.0 | 4–5 TP, licences, installateur, mises à jour | Installation sur matériel cible, contenu validé, documentation, support et tests |
+| V1 complète | Mode classe LAN complet puis catalogue de 10 TP | Supervision, collecte, secours USB et toutes les fiches scientifiques validées |
+
+Chemin critique : Cadrage → POC → choix moteur → tranche verticale → pilote → V1.0 → extension progressive. L'intégration LAN et les contrats de données peuvent être préparés en parallèle après arbitrage. Ne pas réduire la qualité scientifique en cas de retard.
+
+## Gouvernance
+Les rôles et la capacité de travail ne sont pas modifiés par cette roadmap. Toute répartition nouvelle doit être approuvée par les cofondateurs ; aucun responsable individuel n'est imposé dans le backlog public. Les détails internes et les engagements commerciaux ne sont pas reproduits ici.

@@ -136,7 +136,7 @@ Attendus du terrain :
 
 5. Structure juridique : accord de la cofondatrice sur le principe d'un produit porté et facturé par Trigenys Group SARL, sans société dédiée ; ratification commune, constitution effective, calendrier et modalités juridiques à confirmer (D-020, D-022, D-027).
 6. Supports de démonstration : répartition proposée ci-dessous, acceptée par la cofondatrice ; ratification commune restante.
-7. Application de la règle des 60 % tranche par tranche (nombre minimal d'avis par tranche, arrondi).
+7. Étude tarifaire : proposition A-03 acceptée par la cofondatrice, ratification commune et enquête terrain restantes.
 8. Périmètre du POC minimal : maintien ou non du mode classe 2 PC et du test Android.
 9. Nom du produit : « Virtual Learn » à conserver ou remplacer (D-028).
 
@@ -151,4 +151,6 @@ Accord de la cofondatrice ; ces éléments ne remplacent pas les décisions D-00
 - Prototype visuel du laboratoire 3D et vidéo conceptuelle immersive : responsabilité du périmètre simulation/3D.
 - Brochure commerciale : rédaction et réalisation communes.
 - Validation des cinq supports par les deux cofondateurs avant diffusion ; indiquer clairement leur caractère conceptuel et ne pas les présenter comme un produit fonctionnel. Respecter la charte de communication et le protocole de prix sans annonce préalable du tarif.
-- Les arbitrages tarifaires et le nom du produit restent ouverts. Le périmètre POC élargi a reçu l'accord de la cofondatrice, sans ratification commune à ce stade.
+- Le nom du produit reste ouvert ; l'arbitrage tarifaire proposé a reçu l'accord de la cofondatrice. Le périmètre POC élargi a reçu l'accord de la cofondatrice, sans ratification commune à ce stade.
+
+- A-03 — Étude tarifaire : accord de la cofondatrice pour conserver la grille D-017 à titre d'hypothèse et proposer 15 établissements minimum (5 par tranche), objectif 30 (10 par tranche), Douala et Yaoundé, entretiens répartis entre les cofondateurs. Seuil indicatif de 60 % par tranche, arrondi au supérieur ; les réponses acceptables ou bon marché comptent. Distinguer intérêt, acceptabilité, intention d'achat et engagement concret. Échantillon exploratoire non représentatif ; réviser selon les résultats et la capacité terrain. Ratification commune requise avant modification de D-026 et du protocole officiel.

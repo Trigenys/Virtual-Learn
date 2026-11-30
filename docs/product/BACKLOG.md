@@ -19,6 +19,11 @@ Proposition de travail. Les identifiants sont stables, distincts des numéros Gi
 | VL-E13 | Licences établissement | P1 | V1.0 | VL-E01, VL-E14 |
 | VL-E14 | Installation et mises à jour | P1 | V1.0 | VL-E01, VL-E04, VL-E05 |
 | VL-E15 | Sécurité, performance et qualité | P0 | POC | VL-E05, VL-E06 |
+| VL-E16 | UX/UI & Design System | P0 | Cadrage | VL-E01, VL-E05, VL-E09 |
+| VL-E17 | Architecture & Design Patterns | P0 | POC | VL-E06, VL-S03 |
+| VL-E18 | Reusable Scientific Component Library | P0 | POC | VL-E06, VL-E07, VL-E17 |
+| VL-E19 | Engineering Platform | P0 | Cadrage | VL-E17 |
+| VL-E20 | Resource Management & Performance Engineering | P0 | POC | VL-E05, VL-E06, VL-E15 |
 
 Les dépendances d'Epics sont des dépendances d'intégration, pas un ordre bloquant absolu. En particulier la navigation minimale et les contrats de catalogue peuvent être construits en parallèle ; le catalogue ne doit pas attendre les dix expériences.
 
@@ -34,3 +39,6 @@ Les dépendances d'Epics sont des dépendances d'intégration, pas un ordre bloq
 
 ## Definition of Done
 Critères d'acceptation couverts ; tests scientifiques et applicatifs pertinents ; performance cible vérifiée lorsque concernée ; revue humaine ; documentation et passation actualisées ; aucun secret ou donnée élève dans GitHub. Les choix importants requièrent accord des cofondateurs. Une issue bloquée ne passe pas en Ready avant résolution de ses dépendances.
+
+## Extension POC proposée
+Une tranche E5 complète et sondes E3/E8, UX immersive, rapport local et LAN minimal sont proposés ; comparaison moteurs sur le même E5 avant extension. Voir [budgets et benchmark](../architecture/RESOURCE_BUDGETS.md). D-015/D-024 restent en vigueur jusqu'à arbitrage conjoint.

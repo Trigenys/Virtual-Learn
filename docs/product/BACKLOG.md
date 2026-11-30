@@ -42,3 +42,16 @@ Critères d'acceptation couverts ; tests scientifiques et applicatifs pertinents
 
 ## Extension POC proposée
 Une tranche E5 complète et sondes E3/E8, UX immersive, rapport local et LAN minimal sont proposés ; comparaison moteurs sur le même E5 avant extension. Voir [budgets et benchmark](../architecture/RESOURCE_BUDGETS.md). D-015/D-024 restent en vigueur jusqu'à arbitrage conjoint.
+
+## Répartition opérationnelle des issues
+
+GitHub Assignees est la source de vérité des affectations. L'architecture globale, les contrats, l'UX/UI, la persistance, l'application, le LAN et l'outillage relèvent du périmètre applicatif. La spécification et validation scientifiques, les solveurs, instruments, assets 3D et prototypes relèvent du périmètre simulation. L'intégration, les benchmarks et les décisions majeures sont partagés. Ce plan de travail n'amende pas D-023/D-027 ; les évolutions de périmètre nécessitent validation commune.
+
+- VL-S08 / #31 — Spécifier instruments E5 (Cadrage, P0, simulation).
+- VL-S09 / #32 — Préparer cas de référence et tolérances E5 (Cadrage, P0, simulation).
+- VL-S10 / #33 — Préparer pipeline et assets 3D de référence (Cadrage, P0, simulation).
+- VL-S11 / #34 — Préparer fiches E3/E8 (Cadrage, P0, simulation, extension proposée).
+- VL-S12 / #35 — Architecture des données, MCD/MLD V2 (Cadrage, P0, application).
+- VL-S13 / #36 — Contrats scientifiques et jeux de données partagés (Cadrage, P0, application avec revue scientifique).
+
+Ordre immédiat : S01, S08 et S09 en parallèle avec S02, S12 et préparation S10 ; S03/S13 sur les références scientifiques disponibles, puis validation conjointe. S04/S05 restent bloquées tant que la fiche E5, le scénario comparable et les contrats minimaux ne sont pas validés. Les Epics parentes désignent des rattachements, pas des prérequis à terminer intégralement. S11 peut être préparée indépendamment, sans démarrer l'implémentation avant validation. Les issues de Cadrage ne constituent pas une autorisation de développement scientifique prématuré.

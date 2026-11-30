@@ -4,10 +4,10 @@ Proposition de travail. Les identifiants sont stables, distincts des numéros Gi
 
 | ID | Epic | Priorité | Phase | Dépendances |
 |---|---|---|---|---|
-| VL-E01 | Application et navigation | P0 | MVP | VL-E03, VL-E04 |
+| VL-E01 | Application et navigation | P0 | MVP | — |
 | VL-E02 | Identification et accès locaux | P1 | V1.0 | VL-E01 |
 | VL-E03 | Configuration pédagogique et groupes | P1 | V1.0 | VL-E02 |
-| VL-E04 | Catalogue pédagogique | P0 | MVP | VL-E06, VL-E08 |
+| VL-E04 | Catalogue pédagogique | P0 | MVP | VL-E06 (contrat de données) |
 | VL-E05 | Laboratoire interactif | P0 | POC | VL-E06, VL-E07 |
 | VL-E06 | Moteur scientifique | P0 | POC | — |
 | VL-E07 | Bibliothèque d'instruments | P0 | POC | VL-E06 |

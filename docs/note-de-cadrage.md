@@ -138,7 +138,7 @@ Attendus du terrain :
 6. Supports de démonstration : répartition proposée ci-dessous, acceptée par la cofondatrice ; ratification commune restante.
 7. Étude tarifaire : proposition A-03 acceptée par la cofondatrice, ratification commune et enquête terrain restantes.
 8. Périmètre du POC minimal : maintien ou non du mode classe 2 PC et du test Android.
-9. Nom du produit : « Virtual Learn » à conserver ou remplacer (D-028).
+9. Nom du produit : Expertise Labs, candidat principal proposé (A-05) ; validation commune et vérifications d'antériorité restantes.
 
 Prochaine étape : fiche détaillée de l'expérience E5 (base du POC), puis lancement du POC en janvier 2027.
 
@@ -151,6 +151,8 @@ Accord de la cofondatrice ; ces éléments ne remplacent pas les décisions D-00
 - Prototype visuel du laboratoire 3D et vidéo conceptuelle immersive : responsabilité du périmètre simulation/3D.
 - Brochure commerciale : rédaction et réalisation communes.
 - Validation des cinq supports par les deux cofondateurs avant diffusion ; indiquer clairement leur caractère conceptuel et ne pas les présenter comme un produit fonctionnel. Respecter la charte de communication et le protocole de prix sans annonce préalable du tarif.
-- Le nom du produit reste ouvert ; l'arbitrage tarifaire proposé a reçu l'accord de la cofondatrice. Le périmètre POC élargi a reçu l'accord de la cofondatrice, sans ratification commune à ce stade.
+- Expertise Labs est le candidat principal de naming ; l'arbitrage tarifaire proposé a reçu l'accord de la cofondatrice. Le périmètre POC élargi a reçu l'accord de la cofondatrice, sans ratification commune à ce stade.
 
 - A-03 — Étude tarifaire : accord de la cofondatrice pour conserver la grille D-017 à titre d'hypothèse et proposer 15 établissements minimum (5 par tranche), objectif 30 (10 par tranche), Douala et Yaoundé, entretiens répartis entre les cofondateurs. Seuil indicatif de 60 % par tranche, arrondi au supérieur ; les réponses acceptables ou bon marché comptent. Distinguer intérêt, acceptabilité, intention d'achat et engagement concret. Échantillon exploratoire non représentatif ; réviser selon les résultats et la capacité terrain. Ratification commune requise avant modification de D-026 et du protocole officiel.
+
+- A-05 — Naming : Expertise Labs est le candidat principal proposé pour remplacer le nom de travail Virtual Learn, avec la signature « by Trigenys ». Positionnement : laboratoire numérique de sciences expérimentales ; signature éditoriale proposée : « Comprendre par l’expérience. » Le nom associe maîtrise des compétences et pratique scientifique, convient à un public francophone et anglophone et permet une extension à d’autres disciplines. Le caractère courant des mots limite potentiellement la distinctivité ; la proximité de noms tiers, dont ExperLabs, nécessite une vérification. Avant adoption publique : accord des deux cofondateurs, recherche OAPI à l’identique et en similarité, OMPI (classes 9 et 41, 42 selon services), contrôle des domaines et identifiants, test de prononciation et de perception. Identifiants envisagés, non réservés : `expertiselabs.trigenys.com`, `expertiselabs.com`, `Trigenys/Expertise-Labs`, `expertise-labs`. Aucun changement du dépôt, des identifiants techniques ou de la communication externe avant ratification et vérifications. La disponibilité juridique et numérique n’est pas établie.

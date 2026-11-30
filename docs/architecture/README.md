@@ -18,3 +18,8 @@ Machine de référence à confirmer sur le terrain ; Windows 10 64 bits, 4 Go, G
 
 ## ADR
 Voir [ADR-0001](adr/0001-rendering-engine.md). Les décisions acceptées doivent être enregistrées selon le processus existant. Ne pas déduire une autorisation de coder de ce document.
+
+## Référentiels transversaux
+- [Principes d'ingénierie](ENGINEERING_PRINCIPLES.md)
+- [Budgets et benchmark](RESOURCE_BUDGETS.md)
+- [Recherche rendu](RENDERING_RESEARCH.md)

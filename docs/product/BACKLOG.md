@@ -1,0 +1,36 @@
+# Backlog V1
+
+Proposition de travail. Les identifiants sont stables, distincts des numéros GitHub. P0 = critique pour la validation ou le socle ; P1 = requis à la phase indiquée ; P2 = amélioration à arbitrer. Une Epic n'est pas une tâche directement implémentable.
+
+| ID | Epic | Priorité | Phase | Dépendances |
+|---|---|---|---|---|
+| VL-E01 | Application et navigation | P0 | MVP | VL-E03, VL-E04 |
+| VL-E02 | Identification et accès locaux | P1 | V1.0 | VL-E01 |
+| VL-E03 | Configuration pédagogique et groupes | P1 | V1.0 | VL-E02 |
+| VL-E04 | Catalogue pédagogique | P0 | MVP | VL-E06, VL-E08 |
+| VL-E05 | Laboratoire interactif | P0 | POC | VL-E06, VL-E07 |
+| VL-E06 | Moteur scientifique | P0 | POC | — |
+| VL-E07 | Bibliothèque d'instruments | P0 | POC | VL-E06 |
+| VL-E08 | Catalogue des dix expériences PCT | P0 | V1 complète | VL-E05, VL-E06, VL-E07 |
+| VL-E09 | Séances de travaux pratiques | P1 | MVP | VL-E01, VL-E04, VL-E11 |
+| VL-E10 | Mode classe LAN | P1 | V1 complète | VL-E02, VL-E09, VL-E11 |
+| VL-E11 | Comptes rendus et évaluation | P0 | MVP | VL-E04, VL-E06 |
+| VL-E12 | Tableau de bord enseignant | P1 | V1 complète | VL-E09, VL-E10, VL-E11 |
+| VL-E13 | Licences établissement | P1 | V1.0 | VL-E01, VL-E14 |
+| VL-E14 | Installation et mises à jour | P1 | V1.0 | VL-E01, VL-E04, VL-E05 |
+| VL-E15 | Sécurité, performance et qualité | P0 | POC | VL-E05, VL-E06 |
+
+Les dépendances d'Epics sont des dépendances d'intégration, pas un ordre bloquant absolu. En particulier la navigation minimale et les contrats de catalogue peuvent être construits en parallèle ; le catalogue ne doit pas attendre les dix expériences.
+
+## Premières stories (à valider)
+
+- VL-S01 — Relire et valider la fiche E5 et ses tests scientifiques. P0, Cadrage. Prêt : fiche approuvée par référent pédagogique, hypothèses et résultats vérifiés.
+- VL-S02 — Définir protocole de benchmark POC. P0, Cadrage. Prêt : machine cible confirmée, méthode FPS/chargement/stabilité/taille et grille d'évaluation documentées.
+- VL-S03 — Définir contrat calcul/rendu et données d'expérience. P0, POC. Dépend de S01. Prêt : états, actions, mesures, erreurs, schéma de données et tests contractuels spécifiés.
+- VL-S04 — Prototype E5 Babylon.js. P0, POC. Dépend de S01–S03. Prêt : périmètre E5 validé, tests et benchmark reproductibles.
+- VL-S05 — Prototype E5 Unity. P0, POC. Dépend de S01–S03. Mêmes critères que S04.
+- VL-S06 — ADR de choix moteur. P0, POC. Dépend de S04–S05. Prêt : comparaison sur mêmes machines, mêmes scénarios, résultats et décision approuvée.
+- VL-S07 — Tranche verticale E5 complète. P0, MVP. Dépend de S06 et fiche E5 validée. Prêt : catalogue → manipulation → compte rendu → export local testés.
+
+## Definition of Done
+Critères d'acceptation couverts ; tests scientifiques et applicatifs pertinents ; performance cible vérifiée lorsque concernée ; revue humaine ; documentation et passation actualisées ; aucun secret ou donnée élève dans GitHub. Les choix importants requièrent accord des cofondateurs. Une issue bloquée ne passe pas en Ready avant résolution de ses dépendances.

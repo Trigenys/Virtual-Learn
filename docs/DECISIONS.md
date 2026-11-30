@@ -34,23 +34,28 @@ Format : identifiant · date · décision · raison.
 | D-027 | 2026-11-29 | Gouvernance et structure : la collaboratrice est cofondatrice et associée du projet, pas un simple second développeur. Toute décision importante est prise d'un commun accord entre les deux cofondateurs ; elle apporte son avis et son expertise, teste, et valide tout livrable avant qu'il parte vers l'extérieur (écoles, directeurs, enseignants, partenaires). Les deux cofondateurs créent l'entreprise Trigenys (Trigenys Group), qui porte Virtual Learn et d'autres projets. Répartition du travail de D-023 et D-024 inchangée. *(Remplace « 2e développeur / second développeur » dans D-023, D-024 et D-026. Forme juridique de D-020 à revoir : une SARLU est unipersonnelle ; avec deux associés, SARL ; rattachement de Virtual Learn à Trigenys à préciser, « restants » n° 1.)* | Partenariat : décisions partagées et contrôle qualité avant toute diffusion externe. |
 | D-028 | 2026-11-29 | Positionnement et vocabulaire : le produit se présente comme le **laboratoire numérique** de sciences de l'établissement (ce qu'on vend), qui contient les **travaux pratiques** du programme (le contenu) et repose sur un **simulateur** (la technique) ; « logiciel » réservé aux licences et contrats. Termes bannis à l'extérieur : appli, app, jeu, outil, labo, laboratoire virtuel, plateforme, pilote gratuit / réduction. Offre de lancement présentée comme « programme écoles pionnières » au « tarif fondateur ». Tout document externe suit `docs/charte-communication.md` (vocabulaire, éléments jamais diffusés : temps, budget, hésitations, jargon, liens personnels), vérifiée par la cofondatrice avant diffusion (D-027). *(Le nom « Virtual Learn » reste à examiner, « restants » n° 5.)* | Un équipement d'établissement se vend plus cher et plus sérieusement qu'une appli ; « virtuel » peut sonner « faux ». |
 
-## Points de cadrage restants
-À trancher d'un commun accord par les deux cofondateurs (D-027 ; détail : `docs/note-de-cadrage.md` § 12) :
-1. Structure juridique : forme (SARL à deux associés plutôt que SARLU), rattachement à Trigenys, date de création et entité qui facture le premier pilote (D-020 / D-022 / D-027). Réponse attendue de la cofondatrice, qui détient les décisions déjà prises par Trigenys sur son positionnement d'entreprise.
-2. Support de démonstration pour le test des prix de décembre 2026 (D-026).
-3. Application de la règle des 60 % tranche par tranche (D-026).
-4. Périmètre du POC minimal : mode classe 2 PC et test Android (D-015 / D-024).
-5. Nom du produit : Expertise Labs, candidat principal (A-05), à ratifier après vérifications d'antériorité et disponibilité.
+## Revue de cadrage V2.0 — 2026-11-30
 
-## Arbitrages proposés — 2026-11-30 (non ratifiés)
+La [note de cadrage V2.0](note-de-cadrage.md) consolide les propositions. Les décisions D-001 à D-028 ci-dessus restent historiques et applicables tant qu'une décision conjointe ne les remplace pas. Aucune ratification commune n'est constatée à ce jour.
 
-Les trois premiers arbitrages ont reçu l'accord de la cofondatrice. Ils restent soumis à l'approbation des deux cofondateurs conformément à D-027 ; aucune décision historique n'est annulée.
+| Arbitrage | Statut | Décisions concernées (à réviser après ratification) |
+|---|---|---|
+| A-01 | Accord de la cofondatrice, ratification restante | D-020, D-022, D-027 |
+| A-02 | Accord de la cofondatrice, ratification restante | D-023, D-024, D-026, D-028 |
+| A-03 | Accord de la cofondatrice, ratification restante | D-023, D-024, D-026 |
+| A-04 | Accord de la cofondatrice, ratification et réestimation restantes | D-015, D-024 |
+| A-05 | Candidat principal, ratification et contrôles restants | D-028 |
 
-- A-01 — Rattachement : Virtual Learn, produit exploité par Trigenys Group SARL, sans société dédiée. Constitution, facturation et droits à formaliser avant engagement commercial ; modalités juridiques et calendrier à confirmer.
-- A-02 — Supports : application/UX responsable des maquettes haute fidélité et de la landing page ; simulation/3D responsable du prototype visuel et de la vidéo conceptuelle ; brochure réalisée ensemble. Revue commune avant diffusion. Supports explicitement conceptuels, conformément à D-026 et D-028.
-
-Voir la note de cadrage, § 13. Expertise Labs est le candidat principal de naming ; la proposition tarifaire est en attente de ratification commune.
-
+- A-01 — Rattachement : produit exploité par Trigenys Group SARL, sans société dédiée. Constitution, facturation et propriété intellectuelle à formaliser avant engagement commercial ; modalités juridiques et calendrier à confirmer.
+- A-02 — Supports : maquettes UX/UI haute fidélité et landing page côté application/UX ; prototype visuel 3D et vidéo conceptuelle immersive côté simulation/3D ; brochure commerciale commune. Revue commune avant diffusion ; caractère conceptuel explicite, respect de D-026/D-028.
 - A-03 — Étude tarifaire : accord de la cofondatrice pour conserver la grille D-017 à titre d'hypothèse et proposer 15 établissements minimum (5 par tranche), objectif 30 (10 par tranche), Douala et Yaoundé, entretiens répartis entre les cofondateurs. Seuil indicatif de 60 % par tranche, arrondi au supérieur ; les réponses acceptables ou bon marché comptent. Distinguer intérêt, acceptabilité, intention d'achat et engagement concret. Échantillon exploratoire non représentatif ; réviser selon les résultats et la capacité terrain. Ratification commune requise avant modification de D-026 et du protocole officiel.
-
+- A-04 — POC expérientiel : accord de la cofondatrice sur l'extension proposée. Comparaison Babylon.js / Unity sur le même scénario E5 minimal validé, mêmes données, instruments, assets, matériel et protocole ; puis, après choix du moteur, tranche E5 de bout en bout (catalogue, manipulation, mesures, observations, compte rendu, persistance/export local), sondes de capacités E3 (masse volumique) et E8 (identification des ions), et preuve LAN minimale à deux PC. Les sondes ne sont pas deux TP complets ni des implémentations dupliquées dans les deux moteurs. Android reporté hors V1 ; aucune obligation de test mobile dans le POC proposé. Validation pédagogique préalable, critères scientifiques et de performance maintenus. Ratification commune, découpage et réestimation de charge indispensables avant de modifier D-015/D-024 ou d'engager le développement élargi.
 - A-05 — Naming : Expertise Labs est le candidat principal proposé pour remplacer le nom de travail Virtual Learn, avec la signature « by Trigenys ». Positionnement : laboratoire numérique de sciences expérimentales ; signature éditoriale proposée : « Comprendre par l’expérience. » Le nom associe maîtrise des compétences et pratique scientifique, convient à un public francophone et anglophone et permet une extension à d’autres disciplines. Le caractère courant des mots limite potentiellement la distinctivité ; la proximité de noms tiers, dont ExperLabs, nécessite une vérification. Avant adoption publique : accord des deux cofondateurs, recherche OAPI à l’identique et en similarité, OMPI (classes 9 et 41, 42 selon services), contrôle des domaines et identifiants, test de prononciation et de perception. Identifiants envisagés, non réservés : `expertiselabs.trigenys.com`, `expertiselabs.com`, `Trigenys/Expertise-Labs`, `expertise-labs`. Aucun changement du dépôt, des identifiants techniques ou de la communication externe avant ratification et vérifications. La disponibilité juridique et numérique n’est pas établie.
+
+### Points non clos
+
+- Accord des deux cofondateurs, charges, planning et responsabilités actualisées : ne pas déduire l'approbation d'un merge.
+- Terrain : parc PC, validation 6e/5e et fiches par référent, étude des prix, agrément MINESEC.
+- Juridique : constitution, modalités de facturation et propriété intellectuelle ; recherche de marque et disponibilité numérique.
+- Technique : choix moteur après benchmark, données et contrats à formaliser (#35/#36). Aucun résultat de POC ni choix final de SGBD constaté.
+- Les supports HTML/PDF et fiche d'entretien existants sont historiques tant que non régénérés après ratification.

@@ -1,0 +1,23 @@
+{
+  "project": {
+    "owner": "Trigenys",
+    "title": "Virtual Learn Development",
+    "bootstrap": true,
+    "template": "appfactory-product",
+    "linkRepository": true,
+    "importOpenIssues": true,
+    "createBoardView": true
+  },
+  "bootstrap": {
+    "boardViewName": "AppFactory Board",
+    "phases": [
+      "Cadrage",
+      "POC",
+      "MVP",
+      "Pilote",
+      "V1.0",
+      "V1 complète"
+    ]
+  },
+  "metadataCommentKey": "appfactory-project"
+}

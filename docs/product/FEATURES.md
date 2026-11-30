@@ -9,7 +9,7 @@ Laboratoire numérique de PCT pour le collège, PC Windows hors ligne, mode clas
 
 - Fonctionnalités : Interface française; accès aux modes élève et enseignant; navigation catalogue, TP et résultats; paramètres d'affichage; textes externalisés.
 - Critères d'acceptation : L’utilisateur peut lancer un TP depuis le catalogue hors ligne; les textes sont externalisés; interface utilisable en 1366×768.
-- Dépendances : VL-E03, VL-E04
+- Dépendances : aucune pour le shell minimal; intégration progressive des modules
 - Priorité / phase indicative : P0 / MVP
 
 ## VL-E02 — Identification et accès locaux
@@ -30,7 +30,7 @@ Laboratoire numérique de PCT pour le collège, PC Windows hors ligne, mode clas
 
 - Fonctionnalités : Catalogue par niveau; fiche TP, objectifs, prérequis, protocole; disponibilité des packs installés; version des contenus.
 - Critères d'acceptation : Seules les expériences disponibles sont lançables; leur niveau, consignes et version sont visibles sans internet.
-- Dépendances : VL-E06, VL-E08
+- Dépendances : VL-E06 pour le contrat de données; intégration progressive des packs VL-E08
 - Priorité / phase indicative : P0 / MVP
 
 ## VL-E05 — Laboratoire interactif

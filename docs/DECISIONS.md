@@ -41,3 +41,12 @@ Format : identifiant · date · décision · raison.
 3. Application de la règle des 60 % tranche par tranche (D-026).
 4. Périmètre du POC minimal : mode classe 2 PC et test Android (D-015 / D-024).
 5. Nom du produit : « Virtual Learn » (anglais, évoque la formation en ligne plutôt qu'un laboratoire) à conserver ou remplacer (D-028).
+
+## Arbitrages proposés — 2026-11-30 (non ratifiés)
+
+Les deux premiers arbitrages ont reçu l'accord de la cofondatrice. Ils restent soumis à l'approbation des deux cofondateurs conformément à D-027 ; aucune décision historique n'est annulée.
+
+- A-01 — Rattachement : Virtual Learn, produit exploité par Trigenys Group SARL, sans société dédiée. Constitution, facturation et droits à formaliser avant engagement commercial ; modalités juridiques et calendrier à confirmer.
+- A-02 — Supports : application/UX responsable des maquettes haute fidélité et de la landing page ; simulation/3D responsable du prototype visuel et de la vidéo conceptuelle ; brochure réalisée ensemble. Revue commune avant diffusion. Supports explicitement conceptuels, conformément à D-026 et D-028.
+
+Voir la note de cadrage, § 13. Les règles de prix et le nom restent à arbitrer.

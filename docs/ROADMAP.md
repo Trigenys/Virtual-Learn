@@ -15,3 +15,6 @@ Chemin critique : Cadrage → POC → choix moteur → tranche verticale → pil
 
 ## Gouvernance
 Les rôles et la capacité de travail ne sont pas modifiés par cette roadmap. Toute répartition nouvelle doit être approuvée par les cofondateurs ; aucun responsable individuel n'est imposé dans le backlog public. Les détails internes et les engagements commerciaux ne sont pas reproduits ici.
+
+## Extension proposée à arbitrer
+POC expérientiel : E5 référence de bout en bout, sondes E3 et E8, immersion, rapport local et LAN minimal. Validation comparative sur le même E5 avant extension. Le planning existant n'est pas remplacé ; réévaluer le coût et les dépendances en commun. Voir [benchmark](architecture/RESOURCE_BUDGETS.md).

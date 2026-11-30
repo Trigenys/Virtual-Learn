@@ -40,7 +40,7 @@ Format : identifiant · date · décision · raison.
 2. Support de démonstration pour le test des prix de décembre 2026 (D-026).
 3. Application de la règle des 60 % tranche par tranche (D-026).
 4. Périmètre du POC minimal : mode classe 2 PC et test Android (D-015 / D-024).
-5. Nom du produit : « Virtual Learn » (anglais, évoque la formation en ligne plutôt qu'un laboratoire) à conserver ou remplacer (D-028).
+5. Nom du produit : Expertise Labs, candidat principal (A-05), à ratifier après vérifications d'antériorité et disponibilité.
 
 ## Arbitrages proposés — 2026-11-30 (non ratifiés)
 
@@ -49,6 +49,8 @@ Les trois premiers arbitrages ont reçu l'accord de la cofondatrice. Ils restent
 - A-01 — Rattachement : Virtual Learn, produit exploité par Trigenys Group SARL, sans société dédiée. Constitution, facturation et droits à formaliser avant engagement commercial ; modalités juridiques et calendrier à confirmer.
 - A-02 — Supports : application/UX responsable des maquettes haute fidélité et de la landing page ; simulation/3D responsable du prototype visuel et de la vidéo conceptuelle ; brochure réalisée ensemble. Revue commune avant diffusion. Supports explicitement conceptuels, conformément à D-026 et D-028.
 
-Voir la note de cadrage, § 13. Le nom reste à arbitrer ; la proposition tarifaire est en attente de ratification commune.
+Voir la note de cadrage, § 13. Expertise Labs est le candidat principal de naming ; la proposition tarifaire est en attente de ratification commune.
 
 - A-03 — Étude tarifaire : accord de la cofondatrice pour conserver la grille D-017 à titre d'hypothèse et proposer 15 établissements minimum (5 par tranche), objectif 30 (10 par tranche), Douala et Yaoundé, entretiens répartis entre les cofondateurs. Seuil indicatif de 60 % par tranche, arrondi au supérieur ; les réponses acceptables ou bon marché comptent. Distinguer intérêt, acceptabilité, intention d'achat et engagement concret. Échantillon exploratoire non représentatif ; réviser selon les résultats et la capacité terrain. Ratification commune requise avant modification de D-026 et du protocole officiel.
+
+- A-05 — Naming : Expertise Labs est le candidat principal proposé pour remplacer le nom de travail Virtual Learn, avec la signature « by Trigenys ». Positionnement : laboratoire numérique de sciences expérimentales ; signature éditoriale proposée : « Comprendre par l’expérience. » Le nom associe maîtrise des compétences et pratique scientifique, convient à un public francophone et anglophone et permet une extension à d’autres disciplines. Le caractère courant des mots limite potentiellement la distinctivité ; la proximité de noms tiers, dont ExperLabs, nécessite une vérification. Avant adoption publique : accord des deux cofondateurs, recherche OAPI à l’identique et en similarité, OMPI (classes 9 et 41, 42 selon services), contrôle des domaines et identifiants, test de prononciation et de perception. Identifiants envisagés, non réservés : `expertiselabs.trigenys.com`, `expertiselabs.com`, `Trigenys/Expertise-Labs`, `expertise-labs`. Aucun changement du dépôt, des identifiants techniques ou de la communication externe avant ratification et vérifications. La disponibilité juridique et numérique n’est pas établie.

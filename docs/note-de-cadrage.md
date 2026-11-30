@@ -1,6 +1,6 @@
 # Note de cadrage — Virtual Learn
 
-Version 1.3 · 2026-11-29 · Projet porté par Trigenys · Statut : à relire et valider par les deux cofondateurs.
+Version 1.4 (projet de révision) · 2026-11-30 · Projet porté par Trigenys · Statut : arbitrages proposés, accord de la cofondatrice enregistré ; ratification commune requise.
 Synthèse des décisions D-001 à D-028 : [DECISIONS.md](DECISIONS.md) fait foi en cas d'écart.
 
 ## 1. Objet
@@ -134,10 +134,21 @@ Attendus du terrain :
 
 À trancher d'un commun accord par les cofondateurs :
 
-5. Structure juridique : forme (SARL à deux associés plutôt que SARLU), rattachement à Trigenys, date de création et entité qui facture le premier pilote (D-020, D-022, D-027). Réponse attendue de la cofondatrice, qui détient les décisions déjà prises par Trigenys sur son positionnement.
-6. Support montré aux directeurs en décembre 2026 lors du test des prix, avant tout prototype (maquette, vidéo ?).
+5. Structure juridique : accord de la cofondatrice sur le principe d'un produit porté et facturé par Trigenys Group SARL, sans société dédiée ; ratification commune, constitution effective, calendrier et modalités juridiques à confirmer (D-020, D-022, D-027).
+6. Supports de démonstration : répartition proposée ci-dessous, acceptée par la cofondatrice ; ratification commune restante.
 7. Application de la règle des 60 % tranche par tranche (nombre minimal d'avis par tranche, arrondi).
 8. Périmètre du POC minimal : maintien ou non du mode classe 2 PC et du test Android.
 9. Nom du produit : « Virtual Learn » à conserver ou remplacer (D-028).
 
 Prochaine étape : fiche détaillée de l'expérience E5 (base du POC), puis lancement du POC en janvier 2027.
+
+## 13. Arbitrages préparatoires du 30 novembre 2026
+
+Accord de la cofondatrice ; ces éléments ne remplacent pas les décisions D-001 à D-028 avant ratification conjointe.
+
+- Structure : Virtual Learn est un produit de Trigenys Group SARL, sans entité dédiée. Constitution et capacité de contracter à vérifier avant le premier engagement commercial ; droits de propriété intellectuelle à formaliser. Aucun capital ou partage de parts n'est arrêté ici.
+- Maquettes UX/UI haute fidélité et landing page : responsabilité du périmètre application/UX.
+- Prototype visuel du laboratoire 3D et vidéo conceptuelle immersive : responsabilité du périmètre simulation/3D.
+- Brochure commerciale : rédaction et réalisation communes.
+- Validation des cinq supports par les deux cofondateurs avant diffusion ; indiquer clairement leur caractère conceptuel et ne pas les présenter comme un produit fonctionnel. Respecter la charte de communication et le protocole de prix sans annonce préalable du tarif.
+- Les arbitrages tarifaires et le nom du produit restent ouverts. Le périmètre POC élargi a reçu l'accord de la cofondatrice, sans ratification commune à ce stade.

@@ -6,6 +6,7 @@ Cadrage rédigé (note v1.3). En attente : relecture de la note par les deux cof
 ## Fait
 - Journal des décisions : `docs/DECISIONS.md` (D-001 à D-028, contradictions entre décisions annotées).
 - Note de cadrage : `docs/note-de-cadrage.md` (v1.3, contrôlée par deux passes de revue) ; version mise en page à diffuser : `docs/note-de-cadrage.pdf` (8 p., source `note-de-cadrage.html`).
+- Charte de communication externe : `docs/charte-communication.md` (D-028), à appliquer à tout document qui sort.
 - Registre des écarts de revue : `docs/revues/cadrage.md`.
 - Fiche de relevé du parc PC : `docs/fiche-releve-pc.md`.
 - Fiches terrain (Word + PDF, A4) : `avis-enseignant-experiences` (confidentiel, remis à l'enseignant), `fiche-entretien-directeur` (confidentiel, usage interne).
@@ -33,7 +34,7 @@ Cadrage rédigé (note v1.3). En attente : relecture de la note par les deux cof
 2. [x] Planning réaliste (D-024), liste des expériences (D-025), méthode d'étude tarifaire (D-026)
 3. [x] Note de cadrage formelle + deux passes de revue
 4. [ ] Relecture de la note par les deux cofondateurs + décision commune sur les 5 points restants ←
-5. [ ] Fiche détaillée de l'expérience E5 (base du POC)
+5. [~] Fiche détaillée de l'expérience E5 (base du POC) : brouillon v0.1 `docs/experiences/E5-intensite-tension.md`, à relire par le porteur puis valider par l'enseignant référent (§ 9)
 
 **Hors plan** : faits non vérifiés (liste dans `docs/revues/cadrage.md`), à confirmer par le juriste ou sur le terrain.
 

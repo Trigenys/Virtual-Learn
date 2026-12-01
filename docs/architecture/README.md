@@ -28,3 +28,8 @@ Voir [ADR-0001](adr/0001-rendering-engine.md). Les décisions acceptées doivent
 - [Standard de performance de bout en bout](quality/END_TO_END_PERFORMANCE.md)
 
 Ces référentiels consolidés constituent des propositions à ratifier et mesurer. La fluidité couvre toutes les interactions et tous les modules, pas seulement le rendu ; budgets, files bornées, chemins critiques non bloquants et tests de contention sont transversaux.
+
+## Scientific Engine
+- [Architecture du moteur scientifique](science/SCIENTIFIC_ENGINE_ARCHITECTURE.md)
+- [Catalogue des patterns d'ingénierie](ENGINEERING_PATTERN_CATALOGUE.md)
+Le noyau scientifique générique (nom interne proposé Expertise Scientific Engine) est distinct du produit pédagogique. Composition ECS-compatible, ports physiques typés, modèles/solveurs, ordonnancement, publication d'état, replay et SDK headless sont des orientations à ratifier. ECS complet et optimisations spécifiques à départager par preuve. Le MCD V3.1 puis le MLD doivent découler de ces contrats ; pas de mapping systématique des composants runtime en tables.

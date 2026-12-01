@@ -5,7 +5,7 @@ CREATE TABLE received_submissions (
  recipient_scope_id BLOB NOT NULL,
  submission_id BLOB NOT NULL CHECK(length(submission_id)=16 AND submission_id<>zeroblob(16)),
  grant_id BLOB NOT NULL, assignment_id BLOB NOT NULL, remote_attempt_id BLOB NOT NULL,
- digest BLOB NOT NULL CHECK(length(digest)=32), schema_version INTEGER NOT NULL CHECK(schema_version=1),
+ digest BLOB NOT NULL CHECK(length(digest)=32), schema_version INTEGER NOT NULL CHECK(schema_version IN (1,2)),
  received_at INTEGER NOT NULL, admission_status TEXT NOT NULL CHECK(admission_status IN ('pending_review','admitted','rejected')),
  FOREIGN KEY(grant_id,assignment_id,remote_attempt_id,recipient_scope_id) REFERENCES submission_grants(grant_id,assignment_id,authorized_attempt_id,recipient_scope_id),
  UNIQUE(recipient_scope_id,submission_id), UNIQUE(recipient_scope_id,grant_id), UNIQUE(assignment_id,received_id), UNIQUE(received_id,recipient_scope_id,digest)

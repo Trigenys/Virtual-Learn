@@ -33,7 +33,7 @@ Les IDs SEC ci-dessous sont **internes**, non IDs OWASP. Chaque contrôle aura p
 | SEC-14 | SchoolOS/API : auth et autorisation objet/propriété/fonction, scopes tenant, limites, schémas, inventaire API, egress allowlist selon besoin | BOLA/BFLA, mass assignment, cross-tenant, SSRF si URL entrée, abus de flux, erreur partenaire, versions obsolètes ; pas de DB partagée |
 | SEC-15 | CSV/JSON/PDF/USB exports sûrs, autorisation, neutralisation injection tableur, fichiers temporaires protégés | import hostile et export contenant formules/noms, nettoyage, relecture historique sans ancien moteur |
 | SEC-16 | Restauration et réponse incident, sauvegarde cohérente protégée, rapport vulnérabilité responsable | test restore et reconciliation, mise à jour signée, retrait de release compromise, revue risques et canal disclosure |
-| SEC-17 | Cryptographie via bibliothèques maintenues, CSPRNG, usages clés distincts, hash != signature, pas d'algorithme maison | fixtures JWS ES256, clés erronées, rotation, état offline et UUID réseau |
+| SEC-17 | Cryptographie via bibliothèques maintenues, CSPRNG, usages clés distincts, hash != signature, pas d'algorithme maison | fixtures Ed25519 v1 du service Entitlement partagé, clés erronées, rotation, état offline et UUID réseau |
 | SEC-18 | Privacy by design : inventaire finalités, base autorisée, accès et rétention par politique ; pas de télémétrie nominative par défaut | minimisation, droit export/suppression selon cadre validé, aucun envoi externe non autorisé ; conformité juridique distincte de OWASP |
 Le MLD/dictionnaire doit annoter sensibilité, scope et propriétaire, mutabilité, accès, chiffrement/ACL, journalisation autorisée, rétention et invariants. Pas de credential, jeton ni clé privée en clair dans DB ; références vers stockage OS. Ne pas stocker PII dans fixtures/artefacts ou GitHub public.
 
@@ -63,3 +63,5 @@ Pour chaque fonctionnalité : exigences applicables liées à issue/PR, tests po
 
 ## Standard transversal Trigenys
 Le référentiel produit spécialise le [TSES v1.0 proposé](https://github.com/Trigenys/trigenys-engineering-os/pull/13) (BASE + DESKTOP_OFFLINE + DATA_MULTITENANT + INFRA_SUPPLY_CHAIN, WEB_API/TRUSTED_SERVICES selon intégrations). Garder les contrôles SEC scientifiques et LAN ; mapper TSES et référentiels officiels sans les remplacer. Adoption AppFactory : [PR #195](https://github.com/Trigenys/appfactory/pull/195), [suivi #196](https://github.com/Trigenys/appfactory/issues/196). Pas de conformité ou enforcement déjà acquis.
+
+Le correctif partagé [Entitlement #8](https://github.com/Trigenys/entitlement-service/pull/8) préserve les grants ordinaires et ajoute l'option admin prolongée désactivée par défaut ; tests et revue de révocation/stockage client avant activation. Ne pas revendiquer DRM inviolable ni clé d'installation cryptographiquement liée au grant v1.

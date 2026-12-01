@@ -1,6 +1,6 @@
 # Note de cadrage V2.1 — Expertise Labs (nom candidat)
 
-Version 2.1 · 2026-12-01 · Projet porté par Trigenys · **Statut : consolidée pour revue et ratification des deux cofondateurs. Non ratifiée.**
+Version 2.1 · 2026-12-01 · Projet porté par Trigenys · **Statut : baseline documentaire V2.1 approuvée pour intégration, fusionnée dans main le 1er décembre 2026 (PR #30). Ratification détaillée des arbitrages et validations spécifiques selon la section 13.**
 
 Nom de travail du dépôt : Virtual Learn. Expertise Labs est le candidat principal, pas une marque juridiquement validée. Document de travail interne, non destiné à la diffusion commerciale.
 
@@ -207,6 +207,7 @@ La présente révision consolide le cadrage en un document unique, sans transfor
 
 - [x] Consolidation rédactionnelle des cinq arbitrages et des responsabilités.
 - [x] Consolidation des orientations moteur, données, fluidité, sécurité, licence partagée et coordination SchoolOS.
+- [x] Accord de la cofondatrice pour consolidation et intégration, [revue APPROVED d'Ibrahim](https://github.com/Trigenys/Virtual-Learn/pull/30#pullrequestreview-6135254582) le 1er décembre 2026 à 16:16:29 UTC sur le commit `74029e2208151892f1cca821f26e3be04bc115ec` ; [PR #30](https://github.com/Trigenys/Virtual-Learn/pull/30) fusionnée (`21e71ee8d83d910113b8097604a5c9ebdb45dcb4`). La revue ne détaille pas les arbitrages individuels ; aucune nouvelle décision D ni ratification technique n'est inférée. Les cases ci-dessous restent ouvertes lorsque leurs preuves propres manquent.
 - [ ] Relecture et accord explicite des deux cofondateurs sur A-01 à A-05 et orientations complémentaires ci-dessus, consignés dans le journal.
 - [ ] Arbitrage capacité / coûts / calendrier et conditions de sortie du POC.
 - [ ] Ratification formelle des changements apportés à D-015/D-020/D-023/D-024/D-026/D-028 selon les arbitrages adoptés.

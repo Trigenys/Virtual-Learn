@@ -23,3 +23,8 @@ Voir [ADR-0001](adr/0001-rendering-engine.md). Les décisions acceptées doivent
 - [Principes d'ingénierie](ENGINEERING_PRINCIPLES.md)
 - [Budgets et benchmark](RESOURCE_BUDGETS.md)
 - [Recherche rendu](RENDERING_RESEARCH.md)
+
+- [Architecture des données V3 : persistance et anti-saturation](data/DATA_ARCHITECTURE_V3.md)
+- [Standard de performance de bout en bout](quality/END_TO_END_PERFORMANCE.md)
+
+Ces référentiels consolidés constituent des propositions à ratifier et mesurer. La fluidité couvre toutes les interactions et tous les modules, pas seulement le rendu ; budgets, files bornées, chemins critiques non bloquants et tests de contention sont transversaux.

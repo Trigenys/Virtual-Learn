@@ -58,3 +58,5 @@ Pour chaque fonctionnalité : exigences applicables liées à issue/PR, tests po
 - https://cheatsheetseries.owasp.org/cheatsheets/Threat_Modeling_Cheat_Sheet.html
 - https://cheatsheetseries.owasp.org/cheatsheets/Software_Supply_Chain_Security_Cheat_Sheet.html
 - https://docs.github.com/en/code-security/getting-started/github-security-features
+
+- Microsoft Windows lifecycle, exceptions LTSC/ESU : https://learn.microsoft.com/windows/release-health/release-information

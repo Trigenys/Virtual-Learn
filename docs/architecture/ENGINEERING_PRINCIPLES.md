@@ -26,3 +26,6 @@ Independent branches/worktrees, small PRs, shared contracts and test fixtures, h
 
 ## Quality gates
 Scientific tests and contract tests; deterministic measurements independent of rendering quality/frame rate; offline end-to-end test; target machine benchmark; release and repeated-session stability; review by both cofounders where applicable. No new experiment implementation before validated scientific fiche. Document evidence and limitations, not merely green jobs.
+
+## End-to-end performance by design (proposition transversale)
+La fluidité concerne navigation, interactions, instruments, résultats, rapports, LAN, changements de TP et dashboard. Le chemin interactif ne dépend d'aucun I/O bloquant ni d'un traitement lourd ; les workers sont des responsabilités logiques, pas un thread par tâche. Appliquer des budgets locaux, une concurrence bornée, des priorités équitables, du backpressure, des caches bornés, des captures scientifiques cohérentes et une dégradation graphique qui préserve science et lisibilité. Les cibles ne sont pas des résultats acquis. Toute fonctionnalité doit apporter les preuves de performance pertinentes sur le matériel cible. Voir [V3 données](data/DATA_ARCHITECTURE_V3.md) et [standard end-to-end](quality/END_TO_END_PERFORMANCE.md).

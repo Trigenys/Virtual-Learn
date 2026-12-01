@@ -64,3 +64,6 @@ Les politiques P-01..P-06 fournissent une baseline précise au MLD et dictionnai
 - RFC 7515/7518 : https://www.rfc-editor.org/rfc/rfc7515.html ; https://www.rfc-editor.org/rfc/rfc7518.html ; RFC8785 : https://www.rfc-editor.org/rfc/rfc8785.html
 - OneRoster 1.2 : https://www.1edtech.org/standards/oneroster ; https://standards.1edtech.org/oneroster/specifications/standards/v1p2
 - Loi n°2024/017 : https://www.prc.cm/fr/actualites/actes/lois/7588 ; revue juridique/texte intégral et textes d'application nécessaires.
+
+## P-04 — Réserve de compatibilité avec le service partagé (2026-12-01)
+La proposition JWS ES256/licence annuelle offline ne constitue pas un contrat implémenté. Le [service Entitlement existant](https://github.com/Trigenys/entitlement-service) documente des grants Ed25519 de sept jours maximum. Conformément à RAIDER/TSES, **réutilisation prioritaire du service existant** : ADR comparant extension des grants école, activation par lot/USB, compatibilité cryptographique du client et limites de révocation offline. Ne pas implémenter un deuxième issuer ou choisir ES256 comme acquis ; P-04 conserve les objectifs pédagogiques et les paramètres comme propositions, sous réserve de résolution. Aucun changement du service partagé ni du calendrier.

@@ -32,9 +32,11 @@ Ces référentiels consolidés constituent des propositions à ratifier et mesur
 ## Scientific Engine
 - [Architecture du moteur scientifique](science/SCIENTIFIC_ENGINE_ARCHITECTURE.md)
 - [Catalogue des patterns d'ingénierie](ENGINEERING_PATTERN_CATALOGUE.md)
-Le noyau scientifique générique (nom interne proposé Expertise Scientific Engine) est distinct du produit pédagogique. Composition ECS-compatible, ports physiques typés, modèles/solveurs, ordonnancement, publication d'état, replay et SDK headless sont des orientations à ratifier. ECS complet et optimisations spécifiques à départager par preuve. Le MCD V3.1 puis le MLD doivent découler de ces contrats ; pas de mapping systématique des composants runtime en tables.
+Le noyau scientifique générique (nom interne proposé Expertise Scientific Engine) est distinct du produit pédagogique. Composition ECS-compatible, ports physiques typés, modèles/solveurs, ordonnancement, publication d'état, replay et SDK headless sont des orientations à ratifier. ECS complet et optimisations spécifiques à départager par preuve. Le MCD V3.2 puis le MLD doivent découler de ces contrats ; pas de mapping systématique des composants runtime en tables.
 
 ## MCD V3.1 — PROPOSÉ (non ratifié)
 - [Modèle conceptuel orienté moteur](data/CONCEPTUAL_DATA_MODEL.md)
 - [Invariants, agrégats, classification et cycles de vie](data/DOMAIN_INVARIANTS.md)
 Revue des cardinalités et arbitrages métier avant MLD final. Les modèles ECS/RAM et les packs ne sont pas automatiquement des tables SQLite.
+
+- [Registre de revue V3.2 : cohérence, récupération et intégrité temps réel](data/MCD_V3_2_CONSISTENCY_REVIEW.md) — **PROPOSÉ**, 12 vérifications SQL exploratoires, tests moteur et arbitrages restants.

@@ -59,3 +59,6 @@ La [note de cadrage V2.0](note-de-cadrage.md) consolide les propositions. Les d�
 - Juridique : constitution, modalités de facturation et propriété intellectuelle ; recherche de marque et disponibilité numérique.
 - Technique : choix moteur après benchmark, données et contrats à formaliser (#35/#36). Aucun résultat de POC ni choix final de SGBD constaté.
 - Les supports HTML/PDF et fiche d'entretien existants sont historiques tant que non régénérés après ratification.
+
+## Proposition technique complémentaire — 2026-12-01
+La cofondatrice approuve l'intégration documentaire de la V3 données et du principe End-to-End Performance by Design. Voir [données V3](architecture/data/DATA_ARCHITECTURE_V3.md) et [standard de fluidité](architecture/quality/END_TO_END_PERFORMANCE.md). SQLite reste candidat, une base par poste ; isolation des chemins interactifs, priorités/équité/backpressure, capture scientifique cohérente, WAL surveillé, réception LAN durable, gestion des ressources et tests de charge progressifs. La fluidité couvre le parcours complet sans altérer science ou travaux. Cibles additionnelles à mesurer et à ratifier en commun ; aucun résultat de benchmark ni changement de D-012/D-015/D-024 acté. #35/#36 détailleront MCD, MLD, contrats et migrations.

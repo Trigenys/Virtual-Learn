@@ -61,17 +61,17 @@ member_id:id; group_id:id; enrollment_id:id?; student_id:id?; participant_snapsh
 ### session_assignments — T/S/A, coordinateur/local, R/M
 assignment_id:id; group_id:id; content_reference_id:id; policy_id:id; policy_version:seq; status:code~; lock_version:seq=0~. PK assignment_id ; FK group/content/policy pair ; UQ(group_id,assignment_id). Rubric dans référence de contenu exacte, pas deuxième valeur modifiable. Groupe figé avant grant.
 ### session_authorities — T/S/A, coordinateur/local, R/O
-authority_id:id; session_id:id; owner_workstation_id:id; generation:seq; status:code~; issued_at:time; retired_at:time?~; predecessor_id:id?. PK authority_id ; FK session/owner ; UQ(session_id,authority_id), UQ(session_id,generation) ; prédécesseur même scope ; partial UQ active/session ; transfert contrôlé, pas failover timeout.
+authority_id:id; session_id:id; owner_workstation_id:id; generation:seq; status:code~; issued_at:time; retired_at:time?~; predecessor_id:id?. PK authority_id ; FK session/owner ; UQ(session_id,authority_id), UQ(session_id,generation) ; prédécesseur même scope ; partial UQ active ou transferring/session ; transfert contrôlé, pas failover timeout.
 ### attempt_authorities — S/A, propriétaire tentative, R/O
-authority_id:id; attempt_id:id; owner_workstation_id:id; generation:seq; status:code~; issued_at:time; retired_at:time?~; predecessor_id:id?. PK authority_id ; FK attempt/owner ; UQ(attempt_id,authority_id), UQ(attempt_id,generation), prédécesseur même scope ; partial UQ active/attempt ; ne garantit pas autorité distribuée.
+authority_id:id; attempt_id:id; owner_workstation_id:id; generation:seq; status:code~; issued_at:time; retired_at:time?~; predecessor_id:id?. PK authority_id ; FK attempt/owner ; UQ(attempt_id,authority_id), UQ(attempt_id,generation), prédécesseur même scope ; partial UQ active ou transferring/attempt ; ne garantit pas autorité distribuée.
 ### attempt_grants — T/S/A, coordinateur/local, R/M
 grant_id:id; assignment_id:id; attempt_id:id; authorized_owner:id; policy_id:id; policy_version:seq; status:code~; issued_at:time. PK grant_id ; FK assignment/owner/policy ; UQ attempt_id et UQ(assignment_id,attempt_id,grant_id), ID réservé sans FK vers tentative distante/inexistante.
 ### submission_grants — T/S/A, coordinateur/local, R/M
 grant_id:id; assignment_id:id; authorized_attempt_id:id; recipient_scope_id:id; policy_id:id; policy_version:seq; supersedes_submission_id:id?; status:code~; issued_at:time. PK grant_id ; FK assignment/scope/policy ; UQ(recipient_scope_id,grant_id), UQ(grant_id,assignment_id,authorized_attempt_id,recipient_scope_id). Vérifier attempt grant et session, supersedes référence historique par valeur (pas FK distante). Autorisation d'un slot, pas remise elle-même.
 ### session_commands — T/S/A, coordinateur/local, R/O
-command_id:id; session_id:id; authority_id:id; sequence:seq; command_type:code; payload:json; expires_at:time?; status:code~. PK command_id ; FK(session_id,authority_id), UQ(authority_id,sequence). Authentification, expiration et limite de taille, type fermé.
+command_id:id; session_id:id; authority_id:id; target_workstation_id:id; sequence:seq; command_type:code; payload:json; issued_at:time; expires_at:time. PK command_id ; FK(session_id,authority_id), FK target workstation, UQ(authority_id,sequence). Commande immuable ; autorisation cible dans séance, authentification, expiration et limite de taille, type fermé. Résultat séparé.
 ### command_executions — T/S/A, destinataire, R/O
-command_id:id; workstation_id:id; outcome:code~; executed_at:time?~; result_ref:ref?~. PK(command_id,workstation_id) ; FK command/owner ; outcome terminal immuable, ACK transport distinct.
+command_id:id; workstation_id:id; outcome:code; executed_at:time; result_ref:ref?. PK(command_id,workstation_id) ; FK command/workstation, destinataire exact ; résultat terminal immuable, ACK transport distinct.
 
 ## 4. Exécution et preuve
 ### experiment_attempts — S/A, propriétaire tentative, R/W
@@ -79,7 +79,7 @@ attempt_id:id; assignment_id:id; grant_id:id; display_number:seq?; status:code~;
 ### run_execution_manifests — S/A, propriétaire, R/W
 manifest_id:id; content_reference_id:id; resolved_dependency_digest:hash; runtime_version:ver; schema_version:seq; payload_digest:hash; immutable_payload:blob. PK manifest_id ; FK content reference. Contrat exact solver/model/options/RNG/initial state dans payload, non dupliqué en colonnes inutiles.
 ### simulation_runs — S/A, propriétaire, R/W
-run_id:id; attempt_id:id; execution_manifest_id:id; status:code~; created_at:time; ended_at:time?~; recovery_origin_ref:json?. PK run_id, FK attempt/manifest, UQ(attempt_id,run_id), UQ execution_manifest_id ; partial UQ active/attempt. Créer manifest puis run dans même tx.
+run_id:id; attempt_id:id; execution_manifest_id:id; status:code~; created_at:time; ended_at:time?~; recovery_origin_ref:json?. PK run_id, FK attempt/manifest, UQ(attempt_id,run_id), UQ execution_manifest_id ; partial UQ active ou transferring/attempt. Créer manifest puis run dans même tx.
 ### execution_epochs — S/A, propriétaire, R/W
 epoch_id:id; run_id:id; origin_epoch_id:id?; origin_revision:seq?; origin_checkpoint_digest:hash?; status:code~; created_at:time; retired_at:time?~. PK epoch_id, FK run, UQ(run_id,epoch_id) ; trio origine tout-ou-rien, FK(run_id,origin_epoch_id) si présent ; pas FK checkpoint ; partial UQ active/run.
 ### state_checkpoints — S/A, propriétaire, R/K
@@ -111,7 +111,7 @@ receipt_id:id; submission_id:id; recipient_scope:id; digest:hash; accepted_at:ti
 
 ## 6. Réception et évaluation
 ### inbox_messages — T/S/A, destinataire, R/O
-receiver_scope:id; sender_scope:id; message_id:id; digest:hash; received_at:time; outcome:code; outcome_ref:id?. PK(receiver_scope,sender_scope,message_id) ; référence résultat typée validée au domaine ; même ID/digest retourne résultat, divergence conflit.
+receiver_scope:id; sender_scope:id; message_id:id; stream_id:id; seq:seq; digest:hash; received_at:time; outcome:code; outcome_ref:id?. PK(receiver_scope,sender_scope,message_id) ; UQ(receiver_scope,sender_scope,stream_id,seq), message_id non réutilisable entre streams ; référence résultat typée validée au domaine ; même identité/stream/seq/digest retourne résultat, divergence conflit.
 ### received_submissions — T/A, coordinateur/local, P/M
 received_id:id; recipient_scope_id:id; submission_id:id; grant_id:id; assignment_id:id; remote_attempt_id:id; digest:hash; schema_version:seq; received_at:time; admission_status:code~; conflict_status:code?~. PK received_id ; FK assignment/grant scope ; UQ(recipient_scope_id,submission_id), UQ(recipient_scope_id,grant_id), UQ(assignment_id,received_id). Pas FK remote attempt ; conflit n'écrase pas original.
 ### received_bundles — T/A, coordinateur/local, P/M

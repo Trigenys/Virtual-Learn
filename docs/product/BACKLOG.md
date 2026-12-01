@@ -71,3 +71,6 @@ Références [architecture moteur](../architecture/science/SCIENTIFIC_ENGINE_ARC
 
 ## MLD V3.2 et politiques de travail — proposés
 [MLD](../architecture/data/LOGICAL_DATA_MODEL.md) et [politiques opérationnelles](../architecture/data/OPERATIONAL_DATA_POLICIES.md) déposés. #35/#36 : dictionnaire exhaustif, constraints et fixtures format/contrats, modèle physique/migrations après revue. P-01..P-06 couvrent remises, autorités, rétention/backup, licence, SchoolOS et identifiants/snapshots ; validations métier/commerciale/juridique et mesures toujours nécessaires. Aucun nouveau périmètre POC, Epic ni affectation.
+
+## Dictionnaire V3.2.1 — proposé
+[Dictionnaire](../architecture/data/DATA_DICTIONARY.md) et [contrats](../architecture/data/SCIENTIFIC_AND_EXCHANGE_CONTRACTS.md) déposés pour #35/#36. Couverture documentaire des relations MLD, types/nullable/mutabilité, classification/autorité/rétention et contrats RAM/packs/échanges. Prochaine étape : DDL par profils, fixtures de contraintes, schémas exécutables, plans de requêtes et tests de sécurité/récupération. Pas de validation commune ni de conformité acquise.

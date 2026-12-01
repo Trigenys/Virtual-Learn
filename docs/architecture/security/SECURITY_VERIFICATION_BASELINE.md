@@ -60,3 +60,6 @@ Pour chaque fonctionnalité : exigences applicables liées à issue/PR, tests po
 - https://docs.github.com/en/code-security/getting-started/github-security-features
 
 - Microsoft Windows lifecycle, exceptions LTSC/ESU : https://learn.microsoft.com/windows/release-health/release-information
+
+## Standard transversal Trigenys
+Le référentiel produit spécialise le [TSES v1.0 proposé](https://github.com/Trigenys/trigenys-engineering-os/pull/13) (BASE + DESKTOP_OFFLINE + DATA_MULTITENANT + INFRA_SUPPLY_CHAIN, WEB_API/TRUSTED_SERVICES selon intégrations). Garder les contrôles SEC scientifiques et LAN ; mapper TSES et référentiels officiels sans les remplacer. Adoption AppFactory : [PR #195](https://github.com/Trigenys/appfactory/pull/195), [suivi #196](https://github.com/Trigenys/appfactory/issues/196). Pas de conformité ou enforcement déjà acquis.

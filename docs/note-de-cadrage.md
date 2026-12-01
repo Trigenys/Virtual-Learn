@@ -62,6 +62,8 @@ Sources : D-011, D-013, D-016, D-021, D-024. La V1 est livrée progressivement :
 
 ### Principes d'ingénierie proposés
 
+- **Moteur scientifique générique et réutilisable** : noyau headless, composition ECS-compatible, prefabs, ports physiques typés, solveurs spécialisés, ordonnancement et événements contrôlés, états cohérents, journal/replay et SDK déclaratif. L'ECS complet et les optimisations sont des candidats à mesurer, non des choix imposés. Voir [architecture moteur](architecture/science/SCIENTIFIC_ENGINE_ARCHITECTURE.md) et [catalogue de patterns](architecture/ENGINEERING_PATTERN_CATALOGUE.md). Réviser le MCD V3.1 avant le MLD ; ne pas imposer un framework ou un périmètre POC élargi sans ratification.
+
 - Architecture modulaire, monorepo candidat, séparation stricte domaine scientifique / rendu / UI / persistance / réseau, contrats versionnés et tests partagés. Factories/registries de composants, Strategy, Adapter, State/Command et événements lorsque justifiés ; pas d'abstraction spéculative.
 - Immersion cohérente, instruments manipulables et lisibles, feedback scientifique exact. Maquettes UI sous responsabilité application/UX ; scène et assets 3D sous responsabilité simulation. Aucun effet graphique ne doit modifier le résultat scientifique.
 - **Fluidité de bout en bout (proposition approuvée par la cofondatrice)** : navigation, simulation, instruments, sauvegarde, LAN, rapports et tableau de bord restent réactifs sur PC cible ; isolation des traitements lourds, files bornées, backpressure, frame pacing, latences p95/p99 et validation en charge. Aucun compromis scientifique ni perte silencieuse de travaux. Voir [standard de performance](architecture/quality/END_TO_END_PERFORMANCE.md).

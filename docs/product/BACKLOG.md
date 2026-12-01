@@ -68,3 +68,6 @@ Références [architecture moteur](../architecture/science/SCIENTIFIC_ENGINE_ARC
 
 ## Audit structurel V3.2 — PROPOSÉ
 [Registre de revue](../architecture/data/MCD_V3_2_CONSISTENCY_REVIEW.md) : ExecutionEpoch/StateIdentity, ReadingToken, SystemAccessContract, agrégats ciblés, SubmissionBundle, idempotence, provenance transitive, rétention et IndividualResult. #35/#36 : cardinalités/contrats puis MLD et dictionnaire après revue commune ; #8/#27 : accès systèmes et capture lecture ; #12/#17/#29 : fiabilité, reprise et benchmarks ; #28 : tests ciblés et model checking candidat. Pas de nouvelle Epic ni réaffectation. Les vérifications exploratoires ne sont pas des migrations produit ni des benchmarks.
+
+## MLD V3.2 et politiques de travail — proposés
+[MLD](../architecture/data/LOGICAL_DATA_MODEL.md) et [politiques opérationnelles](../architecture/data/OPERATIONAL_DATA_POLICIES.md) déposés. #35/#36 : dictionnaire exhaustif, constraints et fixtures format/contrats, modèle physique/migrations après revue. P-01..P-06 couvrent remises, autorités, rétention/backup, licence, SchoolOS et identifiants/snapshots ; validations métier/commerciale/juridique et mesures toujours nécessaires. Aucun nouveau périmètre POC, Epic ni affectation.

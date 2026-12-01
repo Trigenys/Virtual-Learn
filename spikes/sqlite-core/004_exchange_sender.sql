@@ -13,7 +13,7 @@ CREATE TABLE submissions (
 ) STRICT;
 CREATE TABLE submission_bundles (
  submission_id BLOB NOT NULL PRIMARY KEY REFERENCES submissions(submission_id),
- schema_version INTEGER NOT NULL CHECK(schema_version=1),
+ schema_version INTEGER NOT NULL CHECK(schema_version IN (1,2)),
  byte_size INTEGER NOT NULL CHECK(byte_size BETWEEN 1 AND 8388608),
  exact_payload BLOB NOT NULL CHECK(length(exact_payload)=byte_size)
 ) STRICT;

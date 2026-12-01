@@ -77,3 +77,6 @@ Accord de la cofondatrice pour formaliser [Scientific Engine Architecture](archi
 
 ## Proposition sécurité OWASP — 2026-12-01
 [Baseline de vérification](architecture/security/SECURITY_VERIFICATION_BASELINE.md) : TCASVS 1.8 et Desktop Top 10 pour client lourd, ASVS 5.0.0 L2 cible web/API, Top 10:2025/API:2023, SCVS/SAMM, MASVS futur. 18 contrôles internes non évalués, matrice officielle et preuves à produire, gates DevSecOps proposés. Risque Windows 10 hors support général à revoir selon éditions/ESU. Aucun scanner activé ni conformité déclarée ; ratification commune.
+
+## Correction de compatibilité licence (2026-12-01)
+Sur demande de la cofondatrice, correctif proposé à la source : [Entitlement #8](https://github.com/Trigenys/entitlement-service/pull/8), [AppFactory #197](https://github.com/Trigenys/appfactory/pull/197). Remplace la proposition ES256/JWS par le contrat Ed25519 v1 partagé. Émission standard <=7 jours inchangée ; émission prolongée admin explicitement activée, organisation active à échéance finie, <=366 jours et jamais au-delà de l'abonnement ; audit et contrôle de concurrence. P-04 conserve objectifs offline et sauvegarde ; contrat commercial, rotation, device binding, vérification client et staging à valider. PR non fusionnées, aucune licence réelle émise.

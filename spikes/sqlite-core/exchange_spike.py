@@ -14,6 +14,7 @@ def ident(s):
     u = uuid.UUID(s)
     if u.version != 4 or str(u) != s: raise Conflict('noncanonical UUIDv4')
     return u.bytes
+
 def encode(obj): return json.dumps(obj, separators=(',', ':'), ensure_ascii=False, allow_nan=False).encode('utf-8')
 def pairs(items):
     result = {}
@@ -21,6 +22,7 @@ def pairs(items):
         if k in result: raise Conflict('duplicate key')
         result[k] = v
     return result
+
 def decode(raw):
     if not isinstance(raw, bytes) or not 0 < len(raw) <= MAX_BYTES: raise Conflict('payload bounds')
     try: return json.loads(raw.decode('utf-8'), object_pairs_hook=pairs, parse_constant=lambda x: (_ for _ in ()).throw(Conflict('nonfinite')))

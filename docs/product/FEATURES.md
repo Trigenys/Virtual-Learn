@@ -112,3 +112,30 @@ Laboratoire numérique de PCT pour le collège, PC Windows hors ligne, mode clas
 
 ## Règles de périmètre
 Les fonctions de gestion de comptes persistants, import CSV, historique pluriannuel, barèmes configurables, statistiques avancées, recherche, annulation et restauration de version ne sont pas acquises ; les arbitrer avant développement. Le POC ne comprend pas le mode classe complet ni le compte rendu. La 6e et la 5e nécessitent une validation pédagogique. Toute expérience requiert une fiche validée avant implémentation.
+
+## Exigences transversales additionnelles
+
+### VL-E16 — UX/UI & Design System
+Concevoir les parcours et un design system commun, maquettes des interactions immersives, interfaces contextuelles, lisibilité et intégration au simulateur. L'esthétique et les maquettes restent à la direction UX/UI.
+
+Acceptation : Parcours E5 prototypé de bout en bout; composants et règles d'interaction documentés; test de lisibilité sur 1366×768 et revue de cohérence UI/3D.
+
+### VL-E17 — Architecture & Design Patterns
+Définir frontières, contrats, conventions, ADR, modularité et patterns justifiés; monorepo candidat avec prototypes isolés.
+
+Acceptation : Dépendances sans cycle; domaine indépendant du rendu; tests contractuels partagés; factories/registries et adapters documentés et éprouvés; choix de structure ratifié après POC.
+
+### VL-E18 — Reusable Scientific Component Library
+Industrialiser la réutilisation des instruments, matériaux et comportements par factories/registries et packs versionnés; l'Epic 07 garde la réalisation des instruments concrets.
+
+Acceptation : Même composant utilisé dans deux scénarios compatibles sans duplication; paramètres validés, tests scientifiques et erreurs explicites; réutilisation vérifiée par une capacité E3/E8.
+
+### VL-E19 — Engineering Platform
+Structurer collaboration IA, worktrees, conventions, CI impact-aware, tests contractuels, cache et builds incrémentaux. Ne pas provisionner de service externe sans besoin.
+
+Acceptation : Deux branches de travail isolées; CI ciblée avec propagation et fallback complet; instructions de contribution, tests et limites de ressources documentés.
+
+### VL-E20 — Resource Management & Performance Engineering
+Définir budgets CPU/GPU/RAM/disque, pipeline d'assets, profils qualité, cycle de vie mémoire et mesure des coûts développement/production. L'Epic 15 conserve les gates de qualité et sécurité.
+
+Acceptation : Benchmark reproductible sur machine cible; mesure frame time, mémoire, CPU/GPU, chargement, taille et séances répétées; science identique entre profils; aucun objectif non mesuré déclaré atteint.

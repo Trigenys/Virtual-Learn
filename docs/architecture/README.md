@@ -18,3 +18,36 @@ Machine de référence à confirmer sur le terrain ; Windows 10 64 bits, 4 Go, G
 
 ## ADR
 Voir [ADR-0001](adr/0001-rendering-engine.md). Les décisions acceptées doivent être enregistrées selon le processus existant. Ne pas déduire une autorisation de coder de ce document.
+
+## Référentiels transversaux
+- [Principes d'ingénierie](ENGINEERING_PRINCIPLES.md)
+- [Budgets et benchmark](RESOURCE_BUDGETS.md)
+- [Recherche rendu](RENDERING_RESEARCH.md)
+
+- [Architecture des données V3 : persistance et anti-saturation](data/DATA_ARCHITECTURE_V3.md)
+- [Standard de performance de bout en bout](quality/END_TO_END_PERFORMANCE.md)
+
+Ces référentiels consolidés constituent des propositions à ratifier et mesurer. La fluidité couvre toutes les interactions et tous les modules, pas seulement le rendu ; budgets, files bornées, chemins critiques non bloquants et tests de contention sont transversaux.
+
+## Scientific Engine
+- [Architecture du moteur scientifique](science/SCIENTIFIC_ENGINE_ARCHITECTURE.md)
+- [Catalogue des patterns d'ingénierie](ENGINEERING_PATTERN_CATALOGUE.md)
+Le noyau scientifique générique (nom interne proposé Expertise Scientific Engine) est distinct du produit pédagogique. Composition ECS-compatible, ports physiques typés, modèles/solveurs, ordonnancement, publication d'état, replay et SDK headless sont des orientations à ratifier. ECS complet et optimisations spécifiques à départager par preuve. Le MCD V3.2 puis le MLD doivent découler de ces contrats ; pas de mapping systématique des composants runtime en tables.
+
+## MCD V3.1 — PROPOSÉ (non ratifié)
+- [Modèle conceptuel orienté moteur](data/CONCEPTUAL_DATA_MODEL.md)
+- [Invariants, agrégats, classification et cycles de vie](data/DOMAIN_INVARIANTS.md)
+Revue des cardinalités et arbitrages métier avant MLD final. Les modèles ECS/RAM et les packs ne sont pas automatiquement des tables SQLite.
+
+- [Registre de revue V3.2 : cohérence, récupération et intégrité temps réel](data/MCD_V3_2_CONSISTENCY_REVIEW.md) — **PROPOSÉ**, 12 vérifications SQL exploratoires, tests moteur et arbitrages restants.
+
+## Baseline logique et politiques opérationnelles V3.2
+- [MLD V3.2](data/LOGICAL_DATA_MODEL.md) — **PROPOSÉ** : runtime, packs, relationnel et échanges, scopes, grants et parcours d'accès.
+- [Politiques opérationnelles](data/OPERATIONAL_DATA_POLICIES.md) — **PROPOSÉ** : remises, autorité, rétention, licence offline, SchoolOS, formats UUID/snapshots. Baseline précise pour dictionnaire et DDL ; ratification commune, validation juridique, contrats et mesures avant release.
+
+## Sécurité et validation OWASP
+[Security Verification Baseline](security/SECURITY_VERIFICATION_BASELINE.md) — PROPOSÉ : TCASVS, ASVS, API Top 10, supply chain, threat model, 18 contrôles internes, critères de preuve et gates AppFactory.
+
+## Dictionnaire V3.2.1 — PROPOSÉ
+- [Dictionnaire opérationnel](data/DATA_DICTIONARY.md) : types, scopes, classification, mutabilité, rétention et contraintes.
+- [Contrats scientifiques et d'échange](data/SCIENTIFIC_AND_EXCHANGE_CONTRACTS.md) : authoring, ECS/RAM, preuves, snapshots, LAN/USB, SchoolOS et Entitlement v1.

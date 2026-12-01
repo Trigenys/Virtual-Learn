@@ -21,3 +21,6 @@ POC expérientiel : E5 référence de bout en bout, sondes E3 et E8, immersion, 
 
 ## Critères transversaux de performance
 [Standard end-to-end](architecture/quality/END_TO_END_PERFORMANCE.md) et [données V3](architecture/data/DATA_ARCHITECTURE_V3.md). POC : mesures comparables E5, isolation et frame pacing ; parcours complet/2 PC après ratification A-04. MVP : parcours offline complet, contention, endurance et reprise ; V1/mode classe complet : charge nominale, rafales, historique, réseau dégradé, restauration et validation terrain. Mesures sur matériel réel aux jalons, contrôles légers CI entre jalons. Aucun élargissement de calendrier décidé ici.
+
+## Socle scientifique réutilisable
+[Architecture du Scientific Engine](architecture/science/SCIENTIFIC_ENGINE_ARCHITECTURE.md) et [catalogue des patterns](architecture/ENGINEERING_PATTERN_CATALOGUE.md). Cadrage : frontières et contrats, révision MCD V3.1 avant MLD ; POC : E5 comparable, tests headless, évaluation ciblée composition/ECS et coût des optimisations selon capacité ratifiée ; après choix moteur : parcours E5, extension E3/E8 si A-04 validé, preuve de réutilisation E6 ; MVP/V1 : compiler, registry, CLI, conformité et validation réelle. Ne pas construire tout le SDK ou un moteur multiphysique généraliste avant preuves. Calendrier et affectations inchangés.

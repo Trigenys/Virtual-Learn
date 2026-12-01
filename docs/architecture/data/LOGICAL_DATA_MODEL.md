@@ -84,3 +84,6 @@ Appliquer [Security Verification Baseline](../security/SECURITY_VERIFICATION_BAS
 
 ## Alignement licence partagée
 P-04 utilise le contrat Entitlement v1 Ed25519 ; émission prolongée administrative proposée dans [service #8](https://github.com/Trigenys/entitlement-service/pull/8), plafond 366 jours et expiration abonnement, sans second issuer. Le MLD local stocke le grant signé exact et sa provenance, pas une nouvelle représentation JWS. Aucun changement de durée commerciale, déploiement ou activation acquis.
+
+## Dictionnaire V3.2.1 — clarification des relations
+[DATA_DICTIONARY.md](DATA_DICTIONARY.md) et [SCIENTIFIC_AND_EXCHANGE_CONTRACTS.md](SCIENTIFIC_AND_EXCHANGE_CONTRACTS.md) détaillent les attributs et politiques de ce MLD. Ils explicitent policy_versions et recipient_scopes, normalisent rubric/digest et distinguent projections locales. Statut proposé ; ces précisions prévalent sur les listes indicatives d'attributs de ce MLD, sous revue commune. DDL par profils T/S/A et schémas exécutables restent à produire.

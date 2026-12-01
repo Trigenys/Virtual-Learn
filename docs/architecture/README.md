@@ -40,3 +40,7 @@ Le noyau scientifique générique (nom interne proposé Expertise Scientific Eng
 Revue des cardinalités et arbitrages métier avant MLD final. Les modèles ECS/RAM et les packs ne sont pas automatiquement des tables SQLite.
 
 - [Registre de revue V3.2 : cohérence, récupération et intégrité temps réel](data/MCD_V3_2_CONSISTENCY_REVIEW.md) — **PROPOSÉ**, 12 vérifications SQL exploratoires, tests moteur et arbitrages restants.
+
+## Baseline logique et politiques opérationnelles V3.2
+- [MLD V3.2](data/LOGICAL_DATA_MODEL.md) — **PROPOSÉ** : runtime, packs, relationnel et échanges, scopes, grants et parcours d'accès.
+- [Politiques opérationnelles](data/OPERATIONAL_DATA_POLICIES.md) — **PROPOSÉ** : remises, autorité, rétention, licence offline, SchoolOS, formats UUID/snapshots. Baseline précise pour dictionnaire et DDL ; ratification commune, validation juridique, contrats et mesures avant release.

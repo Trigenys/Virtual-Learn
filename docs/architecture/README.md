@@ -47,3 +47,7 @@ Revue des cardinalités et arbitrages métier avant MLD final. Les modèles ECS/
 
 ## Sécurité et validation OWASP
 [Security Verification Baseline](security/SECURITY_VERIFICATION_BASELINE.md) — PROPOSÉ : TCASVS, ASVS, API Top 10, supply chain, threat model, 18 contrôles internes, critères de preuve et gates AppFactory.
+
+## Dictionnaire V3.2.1 — PROPOSÉ
+- [Dictionnaire opérationnel](data/DATA_DICTIONARY.md) : types, scopes, classification, mutabilité, rétention et contraintes.
+- [Contrats scientifiques et d'échange](data/SCIENTIFIC_AND_EXCHANGE_CONTRACTS.md) : authoring, ECS/RAM, preuves, snapshots, LAN/USB, SchoolOS et Entitlement v1.

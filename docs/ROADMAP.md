@@ -18,3 +18,6 @@ Les rôles et la capacité de travail ne sont pas modifiés par cette roadmap. T
 
 ## Extension proposée à arbitrer
 POC expérientiel : E5 référence de bout en bout, sondes E3 et E8, immersion, rapport local et LAN minimal. Validation comparative sur le même E5 avant extension. Le planning existant n'est pas remplacé ; réévaluer le coût et les dépendances en commun. Voir [benchmark](architecture/RESOURCE_BUDGETS.md).
+
+## Critères transversaux de performance
+[Standard end-to-end](architecture/quality/END_TO_END_PERFORMANCE.md) et [données V3](architecture/data/DATA_ARCHITECTURE_V3.md). POC : mesures comparables E5, isolation et frame pacing ; parcours complet/2 PC après ratification A-04. MVP : parcours offline complet, contention, endurance et reprise ; V1/mode classe complet : charge nominale, rafales, historique, réseau dégradé, restauration et validation terrain. Mesures sur matériel réel aux jalons, contrôles légers CI entre jalons. Aucun élargissement de calendrier décidé ici.

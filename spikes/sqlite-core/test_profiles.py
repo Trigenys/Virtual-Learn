@@ -94,7 +94,7 @@ class Profiles(unittest.TestCase):
   d=self.db('T');a=self.roster(d);s,g=self.context(d,a);self.member(d,g,student_id=a['student'],enrollment_id=a['enrollment'])
   st,e=uid(),uid()
   self.put(d,'students',student_id=st,org_id=a['org'],display_name='synthetic',status='active')
-  self.put(d,'enrollments',enrollment_id=e,student_id=st,org_id=a['org'],classroom_id=a['room'],school_id=a['school'],year_id=a['year'],starts_at=0,ends_at=5,status='active')
+  self.put(d,'enrollments',enrollment_id=e,student_id=st,org_id=a['org'],school_id=a['school'],year_id=a['year'],classroom_id=a['room'],starts_at=0,ends_at=5,status='active')
   self.member(d,g,1,student_id=st,enrollment_id=e)
   self.reject(lambda:d.execute('UPDATE session_groups SET frozen_at=10 WHERE group_id=?',(g,)))
  def test_classroom_exchange_without_teacher_runtime(self):

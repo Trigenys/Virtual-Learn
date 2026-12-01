@@ -51,7 +51,11 @@ GitHub Assignees est la source de vérité des affectations. L'architecture glob
 - VL-S09 / #32 — Préparer cas de référence et tolérances E5 (Cadrage, P0, simulation).
 - VL-S10 / #33 — Préparer pipeline et assets 3D de référence (Cadrage, P0, simulation).
 - VL-S11 / #34 — Préparer fiches E3/E8 (Cadrage, P0, simulation, extension proposée).
-- VL-S12 / #35 — Architecture des données, MCD/MLD V2 (Cadrage, P0, application).
+- VL-S12 / #35 — Architecture des données, MCD/MLD V3 (Cadrage, P0, application).
 - VL-S13 / #36 — Contrats scientifiques et jeux de données partagés (Cadrage, P0, application avec revue scientifique).
 
 Ordre immédiat : S01, S08 et S09 en parallèle avec S02, S12 et préparation S10 ; S03/S13 sur les références scientifiques disponibles, puis validation conjointe. S04/S05 restent bloquées tant que la fiche E5, le scénario comparable et les contrats minimaux ne sont pas validés. Les Epics parentes désignent des rattachements, pas des prérequis à terminer intégralement. S11 peut être préparée indépendamment, sans démarrer l'implémentation avant validation. Les issues de Cadrage ne constituent pas une autorisation de développement scientifique prématuré.
+
+## Exigence transversale de fluidité (V3)
+Appliquer [architecture données V3](../architecture/data/DATA_ARCHITECTURE_V3.md) et [standard end-to-end](../architecture/quality/END_TO_END_PERFORMANCE.md). Definition of Done complémentaire : scénario utilisateur, budget et preuve de performance adaptée à chaque fonctionnalité ; absence d'I/O bloquante sur chemin interactif, pas de SQL par frame, précision scientifique indépendante du rendu, résilience et ressources bornées. Les objectifs sont proposés ; ratification et mesures requises.
+Rattachements sans nouveaux Epics : E05/E06/E07 (runtime et frame pacing), E10/E11/E12 (LAN, réception durable, rapports et dashboard), E15/E20 (benchmarks et budgets), E16 (latence UX), E17/S12/S13 (données, contrats, isolation, intégrité), E19 (gates AppFactory), S02/S04/S05 (comparatif E5), S07 (parcours complet), S10 (pipeline assets). Aucun changement d'affectation ni de planning ; tests avancés progressivement au MVP/V1 et extension POC sous A-04.

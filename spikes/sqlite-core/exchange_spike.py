@@ -76,15 +76,19 @@ def prepare(db, *, sender, recipient, message, stream, seq, submission, grant, a
     return Envelope(sender,recipient,message,stream,seq,raw,digest(raw)),body[1]
 
 def submit(db, e, expected_version, now, fail=lambda: None):
-    ids,obj,proofs = parsed(e)
+    return _submit(db,e,expected_version,now,parsed,lambda *_: None,fail)
+
+def _submit(db,e,expected_version,now,parse,validate_source,fail):
+    ids,obj,proofs = parse(e)
     with transaction(db):
+        validate_source(db,ids,obj)
         row = one(db,'SELECT body,lock_version,status FROM report_revisions WHERE report_revision_id=? AND attempt_id=?',(ids['revision'],ids['attempt']))
         actual = [x[0] for x in db.execute('SELECT evidence_id FROM report_evidence WHERE report_revision_id=? ORDER BY ordinal',(ids['revision'],))]
         if row != (obj['body'],expected_version,'draft') or actual != proofs: raise Conflict('stale draft')
         updated=db.execute("UPDATE report_revisions SET status='frozen',body_digest=?,frozen_at=?,lock_version=lock_version+1 WHERE report_revision_id=? AND lock_version=? AND status='draft'",(digest(obj['body'].encode()),now,ids['revision'],expected_version))
         if updated.rowcount != 1: raise Conflict('stale version')
         db.execute("INSERT INTO submissions VALUES(?,?,?,?,?,?,?,?,'pending_delivery')",(ids['submission'],ids['grant'],e.recipient,ids['assignment'],ids['attempt'],ids['revision'],e.digest,now))
-        db.execute('INSERT INTO submission_bundles VALUES(?,1,?,?)',(ids['submission'],len(e.raw),e.raw))
+        db.execute('INSERT INTO submission_bundles VALUES(?,?,?,?)',(ids['submission'],obj['v'],len(e.raw),e.raw))
         db.execute("INSERT INTO outbox_messages(message_id,sender_scope,recipient_scope,stream_id,seq,message_type,submission_id,state,next_attempt_at,created_at) VALUES(?,?,?,?,?,'submission',?,'pending',?,?)",(e.message,e.sender,e.recipient,e.stream,e.seq,ids['submission'],now,now))
         fail()
     return e
@@ -95,9 +99,12 @@ def stored_envelope(db, submission):
     return Envelope(*r)
 
 def receive(db,e,*,authenticated_sender,local_recipient,now,sign_receipt,fail=lambda: None):
+    return _receive(db,e,authenticated_sender,local_recipient,now,sign_receipt,parsed,lambda *_: None,fail)
+
+def _receive(db,e,authenticated_sender,local_recipient,now,sign_receipt,parse,project,fail):
     # Caller must authenticate sender and local recipient independently of payload.
     if e.sender != authenticated_sender or e.recipient != local_recipient: raise Conflict('unauthenticated scope')
-    ids,_,_=parsed(e)
+    ids,obj,_=parse(e)
     with transaction(db):
         owner=one(db,'SELECT a.authorized_owner FROM submission_grants g JOIN attempt_grants a ON a.assignment_id=g.assignment_id AND a.attempt_id=g.authorized_attempt_id WHERE g.grant_id=? AND g.assignment_id=? AND g.authorized_attempt_id=? AND g.recipient_scope_id=?',(ids['grant'],ids['assignment'],ids['attempt'],e.recipient))
         if owner != (e.sender,): raise Conflict('unknown or wrong slot owner')
@@ -117,8 +124,9 @@ def receive(db,e,*,authenticated_sender,local_recipient,now,sign_receipt,fail=la
         else:
             if old: raise Conflict('incomplete ledger; reconcile')
             rid,receipt_id=uuid.uuid4().bytes,uuid.uuid4().bytes
-            db.execute("INSERT INTO received_submissions VALUES(?,?,?,?,?,?,?,1,?,'pending_review')",(rid,e.recipient,ids['submission'],ids['grant'],ids['assignment'],ids['attempt'],e.digest,now))
+            db.execute("INSERT INTO received_submissions VALUES(?,?,?,?,?,?,?,?,?,'pending_review')",(rid,e.recipient,ids['submission'],ids['grant'],ids['assignment'],ids['attempt'],e.digest,obj['v'],now))
             db.execute('INSERT INTO received_bundles VALUES(?,?,?)',(rid,e.raw,len(e.raw)))
+            project(db,rid,ids,obj)
             signed=sign_receipt(encode(dict(v=1,receipt=wire(receipt_id),submission=wire(ids['submission']),recipient=wire(e.recipient),digest=e.digest.hex(),accepted_at=now)))
             db.execute('INSERT INTO acceptance_receipts VALUES(?,?,?,?,?,?)',(receipt_id,rid,e.recipient,e.digest,now,signed))
         if not old: db.execute("INSERT INTO inbox_messages VALUES(?,?,?,?,?,?,?,'accepted',?)",(e.recipient,e.sender,e.message,e.stream,e.seq,e.digest,now,rid))

@@ -1,6 +1,6 @@
-# Domain Invariants, Lifecycle & Data Classification — MCD V3.1
+# Domain Invariants, Lifecycle & Data Classification — MCD V3.2
 
-**Statut : PROPOSÉ, non ratifié — 2026-12-01.** Complément au [MCD](CONCEPTUAL_DATA_MODEL.md), à la [V3 données](DATA_ARCHITECTURE_V3.md) et au [standard de fluidité](../quality/END_TO_END_PERFORMANCE.md). Les règles ci-dessous sont des exigences candidates à vérifier ; aucune suite de tests ni migration n'est déclarée exécutée. Les décisions historiques et D-001 prévalent.
+**Statut : PROPOSÉ, non ratifié — 2026-12-01.** Complément au [MCD](CONCEPTUAL_DATA_MODEL.md), à la [V3 données](DATA_ARCHITECTURE_V3.md) et au [standard de fluidité](../quality/END_TO_END_PERFORMANCE.md). Voir aussi [registre de revue V3.2](MCD_V3_2_CONSISTENCY_REVIEW.md). Les règles ci-dessous sont des exigences candidates à vérifier ; aucune suite de tests ni migration n'est déclarée exécutée. Les décisions historiques et D-001 prévalent.
 
 ## 1. Frontières d'agrégats et autorités proposées
 | Agrégat / valeur | Autorité | Frontière transactionnelle ou cohérente |
@@ -30,7 +30,7 @@ Une frontière conceptuelle n'est pas obligatoirement une seule transaction SQL 
 | INV-05 | Ports/liaisons respectent types, rôles, arité, multiplicité et monde commun | compiler et command processor |
 | INV-06 | Un solveur exact est compatible avec modèle, binding et conditions | registry, fixtures et conformance |
 | INV-07 | Les cycles de dépendance physiques restent résolus scientifiquement ; tâches ordonnées sans cycles non gérés | tests de solveur, scheduler |
-| INV-08 | Révision publiée atomique et monotone par run ; lecteur ne voit pas état partiellement calculé | tests concurrence, ownership |
+| INV-08 | Révision publiée atomique et monotone par execution epoch ; lecteur ne voit pas état partiellement calculé | tests concurrence, ownership |
 | INV-09 | Identité stable d'entité dans run distincte du handle recyclé ; port/composant identifiable | tests handles et restauration |
 | INV-10 | Résultat invalide ou non convergent explicitement signalé, jamais présenté comme exact | fixtures cas limites |
 | INV-11 | Temps scientifique indépendant du FPS et de l'UTC, ordonnancement par séquence | tests cadence et replay |
@@ -38,7 +38,7 @@ Une frontière conceptuelle n'est pas obligatoirement une seule transaction SQL 
 | INV-13 | Au plus un run actif modifiable par tentative dans la politique proposée ; reset substantiel crée nouveau run | domaine, state-machine |
 | INV-14 | Autorité d'écriture contrôlée par agrégat ; transfert explicite, pas de fusion silencieuse | concurrence, partition/reprise |
 | INV-15 | Preuve contient contexte suffisant indépendamment de la purge de checkpoints | test purge/restauration/rapport |
-| INV-16 | Observation liée à une mesure du même attempt ; preuve de rapport cohérente | domaine et contraintes relationnelles |
+| INV-16 | Observation libre possible ; si liée à une mesure, même attempt ; preuve de rapport cohérente | domaine et contraintes relationnelles |
 | INV-17 | Soumission référence révision figée ; nouvelle remise autorisée distincte ; retransmission conserve ID | contraintes, tests idempotence |
 | INV-18 | ACK uniquement après commit intégral et contrôle de provenance ; reçu != évalué | fault injection, transaction |
 | INV-19 | Réévaluation versionnée, barème exact ; aucune modification rétroactive silencieuse | domaine, tests historique |
@@ -51,6 +51,16 @@ Une frontière conceptuelle n'est pas obligatoirement une seule transaction SQL 
 | INV-26 | Nouvelle expérience réutilise les capacités existantes plutôt que dupliquer les lois | revue de code, preuve E5/E6 |
 | INV-27 | Données nominatives minimisées et absentes des logs techniques | tests confidentialité, exports |
 | INV-28 | Compatibilité versions, corruption et installation invalide détectées avant activation | compiler, staging, migration tests |
+| INV-29 | Deux états divergents ne partagent pas la même StateIdentity après récupération | epoch unique, crash/recovery tests |
+| INV-30 | Capture de mesure résout l'indication instrumentale présentée par ReadingToken valide, sans substitution silencieuse | tests décalage rendu/calcul et expiration |
+| INV-31 | Conflits de lecture/écriture des systèmes résolus par accès, phases, couplage ou réduction explicites | compiler, scheduler, tests concurrence |
+| INV-32 | Soumission autonome versionnée, même ID/digest retourne réception existante, digest divergent rejeté | fixtures inter-langages et fault injection LAN/USB |
+| INV-33 | Dépendances transitives et configuration effective du run épinglées | resolved manifest, tests builds et replay |
+| INV-34 | Interprétation, reprise et reproduction garanties seulement selon politique et couverture | rétention et tests archives |
+| INV-35 | Note individuelle liée au membre historique et à une évaluation versionnée ; publication autorisée séparément | tests domaine/contrat SchoolOS |
+| INV-36 | Reprise incertaine ou restauration ancienne ne réattribue pas silencieusement l'autorité officielle | modèle d'états, tests restauration/reconciliation |
+| INV-37 | Un agrégat ne charge pas son historique complet par défaut, transactions bornées et scopes vérifiés | tests de requêtes et profilage |
+| INV-38 | Réception et activation de fichiers durables avant publication des références, récupération après coupure | staging et tests de crash |
 
 Les contraintes SQL ne remplacent ni les lois scientifiques ni les mesures de fluidité. Associer chaque invariant au futur cas de test, au composant responsable et à la preuve avant passage en MLD. Aucun résultat de test acquis.
 
@@ -59,7 +69,7 @@ Les contraintes SQL ne remplacent ni les lois scientifiques ni les mesures de fl
 - ExperimentAttempt : created -> in_progress <-> paused -> completed ; abandoned depuis états actifs autorisés. completed signifie travail scientifique/pédagogique terminé, pas rapport livré. Réouverture/correction à arbitrer, aucun écrasement historique.
 - SimulationRun : initialized -> running <-> paused -> completed/stopped/failed ; reset substantiel termine le run courant puis crée un nouveau run. Reprise checkpoint du même run vérifie provenance, révision et propriétaire. La politique de restauration/fork et le traitement des erreurs numériques restent à préciser.
 - ScientificCommand : requested -> admitted -> applied ou failed ; requested/admitted peuvent être rejetées selon préconditions et politique, outcome explicite. Evénement de réussite seulement après publication cohérente ; événements autonomes autorisés.
-- Persistence : dirty -> queued -> committed ou failed/unsaved. Un commit est associé à une révision ; lastDurableRevision peut être antérieure à currentPublishedRevision. RPO nominal <=30s à mesurer sur âge durable réel. Snapshot périmé ne remplace pas le plus récent.
+- Persistence : dirty -> queued -> committed ou failed/unsaved. Un commit est associé à une StateIdentity (run, execution epoch, revision) ; comparer les révisions seulement dans la même génération. Après reprise susceptible de remonter l'état, nouveau epoch durable avant preuve ou état reprenable. RPO nominal <=30s à mesurer sur âge durable réel. Snapshot périmé ne remplace pas le plus récent.
 - ReportRevision : draft -> frozen (remise) ; une nouvelle correction crée autre révision. Submission : created durable -> pending_delivery -> accepted/rejected/expired selon politique ; retry conserve identité. Distinction entre livraison et correction. Réception durable et authentifiée, refus explicite.
 - Evaluation : draft -> finalized ; correction = nouvelle version liée, pas écrasement. GradePublication (option SchoolOS) : pending -> transmitted -> confirmed/rejected, retries bornés, aucune modification automatique de l'évaluation.
 - PackInstallation : staged -> verified -> activated ; failed/quarantined ou superseded selon transitions ; échec conserve précédente version valide. Retrait contrôlé par dépendances et rétention.
@@ -89,3 +99,6 @@ Performance : chemin critique en RAM, tâches bornées, état cohérent, pas de 
 - Limites volumétriques et rétention mesurées ; procédures de backup/restore.
 - SchoolOS : contrat, autorité, identité et périmètre de publication ; licences.
 - Ratification commune avant MLD final, migrations exécutables et décision de stack. L'état PROPOSÉ n'est ni clôture de #35 ni approbation d'Ibrahim.
+
+## 7. Revue V3.2 et vérification formelle
+Le [registre V3.2](MCD_V3_2_CONSISTENCY_REVIEW.md) précise les hypothèses, les frontières transactionnelles, l'identité des états, les tokens de lecture, les bundles et l'officialisation individuelle. Formaliser des propriétés de safety et de liveness conditionnelle sur un modèle d'états borné (TLA+/PlusCal ou alternative légère, à évaluer), avec trace des hypothèses et limites. Les 12 vérifications SQLite exploratoires ne prouvent ni concurrence distribuée ni performances. Aucun changement du périmètre historique ou décision de stack.

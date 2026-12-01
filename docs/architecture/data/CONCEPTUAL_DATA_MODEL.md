@@ -1,8 +1,8 @@
-# Modèle conceptuel de données V3.1 — Expertise Labs
+# Modèle conceptuel de données V3.2 — Expertise Labs
 
-**Statut : PROPOSÉ — non ratifié.** Version de travail du 2026-12-01. Accord de la cofondatrice pour déposer la proposition et poursuivre sa revue ; accord commun, validation scientifique, arbitrages métier et preuves expérimentales restent nécessaires. Ce document ne constitue ni un MLD définitif, ni une migration SQL, ni une autorisation de développement scientifique (D-001). D-001 à D-028 et le périmètre POC historique restent applicables ; A-04 reste proposé.
+**Statut : PROPOSÉ — non ratifié.** Version de travail du 2026-12-01, révisée après audit structurel V3.1. Accord de la cofondatrice pour déposer la proposition et poursuivre sa revue ; accord commun, validation scientifique, arbitrages métier et preuves expérimentales restent nécessaires. Ce document ne constitue ni un MLD définitif, ni une migration SQL, ni une autorisation de développement scientifique (D-001). D-001 à D-028 et le périmètre POC historique restent applicables ; A-04 reste proposé.
 
-Références : [architecture moteur](../science/SCIENTIFIC_ENGINE_ARCHITECTURE.md), [catalogue des patterns](../ENGINEERING_PATTERN_CATALOGUE.md), [architecture données V3](DATA_ARCHITECTURE_V3.md), [fluidité](../quality/END_TO_END_PERFORMANCE.md), [invariants et cycles de vie](DOMAIN_INVARIANTS.md). Issue #35, contrats #36.
+Références : [architecture moteur](../science/SCIENTIFIC_ENGINE_ARCHITECTURE.md), [catalogue des patterns](../ENGINEERING_PATTERN_CATALOGUE.md), [architecture données V3](DATA_ARCHITECTURE_V3.md), [fluidité](../quality/END_TO_END_PERFORMANCE.md), [invariants et cycles de vie](DOMAIN_INVARIANTS.md). [Registre de revue V3.2](MCD_V3_2_CONSISTENCY_REVIEW.md). Issue #35, contrats #36.
 
 ## 1. Principe et périmètre
 Une expérience compose des capacités scientifiques versionnées ; elle n'est pas l'unité fondamentale de construction du moteur. Le MCD est indépendant du langage, du framework ECS et du SGBD. Neuf contextes conceptuels : Scientific Knowledge, Component Library, Model & Solver Registry, Experiment Authoring (dont Curriculum), Content Distribution, Simulation & Execution, Classroom Management, Learning & Assessment, Synchronization & Operations (dont installation, licences et interopérabilité). Aucun contexte n'impose une base ou un service distinct. Le noyau headless fonctionne sans DB, UI, GPU, réseau ou SchoolOS.
@@ -37,6 +37,13 @@ erDiagram
 erDiagram
     COMPONENT_DEFINITION ||--o{ COMPONENT_VERSION : versionne
     COMPONENT_VERSION ||--o{ COMPONENT_FIELD : declare
+    SYSTEM_DEFINITION ||--o{ SYSTEM_VERSION : versionne
+    SYSTEM_VERSION ||--o{ COMPONENT_ACCESS : declare
+    COMPONENT_VERSION ||--o{ COMPONENT_ACCESS : cible
+    SYSTEM_VERSION ||--o{ SYSTEM_DEPENDENCY : source
+    SYSTEM_VERSION ||--o{ SYSTEM_DEPENDENCY : cible
+    CAPABILITY_PROVIDER ||--o{ PROVIDER_SYSTEM : exige
+    SYSTEM_VERSION ||--o{ PROVIDER_SYSTEM : fournit
     CAPABILITY_DEFINITION ||--o{ CAPABILITY_VERSION : versionne
     CAPABILITY_VERSION ||--o{ CAPABILITY_PROVIDER : specifie
     COMPONENT_VERSION ||--o{ CAPABILITY_PROVIDER_MEMBER : contribue
@@ -49,7 +56,7 @@ erDiagram
     BLUEPRINT_VERSION ||--o{ BLUEPRINT_VARIANT : specialise
 ```
 ComponentDefinition = identité d'une famille typée ; ComponentVersion = schéma de données, champs statiques/dynamiques/dérivés, contraintes, dépendances, provenance. ComponentField : type, unité, valeurs, politique de mutabilité, rôle de sauvegarde. CapabilityVersion = aptitude/contrat ; CapabilityProvider = recette d'un ou plusieurs composants/systèmes compatibles, pas nécessairement un seul composant. BlueprintVersion = prefab versionné ; BlueprintComponent = slot identifiable (plusieurs instances du même type possibles si modèle autorise), configuration de version exacte, paramètres et ports. BlueprintVariant = overrides déclaratifs limités. Le compiler aplatit et valide, détecte cycles de composition et conflits. Un blueprint publié possède au moins un composant ; les drafts peuvent être incomplets.
-Les familles Electrical, Thermal, Mass, Container, Measurement, Chemical, Display, Interactable sont des illustrations, non des capacités toutes obligatoires. Un même composant peut être partagé comme définition immuable mais jamais comme état mutable d'instances indépendantes. Les systèmes déclarent les accès et comportements, ne déduisent pas les lois d'un nom de type instrument. Rendu et animation ont des SemanticBinding versionnés distincts du noyau scientifique ; aucun calcul métier dans shader/UI.
+Les familles Electrical, Thermal, Mass, Container, Measurement, Chemical, Display, Interactable sont des illustrations, non des capacités toutes obligatoires. Un même composant peut être partagé comme définition immuable mais jamais comme état mutable d'instances indépendantes. Les systèmes déclarent les accès et comportements, ne déduisent pas les lois d'un nom de type instrument. SystemVersion, ComponentAccess et SystemDependency déclarent phases, accès et ordre ; CouplingPolicy définit les échanges physiques. Le compiler valide providers et conflits d'écriture identifiables ; le scheduler gère dépendances dynamiques, accès disjoints et réductions explicites. Une variable a un traitement autorisé par phase par défaut. Rendu et animation ont des SemanticBinding versionnés distincts du noyau scientifique ; aucun calcul métier dans shader/UI.
 Exemple : résistance R1/R2/R3 avec paramètres 47/100/220 ohms, même prefab, états indépendants ; modèle DT830B et instrument idéal partagent des capacités avec variantes validées. E6 réutilise les capacités électriques d'E5, E3/E8 testent l'extensibilité selon A-04.
 
 ## 4. Ports et connectivité
@@ -115,17 +122,18 @@ Nouveau TP = assemblage déclaratif si capacités présentes ; nouvelle loi = im
 erDiagram
     CONTENT_PACK ||--o{ PACK_RELEASE : publie
     PACK_RELEASE ||--|| PACK_MANIFEST : decrit
+    PACK_RELEASE ||--|| RESOLVED_DEPENDENCY_MANIFEST : fige
     PACK_RELEASE ||--o{ PACK_EXPERIMENT : contient
     EXPERIMENT_VERSION ||--o{ PACK_EXPERIMENT : reference
     PACK_RELEASE ||--o{ PACK_DEPENDENCY : source
     PACK_RELEASE ||--o{ PACK_DEPENDENCY : cible
     PACK_RELEASE ||--o{ PACK_RESOURCE : reference
     ASSET_OBJECT ||--o{ PACK_RESOURCE : mutualise
-    BUILD_ARTIFACT ||--o{ PACK_RELEASE : produit
+    PACK_RELEASE ||--o{ BUILD_ARTIFACT : distribue
     PACK_RELEASE ||--o{ PACK_INSTALLATION : installe
     WORKSTATION ||--o{ PACK_INSTALLATION : heberge
 ```
-Chaque PackDependency relie exactement une version source et cible ; DAG de dépendances de distribution, pas latest. Manifest signé et empreinte de contenu distinctes ; BuildArtifact : provenance outils/sources/paramètres et hash ; AssetObject : SHA-256 et octets immuables. PackRelease publié contient au moins une expérience ou une bibliothèque explicitement identifiée ; PackExperiment référence versions et variantes exactes. CompatibilityContract : versions moteur/API, schéma de contenu, solveurs, snapshot, plateforme et fonctionnalités, validées avant activation. PackInstallation : état local staging/vérification/activation/échec/retrait ; dernière version fonctionnelle conservée, activation atomique au niveau logique avec récupération après coupure. Tentative existante épingle versions ; aucune mise à jour ne remplace sa provenance. Rétention et GC vérifient références vivantes, sauvegardes, rapports et transferts. Installation par poste, pas réseau SQL. Compiler en amont ; runtime charge uniquement TP actif, dépendances et assets nécessaires.
+Chaque PackDependency relie exactement une version source et cible ; DAG de dépendances de distribution, pas latest. Manifest signé et empreinte de contenu distinctes ; ResolvedDependencyManifest : clôture transitive exacte des composants, systèmes, modèles, solveurs, politiques, contrats et ressources. BuildArtifact : variante de plateforme, provenance outils/sources/paramètres et hash ; une release peut produire plusieurs artefacts ; AssetObject : SHA-256 et octets immuables. PackRelease publié contient au moins une expérience ou une bibliothèque explicitement identifiée ; PackExperiment référence versions et variantes exactes. CompatibilityContract : versions moteur/API, schéma de contenu, solveurs, snapshot, plateforme et fonctionnalités, validées avant activation. PackInstallation : état local staging/vérification/activation/échec/retrait ; dernière version fonctionnelle conservée, activation atomique au niveau logique avec récupération après coupure. Tentative existante épingle versions ; aucune mise à jour ne remplace sa provenance. Rétention et GC vérifient références vivantes, sauvegardes, rapports et transferts. Installation par poste, pas réseau SQL. Compiler en amont ; runtime charge uniquement TP actif, dépendances et assets nécessaires.
 
 ## 8. Simulation & Execution
 ```mermaid
@@ -137,15 +145,18 @@ erDiagram
     ENTITY_INSTANCE ||--|{ COMPONENT_INSTANCE : compose
     COMPONENT_VERSION ||--o{ COMPONENT_INSTANCE : type
     SIMULATION_WORLD ||--o{ CONNECTION : contient
-    SIMULATION_RUN ||--o{ STATE_REVISION : publie
-    SIMULATION_RUN ||--o{ SCIENTIFIC_COMMAND : traite
-    SIMULATION_RUN ||--o{ SCIENTIFIC_EVENT : produit
-    SIMULATION_RUN ||--o{ STATE_CHECKPOINT : sauvegarde
-    SIMULATION_RUN ||--o{ MEASUREMENT_EVIDENCE : genere
+    SIMULATION_RUN ||--|{ EXECUTION_EPOCH : historise
+    SIMULATION_RUN ||--|| RUN_EXECUTION_MANIFEST : fige
+    EXECUTION_EPOCH ||--o{ STATE_REVISION : publie
+    EXECUTION_EPOCH ||--o{ SCIENTIFIC_COMMAND : traite
+    EXECUTION_EPOCH ||--o{ SCIENTIFIC_EVENT : produit
+    EXECUTION_EPOCH ||--o{ STATE_CHECKPOINT : sauvegarde
+    EXECUTION_EPOCH ||--o{ MEASUREMENT_EVIDENCE : genere
+    STATE_CHECKPOINT o|--o{ EXECUTION_EPOCH : origine
 ```
 Attempt = unité de travail pédagogique, rattachée à une seule affectation ; Run = identité historique d'une exécution scientifique. Une tentative peut être créée avant tout run. Un run actif possède un world, un run terminé/évincé n'a pas nécessairement de world résident. Headless test autonome sans Attempt scolaire via API moteur ; le produit pédagogique crée ses affectations locales. Au plus un run actif modifiable par tentative dans la proposition ; politique de reset/reprise à ratifier. Reset substantiel ouvre nouveau run, pause/reprise du même état conserve run. Changement de poste uniquement transfert autorisé ; fork explicite si récupération indépendante, pas fusion silencieuse.
-Run épingle variante, world blueprint, pack/hash, bindings effectifs, versions des solveurs et paramètres, mode fidélité scientifique, état initial, graines/PRNG, conditions. Identité stable (run_id, entity_id), slots de composants/ports et références non réutilisées dans preuve ; handles runtime compacts (index,génération) candidats, jamais échangés comme identités durables. Les IDs persistants ne deviennent pas tous des UUID dans le hot path.
-World : état courant, entités, connexions, ressources et solveurs ; structures dérivées (DependencyGraph, SolverWorkspace, SimulationIsland, caches) reconstruisibles, non tables. WorkingState isolé ; PublishedState = révision cohérente atomique (run_id, revision). StateCheckpoint = capture durable compatible, révision, snapshot schema, état PRNG, temps scientifique, valeurs intermédiaires requises ; pas de dépendance à l'horloge UTC pour ordre causal. StateRevision n'est pas une ligne SQL par frame. Preuves et checkpoints référencent une révision identifiable par valeur sans FK obligatoire vers une révision éphémère.
+RunExecutionManifest épingle variante, world blueprint, pack/hash, manifeste résolu, versions effectives du runtime, des systèmes et des solveurs, bindings, paramètres/options numériques, mode fidélité scientifique, état initial, graines/PRNG, conditions. Identité stable (run_id, entity_id), slots de composants/ports et références non réutilisées dans preuve ; handles runtime compacts (index,génération) candidats, jamais échangés comme identités durables. Les IDs persistants ne deviennent pas tous des UUID dans le hot path.
+World : état courant, entités, connexions, ressources et solveurs ; structures dérivées (DependencyGraph, SolverWorkspace, SimulationIsland, caches) reconstruisibles, non tables. WorkingState isolé ; PublishedState = révision cohérente atomique StateIdentity (run_id, execution_epoch_id, revision_number). Toute reprise susceptible de remonter l'état, ou recréation du world persistant, ouvre une nouvelle génération UUID unique, durable avant publication d'une preuve ou d'un état reprenable. L'epoch référence éventuellement le checkpoint d'origine exact ; les révisions sont monotones dans une génération, jamais comparées comme ordre global entre branches. L'epoch d'exécution n'est pas l'epoch d'autorité. Reprise incertaine depuis ancienne sauvegarde = fork distinct non officiel jusqu'à réconciliation. Aucun I/O par frame. StateCheckpoint = capture durable compatible, révision, snapshot schema, état PRNG, temps scientifique, valeurs intermédiaires requises ; pas de dépendance à l'horloge UTC pour ordre causal. StateRevision n'est pas une ligne SQL par frame. Preuves et checkpoints référencent une révision identifiable par valeur sans FK obligatoire vers une révision éphémère.
 Position visuelle non scientifique éphémère ; position influençant force/distance/mesure fait partie de l'état scientifique. Eviter copies intégrales du world ; buffers/immutable views avec ownership et lecteurs lents bornés.
 
 ## 9. Commandes, événements, replay et preuves
@@ -153,7 +164,8 @@ CommandDefinition versionnée : paramètres, types, préconditions. ScientificCo
 EventJournal : flux ordonné des événements/entrées retenus. ReplayRecording référence versions, état initial/checkpoint, entrées et état non déterministe nécessaires ; ReplayCoverage indique historique pédagogique partiel, reprise depuis checkpoint ou rejeu couvert dans conditions/tolérances définies. Un journal partiel ne constitue pas Event Sourcing ; si un agrégat utilise celui-ci, flux exhaustif source de vérité et politique de compaction prouvée. Aucun journal par image. Rétention doit préserver ce qui est nécessaire à la preuve.
 ```mermaid
 erDiagram
-    SIMULATION_RUN ||--o{ MEASUREMENT_EVIDENCE : genere
+    EXECUTION_EPOCH ||--o{ MEASUREMENT_EVIDENCE : genere
+    EXECUTION_EPOCH ||--o{ READING_TOKEN : publie
     MEASUREMENT_EVIDENCE ||--|| MEASUREMENT_CONTEXT : contextualise
     MEASUREMENT_EVIDENCE ||--|| INSTRUMENT_READING : constate
     MEASUREMENT_EVIDENCE o|--o{ STUDENT_OBSERVATION : interprete
@@ -161,7 +173,7 @@ erDiagram
     REPORT_REVISION ||--o{ REPORT_EVIDENCE : reference
     MEASUREMENT_EVIDENCE ||--o{ REPORT_EVIDENCE : justifie
 ```
-MeasurementEvidence : run, révision, temps scientifique, identité instrument stable, modèle et version, état/configuration au moment de mesure, grandeur/unité, résultat du modèle si valide, indication affichée exacte, statut et métrologie ; données minimales suffisantes pour interprétation, distinctes d'un snapshot. Une observation libre peut ne pas référencer de mesure ; une réponse à une mesure doit référencer la preuve correspondante et appartenir à même tentative. Rapport ne peut référencer preuves d'une autre tentative sauf politique explicite non retenue ici. Une lecture invalide peut n'avoir aucune valeur numérique ; conserver texte affiché et motif.
+ReadingToken : référence opaque bornée à une indication instrumentale soumise à la présentation, avec StateIdentity, instrument/canal et séquence. CaptureMeasurement résout ce token côté moteur ; si expiré, demander une nouvelle lecture, jamais substituer la dernière valeur. Le token n'est pas une FK vers une donnée éphémère ni une preuve de perception humaine. MeasurementEvidence : run, epoch, révision, temps scientifique, identité instrument stable, modèle et version, état/configuration au moment de mesure, grandeur/unité, résultat du modèle si valide, indication affichée exacte, statut et métrologie ; données minimales suffisantes pour interprétation, distinctes d'un snapshot. Une observation libre peut ne pas référencer de mesure ; une réponse à une mesure doit référencer la preuve correspondante et appartenir à même tentative. Rapport ne peut référencer preuves d'une autre tentative sauf politique explicite non retenue ici. Une lecture invalide peut n'avoir aucune valeur numérique ; conserver texte affiché et motif.
 Exemple T2, fiche E5 v0.1 non validée : 4,5 V, résistance interne 1 ohm, R=100 ohms, shunt 1 ohm, courant attendu 44,118 mA, affichage 44.1 sur calibre 200 mA, résolution 0,1 mA en mode idéal. Ce n'est pas une mesure exécutée. Ne pas corriger fiche ni entériner valeurs non validées. Le futur MLD doit conserver la preuve même après purge des checkpoints.
 
 ## 10. Classroom, rapports et évaluations
@@ -183,25 +195,30 @@ erDiagram
     EXPERIMENT_ATTEMPT ||--o| REPORT : documente
     REPORT ||--o{ REPORT_REVISION : historise
     REPORT_REVISION ||--o{ SUBMISSION : fige
+    SUBMISSION ||--|| SUBMISSION_BUNDLE : transporte
+    SUBMISSION ||--o{ DELIVERY_ATTEMPT : tente
     SUBMISSION ||--o{ SUBMISSION_RECEIPT : confirme
     SUBMISSION ||--o{ EVALUATION : recoit
     RUBRIC_VERSION ||--o{ EVALUATION : gouverne
     EVALUATION ||--o{ EVALUATION_ITEM : detaille
+    EVALUATION ||--o{ INDIVIDUAL_RESULT : attribue
+    GROUP_MEMBER ||--o{ INDIVIDUAL_RESULT : concerne
+    INDIVIDUAL_RESULT ||--o{ GRADE_PUBLICATION : publie
 ```
 Les classes et listes nominatives permanentes sont facultatives côté produit ; un mode autonome crée une séance/groupe/affectation locale même sans enseignant ni classe. School/AcademicYear/Classroom/Enrollment et affectations enseignants sont cohérents par établissement, année et dates. Membres de groupe historiques, identités minimales ou alias ; pas de reconstitution à partir du registre actuel. D-013 groupe de 2–3 élèves par PC ; solo autonome et démo doivent être traités explicitement, pas une contrainte uniforme. Affectation épingle expérience/variante/pack et règles autorisées ; attempts cohérents avec affectation. Nombre d'essais, reprises, remises tardives et corrections à arbitrer. Identité globale stable de soumission et clé métier de déduplication ; une retransmission ne crée pas une nouvelle remise.
-Report : au plus un rapport logique par tentative (proposition), révisions ; brouillon mutable, révision remise figée, correction = nouvelle révision et nouvelle remise autorisée. Evaluation versionnée liée à soumission et barème exact, items et commentaires ; correction/officialisation distinctes. Evaluation peut être créée avant détail complet, finalisation exige items selon barème. Receipts : acceptation durable authentifiée, transport LAN/USB, pas de confusion avec évaluation. Le professeur ne reçoit que rapport et preuves suffisantes, pas tout l'historique de simulation. Distinguer statut scientifique, persistance, livraison, évaluation ; voir invariants.
+Les agrégats Attempt, Run/World, Evidence, Report, Submission et Evaluation ont des frontières ciblées ; pas de chargement en cascade des collections historiques. Clés composites assurent appartenance au même attempt/run/epoch ; contrôle optimiste et index unique partiel candidats pour unicité locale de run actif, non garantie réseau. Report : au plus un rapport logique par tentative (proposition), révisions ; brouillon mutable, révision remise figée, correction = nouvelle révision et nouvelle remise autorisée. Evaluation versionnée liée à soumission et barème exact, items et commentaires ; correction/officialisation distinctes. Evaluation peut être créée avant détail complet, finalisation exige items selon barème. SubmissionBundle : représentation portable versionnée, identité métier, affectation, participants historiques minimaux, révision figée, preuves, provenance, références et manifeste d'intégrité ; import local de provenance suffisante, pas de FK vers world distant. DeliveryAttempt distingue retransmissions LAN/USB de l'acceptation métier canonique scoped au destinataire logique. Même ID et même digest canonique = reçu existant ; digest divergent = conflit. Receipts : acceptation durable authentifiée, pas de confusion avec évaluation. IndividualResult lie version d'évaluation, membre historique et politique d'attribution ; une évaluation formative peut ne produire aucune note. Pas de note individuelle automatique. Le professeur ne reçoit que rapport et preuves suffisantes, pas tout l'historique de simulation. Distinguer statut scientifique, persistance, livraison, évaluation ; voir invariants.
 
 ## 11. Synchronization, licences et interopérabilité
 Workstation (installation stable, pas adresse IP), SessionAuthority (séance, propriétaire, epoch, état), AttemptAuthority (tentative, propriétaire, epoch ou mécanisme équivalent) ; transfert contrôlé. SessionCommand -> CommandExecution par destinataire ; ACK de réception != exécution. OutboxMessage, InboxMessage, SubmissionReceipt, SynchronizationCursor si besoin ; message distinct du fait métier, séquence par flux, payload complet ou transfert vérifié avant commit, idempotence message et métier, limites, retries/backoff/jitter et rétention compatible. Autorité unique par agrégat ; pas d'élection automatique sur timeout, epoch ne résout pas partition à lui seul. Offline continue selon politique, déconnexion signalée ; impossibilité verrouillage immédiat hors ligne. GroupProgressView = projection reconstruisible par groupe/révision, état de fraîcheur, non autorité officielle ; heartbeats éphémères.
 LicenseGrant émis pour établissement/installation selon politique D-016 à définir, Activation et InstallationManifest ; validation locale/expiration/renouvellement séparés du chemin scientifique, aucun effacement du travail. Aucun contrôle distant obligatoire durant le TP sans arbitrage.
-SchoolOS : interopérabilité proposée, non contrat ratifié. ExternalSystem -> IdentityMapping (système, établissement/tenant, type, external ID -> identité locale), GradePublication -> évaluation et destination, versions et état de livraison. Identifiants externes ne sont pas PK locales. SchoolOS peut être autorité administrative et notes officielles si accord ; Expertise Labs autorité de ses TP/évaluations. Contrats inspirés de OneRoster, sans conformité revendiquée. Pas de DB partagée, ni dépendance Internet ou auth distante pour exécution. Périmètre et calendrier d'intégration à arbitrer séparément.
+SchoolOS : interopérabilité proposée, non contrat ratifié. ExternalSystem -> IdentityMapping (système, établissement/tenant, type, external ID -> identité locale), GradePublication -> résultat individuel autorisé et destination, versions et état de livraison. Identifiants externes ne sont pas PK locales. SchoolOS peut être autorité administrative et notes officielles si accord ; Expertise Labs autorité de ses TP/évaluations. Contrats inspirés de OneRoster, sans conformité revendiquée. Pas de DB partagée, ni dépendance Internet ou auth distante pour exécution. Périmètre et calendrier d'intégration à arbitrer séparément.
 
 ## 12. Classification et stockage
 - Packs immuables : connaissances, grandeurs/unités, modèles/solveurs déclarés, prefabs, ports, bindings, curriculum, protocoles, barèmes, compatibilité. Index catalogue local léger éventuellement dérivé.
 - RAM hot : worlds, instances, connexions, graphe, solveurs, mémoire de travail, révisions publiées, état scientifique actif ; copies bornées, structures compactes, partage immuable. Pas de SQL par frame.
 - SQLite durable (candidat) : données scolaires nécessaires, séances, affectations, attempts, run et provenance, checkpoints compacts, preuves et observations enregistrées, rapports/remises/évaluations, réception/livraison, inventaire, autorité. Pas de table par propriété/instance ECS ; les snapshots peuvent être blobs typés versionnés selon MLD/benchmark. Écritures courtes, worker borné, WAL supervisé.
-- Asset store : octets identifiés par empreinte, manifests, sauvegardes et exports selon politique ; quotas et intégrité. Données éphémères : caméra, animation, présence, progression remplaçable. Hot/warm/cold, immutabilité et durabilité sont des axes distincts, pas des bases distinctes.
+- Asset store : octets identifiés par empreinte, manifests, sauvegardes et exports selon politique ; quotas et intégrité. Données éphémères : caméra, animation, présence, progression remplaçable. Hot/warm/cold, immutabilité et durabilité sont des axes distincts, pas des bases distinctes. RetentionPolicy et ReproductionCapability distinguent interprétabilité historique, reprise opérationnelle et reproduction scientifique, avec couverture et limitations explicites. Les références et preuves restent suffisantes après purge contrôlée.
 - Temps : UTC audit, monotone pour durées, simulation time par run, state revision et séquences pour ordre causal. Rendu, calcul, interaction, persistance et LAN indépendants ; politique scientifique gouverne cadence, pas FPS. Soft real-time seulement. Respecter cibles du standard end-to-end ; mesurer attente, traitement, publication, commit et ACK.
 
-## 13. Revue avant MLD
-Invariants et cycles : [DOMAIN_INVARIANTS.md](DOMAIN_INVARIANTS.md). Les cardinalités ici constituent une proposition détaillée, non validation finale. Points encore à verrouiller : portée de la compatibilité dimensionnelle et des règles n-aires ; politique reset/fork/transfert et nombre d'essais/remises ; persistance minimale des preuves par TP et fenêtre de replay ; identité scolaire et correction/officialisation ; complexité des graphes, tailles et rétention sur PC cible ; choix ECS, bibliothèque/solveur, format pack/snapshot, agrégats éventuels Event Sourcing ; intégration SchoolOS et licence. Tester cohérence des associations, ownership, versionnement et contraintes, puis MLD + dictionnaire et migrations exécutables dans #35/#36. Ne pas bloquer préparation scientifique indépendante ; aucun élargissement du POC sans ratification.
+## 13. Revue avant MLD — V3.2
+Invariants et cycles : [DOMAIN_INVARIANTS.md](DOMAIN_INVARIANTS.md). Corrections issues de l'audit : [MCD_V3_2_CONSISTENCY_REVIEW.md](MCD_V3_2_CONSISTENCY_REVIEW.md), qui précise les frontières atomiques, les règles d'idempotence et les tests. Les cardinalités ici constituent une proposition détaillée, non validation finale. Points encore à verrouiller : portée de la compatibilité dimensionnelle et des règles n-aires ; politique reset/fork/transfert et nombre d'essais/remises ; persistance minimale des preuves par TP et fenêtre de replay ; identité scolaire et correction/officialisation ; complexité des graphes, tailles et rétention sur PC cible ; choix ECS, bibliothèque/solveur, format pack/snapshot, agrégats éventuels Event Sourcing ; intégration SchoolOS et licence. Tester cohérence des associations, ownership, versionnement et contraintes, puis MLD + dictionnaire et migrations exécutables dans #35/#36. Ne pas bloquer préparation scientifique indépendante ; aucun élargissement du POC sans ratification.

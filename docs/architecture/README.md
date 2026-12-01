@@ -51,3 +51,6 @@ Revue des cardinalités et arbitrages métier avant MLD final. Les modèles ECS/
 ## Dictionnaire V3.2.1 — PROPOSÉ
 - [Dictionnaire opérationnel](data/DATA_DICTIONARY.md) : types, scopes, classification, mutabilité, rétention et contraintes.
 - [Contrats scientifiques et d'échange](data/SCIENTIFIC_AND_EXCHANGE_CONTRACTS.md) : authoring, ECS/RAM, preuves, snapshots, LAN/USB, SchoolOS et Entitlement v1.
+
+## Suivi canonique de l'ingénierie des données et du stockage
+[Database & Storage Roadmap v1.0](data/DATABASE_STORAGE_ROADMAP.md) : checklist unique de 34 critères, détail Storage de 12 sous-jalons, preuve et prochain ID. Ne pas remplacer par une nouvelle liste de suivi.

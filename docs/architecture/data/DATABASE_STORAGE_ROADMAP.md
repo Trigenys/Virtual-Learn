@@ -1,0 +1,139 @@
+# Database & Storage Engineering — feuille de route canonique v1.0
+
+**Baseline de travail demandée par la cofondatrice le 1er décembre 2026.** Cette feuille de route fixe le suivi technique, pas le périmètre commercial ni la ratification des propositions techniques. Elle complète [ROADMAP.md](../../ROADMAP.md), sans remplacer les jalons AppFactory, le calendrier D-024, le POC comparatif ni D-027. Le POC moteur et la validation scientifique/terrain peuvent avancer en parallèle ; ne pas présumer de la stack définitive.
+
+## 1. Règle de gouvernance — une source de vérité
+
+- Les 34 critères de sortie ci-dessous sont ceux de la checklist convenue initialement. Identifiants, intitulés, groupes et ordre sont stables. Les 12 sous-jalons ST détaillent Storage Engineering, ils ne s'ajoutent pas au dénominateur des 34. Les listes intermédiaires et résumés précédents sont des vues de ce document, jamais des roadmaps concurrentes.
+- Avant toute tâche, ChatGPT, Claude et tout autre contributeur lisent ce document, les décisions applicables et la dernière PR. Un « next », « ok continuons » signifie : reprendre le prochain sous-jalon ouvert indiqué au §4, non redéfinir la roadmap. Si une dépendance impose un autre ordre, consigner la raison et le blocage, sans renuméroter ni masquer le jalon.
+- Recherche obligatoire avant chaque incrément technique : inventaire des solutions déjà présentes chez Trigenys/TEOS/AppFactory et des bibliothèques/standards maintenus ; comparer adéquation, coût, sécurité/CVE, licence, compatibilité hors ligne et matériel, preuves et limites. Reuse-first, pas de dépendance ou infrastructure nouvelle sans justification. Rattacher chaque découverte à un ID existant. Une sous-tâche nouvelle ne modifie pas les 34 critères ni les 12 sous-jalons ; documenter la sous-tâche sous son parent.
+- Un changement de périmètre, de critère de sortie, d'ordre de phase, d'intitulé ou de nombre de jalons requiert une demande de changement en PR, motivation, impact/dépendances, ancien/nouveau texte, approbation explicite suivant D-027 et version de baseline incrémentée. Interdit de supprimer, renuméroter ou marquer terminé un élément pour améliorer artificiellement la progression. Une correction factuelle ou mise à jour de statut/preuve ne change pas la baseline.
+- Chaque incrément : recherche → conception → implémentation → tests réellement exécutés → revue/audit → corrections → mise à jour de ce document et issue/PR → revue/fusion. Indiquer ID(s) traités, commit/PR, commande/environnement et résultat, limites, blockers et ID suivant. Réutiliser la CI existante et les tests impactés. Ne pas confondre tests locaux, CI et qualification de production. Le nombre de tests ou de tables n'est pas un pourcentage d'achèvement.
+- Gate : ne pas commencer l'implémentation du backend métier avant stabilisation de Database & Storage et validation explicite des critères applicables. Les prototypes indépendants du moteur et le POC comparatif restent possibles. Les preuves qui dépendent du choix moteur ou du matériel réel restent BLOQUÉES avec condition de déblocage, et ne sont ni PASS ni N/A par convenance. Une dérogation de séquencement exige décision explicite, risques et conditions de clôture, pas un passage silencieux.
+
+## 2. Statuts et preuve
+
+- DOC : livrable de conception disponible ; revue/ratification et implémentation éventuellement requises.
+- PROTO : premier prototype exécuté avec preuve locale ; reste à qualifier.
+- PARTIEL : travaux engagés mais critère incomplet, même si une sous-partie est testée.
+- À FAIRE : pas de preuve suffisante d'implémentation du critère.
+- BLOQUÉ : dépendance explicite à résoudre ; conserver le statut précédent dans la note de preuve.
+- VALIDÉ : critères de sortie applicables entièrement démontrés, version/stack cibles, sécurité et revue requises, preuve liée, PR intégrée selon processus. N/A seulement après justification approuvée.
+Référence de preuve actuelle : [PR #37](https://github.com/Trigenys/Virtual-Learn/pull/37), branche `feat/mpd-v3-2-persistence-core`, head observé `b8b5cc527145c0908346698f093aaa961dbd9106`. Le MPD expérimental (§1–14) documente 178/178 tests locaux annoncés et les blobs vérifiés, 64 tables physiques distinctes, 17 vues, 21 index explicites. Ces résultats sont repris du dossier de preuve existant ; aucun retest n'est effectué pour cette mise à jour documentaire. PR #37 encore draft, CI et qualification cible non établies. Ne pas utiliser ces chiffres comme validation du MPD complet.
+
+## 3. Checklist de sortie — 34 critères stables
+
+### Data Modeling (4)
+
+| ID | Critère | État au 2026-12-01 | Condition de sortie / preuve |
+|---|---|---|---|
+| DM-01 | MCD | DOC | MCD V3.2, invariants, cardinalités et frontières RAM/DB/packs revus et ratifiés. |
+| DM-02 | MLD | DOC | MLD V3.2 et deltas physiques réconciliés, clés, scopes et relations interdomaines revus. |
+| DM-03 | Dictionnaire des données | DOC | Dictionnaire V3.2.1 et deltas synchronisés, types, limites, enums, autorités, classification et rétention approuvés. |
+| DM-04 | MPD complet | PARTIEL | #37 ; couvrir les relations applicables par profil, écarts ci-dessous, migration, intégrité et revue ; pas de comptage 64/68 comme preuve de complétude. |
+
+### Database Engineering (7)
+
+| ID | Critère | État au 2026-12-01 | Condition de sortie / preuve |
+|---|---|---|---|
+| DB-01 | Triggers et contraintes initiales | PROTO | 001–014, tests négatifs ; vérifier invariants définitifs, UPDATE/DELETE/REPLACE, scopes et rétention autorisée. |
+| DB-02 | CTE et fonctions fenêtres initiales | PROTO | 002/read_queries.py ; requêtes bornées, ordre/scopes, tests et mesures. |
+| DB-03 | Vues et catalogue SQL initial | PROTO | 17 vues annoncées ; catalogue DTO/params/autorisation/index/SLO, tests, plans réels. |
+| DB-04 | Inbox / Outbox expérimental | PROTO | 003–005/012 et bundle v2 ; reçu durable, idempotence, transport authentifié, retry, reconciliation après restore. |
+| DB-05 | Stratégie complète d'indexation | PARTIEL | 21 index annoncés, plans ciblés ; audit index redondants, requêtes représentatives, charge et coût des écritures. |
+| DB-06 | Migrations exécutables et versionnées | À FAIRE | Runner exclusif, checksums immuables, composition A/S/T, upgrade, backup/restore et reprise après échec. |
+| DB-07 | Transactions et concurrence | PARTIEL | Rollbacks locaux éprouvés ; writer borné, concurrence multi-connexion/processus, crash/fault injection, réconciliation. |
+
+### Storage Engineering (6)
+
+| ID | Critère | État au 2026-12-01 | Condition de sortie / preuve |
+|---|---|---|---|
+| SE-01 | Stockage des assets 3D | PROTO | ST-01/02/03/04/07 : CAS fichiers synthétiques ; formats, validation, ressources réelles, loaders et matériel à qualifier. |
+| SE-02 | Content-Addressable Storage (CAS) | PROTO | ST-01/02/03/04/10 : SHA256, taille, staging, durabilité OS, concurrence, corruption et GC. |
+| SE-03 | Stockage des packs scientifiques | PROTO | ST-05/06/07 : manifests exacts, trust réel, dépendances, installation/activation, catalogue et compatibilité. |
+| SE-04 | Gestion des caches | À FAIRE | ST-09 : cache dérivé borné, éviction et reconstruction, séparation données faisant autorité. |
+| SE-05 | Compression et quotas | PARTIEL | ST-08 : plafonds candidats objet/manifest seulement ; quotas globaux/réserve, archive hostile, compression profilée. |
+| SE-06 | Rétention et Garbage Collection | À FAIRE | ST-10/12 : pins et dry-run, réconciliation, purge autorisée, données non remises préservées, politiques adoptées. |
+
+### Database Connectivity (5)
+
+| ID | Critère | État au 2026-12-01 | Condition de sortie / preuve |
+|---|---|---|---|
+| DC-01 | Driver natif et version SQLite sécurisée | À FAIRE | Choix stack/driver après POC, version native maintenue et corrigée (WAL-reset), source ID/options/CVE vérifiés. |
+| DC-02 | Connection Factory | À FAIRE | Connexions configurées/contrôlées par profil, FK, journal, sync, busy, droits et tests. |
+| DC-03 | Gestion des connexions | À FAIRE | Writer borné, lecteurs, contention, cycle de vie, WAL/checkpoint et fermeture. |
+| DC-04 | Transaction Manager | PARTIEL | Helpers expérimentaux ; contrat native driver, rollback, lock_version, retry borné et tests de concurrence. |
+| DC-05 | Persistence Adapter | À FAIRE | Ports/adaptateurs réutilisables, DTO et scopes, erreurs, intégration driver réelle, aucune logique du domaine dépendante de SQLite. |
+
+### Security & Resilience (6)
+
+| ID | Critère | État au 2026-12-01 | Condition de sortie / preuve |
+|---|---|---|---|
+| SR-01 | Chiffrement selon le threat model | À FAIRE | Threat model, clés/ACL, stockage/transport/backup, tests et impact performance ; aucune clé serveur embarquée. |
+| SR-02 | Isolation des données | PARTIEL | FK composites et profils testés ; identité/autorisation réelle par objet/tenant, projections minimales, lecture et écriture, tests négatifs. |
+| SR-03 | Surveillance CVE opérationnelle | À FAIRE | Inventaire/SBOM versions natives et dépendances, advisories, triage, patch et preuve ; TSES/TDES réutilisés. |
+| SR-04 | Sauvegarde et restauration complète | PARTIEL | ST-11 : backup SQLite en mémoire testé ; DB + manifests/assets cohérents, support distinct, intégrité et réconciliation restaurées. |
+| SR-05 | Disaster Recovery | À FAIRE | RPO/RTO mesurés, panne/disque plein/backup antérieur, procédures et reprise sans perte silencieuse. |
+| SR-06 | Validation des contrôles OWASP applicables | À FAIRE | Matrice TSES/OWASP version/ID, preuves réelles, résultats bloquants, revue ; pas de certification déduite. |
+
+### Database Testing (6)
+
+| ID | Critère | État au 2026-12-01 | Condition de sortie / preuve |
+|---|---|---|---|
+| DT-01 | Premiers tests SQL automatisés | PROTO | 178 tests locaux rapportés dans #37 ; reproductibilité checkout, CI ciblée et non-régression. |
+| DT-02 | Tests de migration | À FAIRE | Clean install et upgrades A/S/T, anciens jeux de données, interruption, mismatch de checksum, rollback/recovery. |
+| DT-03 | Tests de concurrence | À FAIRE | Contention réelle, writers, idempotence/race, transfert autorité, crash et restaurations. |
+| DT-04 | Tests d'intégration avec le driver réel | À FAIRE | Driver natif retenu, fichiers réels et paramètres contrôlés, intégration ports/stockage, comportements par OS. |
+| DT-05 | Tests de charge et stress | À FAIRE | Jeux 1/5 ans, 10/20/40/55/60/100 clients, plans, p95/p99, CPU/RAM/I/O, limites et backpressure. |
+| DT-06 | Benchmarks sur matériel cible | À FAIRE | PC écoles modestes et réseau réel, budgets install/ressources/latence, science équivalente, résultats reproductibles. |
+
+### Couverture des dernières relations métier — sous-tâches de DM-04/DB-04/DB-07/SR-02
+
+Ne pas les oublier ni les compter comme nouveaux critères.
+- R-01 Autorités de session et commandes distantes : PROTO 009/010 ; appairage, authentification, handoff distribué et réconciliation grant/receipt, effets réels idempotents ouverts.
+- R-02 Journal scientifique et preuves reçues : PROTO 010/012 ; bundle v2, métrologie, schémas TP, preuve d'origine authentifiée, reconstruction/rétention ouvertes.
+- R-03 Mapping des identités externes : PROTO 011 ; scopes et historique, contrat réel et autorisations à valider.
+- R-04 Importation des registres scolaires : PARTIEL 011 ; ledger seulement, parseur et application atomique non implémentés.
+- R-05 File de publication des notes vers SchoolOS : PROTO bloqué volontairement 011 ; aucun branchement externe, contrat réel et autorisation requis.
+- R-06 Licences et activations : PARTIEL contrat partagé Entitlement Ed25519 v1 ; persistance et vérification client/offline, droits/rotation/expiry à qualifier (DM-04, SR-01/02). Ne pas créer un deuxième issuer.
+- R-07 Écarts opérationnels MPD §12–14 : delivery_attempts, projection A d'évaluation locale, catalogue, pins, registre backup/rétention/migrations, composition finale, multi-plateforme et cohérence MLD/MPD. Chaque écart doit être implémenté ou faire l'objet d'une décision de report explicite avec impact avant DM-04 VALIDÉ.
+
+## 4. Storage Engineering — sous-jalons stables (12)
+
+Les 11 intitulés de la première présentation Storage sont tous couverts ; « stockage des assets 3D » relève de ST-01/02/04/07, et « gestion des packs scientifiques » de ST-05/06/07. Le regroupement initial CAS/cache/compression et rétention/GC ne supprime aucun critère. Les 12 intitulés sont ceux de la dernière liste explicitement rétablie, pas une nouvelle phase.
+
+| ID | Sous-jalon | État au 2026-12-01 | Critère de sortie et travaux restants |
+|---|---|---|---|
+| ST-01 | Architecture du stockage local | PROTO | Séparation SQLite/CAS, root privé, 4A ; ACL, Windows/NTFS, writer et réservation à qualifier. |
+| ST-02 | Content-Addressable Storage | PROTO | LocalCAS, 013 ; SHA256, taille, atomic rename, durabilité répertoire, récupération orphelins, corruption. |
+| ST-03 | Déduplication des fichiers | PROTO | Fichier par digest, refs partagées ; mesure espace/CPU/I/O, absence fuite cross-scope. |
+| ST-04 | Registre SQL des ressources | PROTO | 013/014, index inverse ; intégrité, projection catalogue, versions et migrations. |
+| ST-05 | Gestion du cycle de vie des packs | PROTO | 014, exact manifests, états verified/active/superseded, compatibilité multiplateforme, health check et journal des échecs. |
+| ST-06 | Manifestes signés et dépendances | PARTIEL | Dependency pinning et closure testés ; POC bibliothèque TUF (maintenue), metadata/cibles offline, trust root hors dépôt, rotation/expiration/rollback/freeze, signatures réelles de test, quotas/temps de confiance et preuve. AppFactory trusted-release ne suffit pas. |
+| ST-07 | Installation et activation des packs | PARTIEL | Activation SQL locale testée ; importer archive bornée et hostile, staging durable, catalogue et compatibilité moteur/ABI/3D, validation sémantique, reprise et bascule contrôlée. Pas de régression silencieuse. |
+| ST-08 | Compression et quotas globaux | PARTIEL | Plafonds locaux candidats ; réserve disque DB/WAL/CAS/staging/cache/backups, limites décompression réelles, compression glTF/KTX2/meshopt/Draco à comparer sans dégrader science. |
+| ST-09 | Cache Management | À FAIRE | Séparer cache dérivé/reconstruisible, budgets, éviction, invalidation version/digest, absence de blocage interactif. |
+| ST-10 | Pins et Garbage Collection | À FAIRE | Pins actifs/précédents/travaux/backup/replay, calcul d'accessibilité, dry-run, réconciliation, reprise, purge explicitement autorisée. Pas de GC destructif avant preuve. |
+| ST-11 | Sauvegarde et restauration | PARTIEL | SQLite backup prototype ; cohérence DB+CAS+manifestes, chiffrement/ACL selon risque, intégrité et restauration testée sur support distinct. |
+| ST-12 | Rétention des données | À FAIRE | Politiques P-03 versionnées et approuvées, données officielles/non remises conservées, purge/export/audit/restore et réapplication des suppressions ; aucune durée candidate traitée comme obligation légale. |
+
+**Prochain travail : ST-06 — Manifestes signés et dépendances.** D'abord POC de réutilisation d'une bibliothèque TUF maintenue, preuve réelle sur métadonnées et targets de test ; pas de sélection définitive du langage moteur, pas de clé de production. Puis ST-07 → ST-08 → ST-09 → ST-10 → ST-11 → ST-12, sauf dépendance explicitement documentée. ST-01 à ST-05 disposent de prototypes, pas de validation finale. Les preuves restantes des ST-01 à ST-05 seront reprises dans les gates d'intégration/qualification sans changer leurs ID.
+
+## 5. Ordre des phases et gates
+
+1. **Cadrage et conception** — baseline documentaire intégrée PR #30, ratifications spécifiques et validation terrain/science restantes.
+2. **Database & Storage Engineering** — critères DM/DB/SE/DC/SR/DT ci-dessus ; terminer stockage, connexions et tests, audit/gate et fusion. Les prototypes existants ne sont pas la livraison.
+3. **Backend Architecture** — domaine modulaire, agrégats, services, ports et frontières ; ADR, dépendances orientées vers domaine.
+4. **Contract-First Engineering** — API/IPC/DTO/événements et contrats intermodules, versions et tests de contrat ; pas d'API HTTP obligatoire pour un desktop offline.
+5. **Backend Implementation** — cas d'usage, logique, sécurité et adaptateurs éprouvés ; tests unitaires/intégration.
+6. **Frontend Architecture** — Design System, composants, navigation, state management, fluidité.
+7. **Frontend Implementation** — interfaces élève/enseignant et intégration par tranches verticales.
+8. **System Integration** — moteur scientifique, rendu, réseau, frontend et backend ; POC E5 comparatif en parallèle selon ADR/D-001/D-015.
+9. **Qualification** — E2E, science, OWASP, charge, résilience, matériel cible, pilote selon roadmap produit.
+10. **Release Engineering** — packaging, installation, licences, mises à jour, distribution, maintenance et support.
+
+Clean Architecture/DDD/hexagonal sont des orientations à adapter aux contraintes, pas une stack ratifiée. Presentation/API/IPC → Application → Domain ; Infrastructure implémente les ports du domaine/application, pas l'inverse. Aucune modification des dates/affectations/engagements commerciaux. Le gate Database & Storage ne signifie pas que la science/POC ne peut avancer en parallèle ; il empêche d'abandonner les preuves de données et de stockage pour commencer arbitrairement une autre couche.
+
+## 6. Journal de suivi
+
+- 2026-12-01 — v1.0 : consolidation des listes demandée par la cofondatrice ; 34 critères et 12 sous-jalons stables. Prochaine action ST-06. Source : roadmap produit, checklist initiale 34 critères, listes Storage, écarts et preuves de #37. Les anciennes listes de conversation ne sont plus des sources concurrentes. Aucun code, déploiement, CI ou nouveau test effectué dans cette PR documentaire.

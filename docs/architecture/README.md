@@ -44,3 +44,6 @@ Revue des cardinalités et arbitrages métier avant MLD final. Les modèles ECS/
 ## Baseline logique et politiques opérationnelles V3.2
 - [MLD V3.2](data/LOGICAL_DATA_MODEL.md) — **PROPOSÉ** : runtime, packs, relationnel et échanges, scopes, grants et parcours d'accès.
 - [Politiques opérationnelles](data/OPERATIONAL_DATA_POLICIES.md) — **PROPOSÉ** : remises, autorité, rétention, licence offline, SchoolOS, formats UUID/snapshots. Baseline précise pour dictionnaire et DDL ; ratification commune, validation juridique, contrats et mesures avant release.
+
+## Sécurité et validation OWASP
+[Security Verification Baseline](security/SECURITY_VERIFICATION_BASELINE.md) — PROPOSÉ : TCASVS, ASVS, API Top 10, supply chain, threat model, 18 contrôles internes, critères de preuve et gates AppFactory.

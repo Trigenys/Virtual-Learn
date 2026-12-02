@@ -9,7 +9,7 @@ from dataclasses import dataclass,field
 from pathlib import Path
 from authority_transport import strict_json,decode,encode
 from trust_continuity import canonical,require,identifier,sha
-from native_provisioning import KeyBlobs,create_application_keys,define_application_index
+from native_provisioning import KeyBlobs,create_application_keys,define_application_index,open_application_keys
 from native_enrollment import take2
 from nv_attestation import nv_name
 from ek_certificate import rsa_public,validate_evidence
@@ -69,16 +69,19 @@ def prepare(path,identity,index,submit,*,endorsement_auth,leaf,intermediates,app
     save(path,PilotState(identity,index,blobs,ak_auth,nv_auth,sha(leaf)))
     return {'identity':list(identity),'index':index,'ek':blobs.ek_public,'ak':blobs.ak_public,'leafSha256':sha(leaf).hex()}
 
-def define_from_state(path,identity,index,submit,*,owner_auth,leaf,approval,validator,approval_confirmed):
+def define_from_state(path,identity,index,submit,*,owner_auth,endorsement_auth,leaf,approval,validator,approval_confirmed):
     """The approval directory is independently authenticated by the operator.
     The exact approved public evidence and fresh TUF bootstrap must match the durable local state.
     A pre-existing or ambiguously created index is never reset or reused automatically.
     """
+    require(approval_confirmed is True,'explicit provisioning approval required')
     state=load(path,identity,index)
     cfg,roots,intermediates,bundle=approval.approved(identity)
     require(cfg['index']==index and cfg['ekSha256']==sha(state.blobs.ek_public).hex() and cfg['akSha256']==sha(state.blobs.ak_public).hex() and cfg['leafSha256']==state.leaf_hash.hex() and sha(leaf)==state.leaf_hash,'approved evidence mismatch')
     validate_evidence(state.blobs.ek_public,state.blobs.ak_public,leaf,intermediates,roots)
     from trust_continuity import encode_bundle
     validator.verify_bootstrap(encode_bundle(bundle)[0])
-    anchor=define_application_index(submit,index,expected_name=nv_name(index,0x20040044),owner_auth=owner_auth,nv_auth=state.nv_auth,approval_confirmed=approval_confirmed)
-    return anchor
+    # Recreate the certified EK and reload the approved wrapped AK on this same TPM.
+    # A copied local record or replaced motherboard must fail before NV definition.
+    with open_application_keys(submit,state.blobs,endorsement_auth=endorsement_auth):
+        return define_application_index(submit,index,expected_name=nv_name(index,0x20040044),owner_auth=owner_auth,nv_auth=state.nv_auth,approval_confirmed=True)

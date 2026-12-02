@@ -51,6 +51,19 @@ class CodecTests(unittest.TestCase):
             with self.assertRaises(ValueError):save(p,state)
             with self.assertRaises(OSError):load(p,('other',*identity[1:]),index)
             with self.assertRaises(OSError):load(p,identity,index+1)
+            # Verify the provisioner never defines NV if the live EK/AK reload fails.
+            from unittest.mock import Mock,patch
+            from windows_pilot_state import define_from_state
+            from trust_continuity import sha,canonical,ROLES
+            leaf=b'fixture-leaf'; state2=PilotState(identity,index,state.blobs,state.ak_auth,state.nv_auth,sha(leaf))
+            q=Path(tmp)/'pilot2.dpapi';save(q,state2)
+            approval=Mock();validator=Mock()
+            cfg={'index':index,'ekSha256':sha(ek).hex(),'akSha256':sha(ak).hex(),'leafSha256':sha(leaf).hex()}
+            bundle={r:canonical({'signed':{'_type':r,'version':1}}) for r in ROLES}
+            approval.approved.return_value=(cfg,Path(tmp)/'roots.pem',b'',bundle)
+            with patch('windows_pilot_state.validate_evidence'),patch('windows_pilot_state.open_application_keys',side_effect=ValueError('live EK changed')),patch('windows_pilot_state.define_application_index') as define:
+                with self.assertRaises(ValueError):define_from_state(q,identity,index,Mock(),owner_auth=b'',endorsement_auth=b'',leaf=leaf,approval=approval,validator=validator,approval_confirmed=True)
+                define.assert_not_called()
             p.write_bytes(cipher[:-1]+bytes([cipher[-1]^1]))
             with self.assertRaises((ValueError,OSError)):load(p,identity,index)
     def test_native_context(self):

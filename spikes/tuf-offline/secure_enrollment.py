@@ -53,6 +53,10 @@ class SecureEnrollment(Authority):
               expires INTEGER NOT NULL,used INTEGER NOT NULL DEFAULT 0,UNIQUE(device,repository,epoch)) STRICT''')
     def enroll_fixture(self,*args):
         raise ValueError('credential activation mandatory')
+    def begin_certified(self,ids,ek_public,ak_public,leaf,intermediates,roots,index,receipt,digest,attributes=0x20020042):
+        from ek_certificate import validate_evidence
+        ak_name,pem,signer=validate_evidence(ek_public,ak_public,leaf,intermediates,roots)
+        return self.begin_approved(ids,ek_public,ak_name,pem,signer,index,receipt,digest,attributes)
     def begin_approved(self,ids,ek_public,ak_name,pem,signer,index,receipt,digest,attributes=0x20020042):
         # Only authenticated admin/provisioner may call. These keys are approved fixture inputs, not client declarations.
         require(set(ids)=={'device','repository','epoch','policy'} and all(identifier(ids[k]) for k in ('device','repository','epoch')) and ids['policy']=='st06-lab-v1','approval scope')

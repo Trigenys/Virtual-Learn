@@ -17,6 +17,21 @@ class CodecTests(unittest.TestCase):
     def test_index_and_credential_bounds(self):
         for idx in (0x01c00002,0x1500000):
             with self.assertRaises(ValueError):NVAnchor(lambda r:b'',idx,b'',b'')
+    def test_boot_clock(self):
+        from boot_clock import boot_elapsed_ns
+        first=boot_elapsed_ns();self.assertGreater(first,0);self.assertGreaterEqual(boot_elapsed_ns(),first)
+    def test_dpapi_user_scoped(self):
+        if sys.platform!='win32':self.skipTest('Windows only')
+        from windows_credentials import seal,unseal
+        credential=os.urandom(32);name=b'\x00\x0b'+bytes(32);index=0x150001a
+        context=b'fixture-service'
+        sealed=seal(credential,context+b'\x00'+struct.pack('>I',index)+name)
+        self.assertNotEqual(sealed,credential)
+        native=NVAnchor.from_dpapi(lambda _:b'',index,name,sealed,context)
+        self.assertEqual(native.credential,credential)
+        with self.assertRaises(OSError):NVAnchor.from_dpapi(lambda _:b'',index,name,sealed,b'another-context')
+        bad=sealed[:-1]+bytes([sealed[-1]^1])
+        with self.assertRaises((OSError,ValueError)):NVAnchor.from_dpapi(lambda _:b'',index,name,bad,context)
     def test_native_context(self):
         if sys.platform!='win32':self.skipTest('Windows only')
         try:

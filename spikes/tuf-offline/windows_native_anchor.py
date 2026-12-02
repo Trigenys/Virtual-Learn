@@ -50,6 +50,10 @@ class NVAnchor:
         require(type(name) is bytes and len(name)==34 and name[:2]==b'\x00\x0b','approved index name')
         require(type(credential) is bytes and 16<=len(credential)<=32,'index credential bounds')
         self.submit=submit;self.index=index;self.name=name;self.credential=credential
+    @classmethod
+    def from_dpapi(cls,submit,index,name,sealed,context):
+        from windows_credentials import unseal
+        return cls(submit,index,name,unseal(sealed,context+b'\x00'+struct.pack('>I',index)+name))
     def check_index(self):
         body=parse_response(self.submit(header(0x8001,0x169,struct.pack('>I',self.index))),0x8001)
         require(len(body)>=4,'NV public bounds')

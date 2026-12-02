@@ -96,6 +96,8 @@ class SnapshotValidator:
         result=subprocess.run(self.command,input=request,capture_output=True,timeout=15)
         require(result.returncode==0 and result.stdout==b'verified','independent TUF validation failed')
 
+from boot_clock import boot_elapsed_ns
+
 TIME_DOMAIN=b'Trigenys.VirtualLearn.ST06.Time.v1\x00'
 class TimeSigner:
     def __init__(self,key):self.key=key
@@ -108,7 +110,7 @@ class TimeSigner:
 class TimeWindow:
     """In-process conservative UTC upper bound. Requires trusted server time and monotonic OS timer.
     No persistence/reboot reuse, no hardware-clock assurance, no automatic offline extension."""
-    def __init__(self,pub,identity,nonce,body,sig,start,clock=time.monotonic_ns):
+    def __init__(self,pub,identity,nonce,body,sig,start,clock=boot_elapsed_ns):
         require(type(body) is bytes and len(body)<=2048,'time response size')
         verify_ed25519(pub,TIME_DOMAIN+body,sig)
         r=strict_json(body)
@@ -120,7 +122,7 @@ class TimeWindow:
         current=self.clock()
         require(current>=self.last and 0<=current-self.start<60_000_000_000,'time window expired or monotonic regression')
         self.last=current
-        return self.issued+(current-self.start+999999)//1000000
+        return self.issued+(current-self.start+999999)//1000000+50 # conservative timer-resolution allowance; not a certified drift bound
 
 def check_expirations(bundle,latest):
     from datetime import datetime,timezone

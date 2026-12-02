@@ -75,7 +75,24 @@ def main():
                 a=SecureEnrollment(root/'authority.sqlite',signer_service)
                 ak_name=(root/'ak.name').read_bytes()
                 if len(ak_name)==36 and ak_name[:2]==b'\x00\x22':ak_name=ak_name[2:]
-                nonce,blob=a.begin_approved(ids,(root/'ek.pub').read_bytes(),ak_name,pem,signer,int(TPMAnchor.INDEX,16),read_receipt(j),anchor.read(),attributes=0x20020044)
+                # The disposable CA signs the actual simulated EK public key, not a software substitute.
+                from ek_certificate import validate_evidence
+                run('tpm2_readpublic','-c','0x81010001','-f','pem','-o',str(root/'ek.pem'))
+                ca=root/'fixture-ca.pem';cakey=root/'fixture-ca.key';leaf=root/'fixture-ek.pem'
+                command('openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=ST06 fixture CA','-addext','basicConstraints=critical,CA:TRUE','-addext','keyUsage=critical,keyCertSign,cRLSign','-keyout',str(cakey),'-out',str(ca))
+                command('openssl','req','-new','-key',str(cakey),'-subj','/CN=Fixture EK','-out',str(root/'fixture.csr'))
+                (root/'ek.ext').write_text('basicConstraints=critical,CA:FALSE\nkeyUsage=critical,keyEncipherment\nextendedKeyUsage=2.23.133.8.1\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid,issuer\n')
+                command('openssl','x509','-req','-in',str(root/'fixture.csr'),'-CA',str(ca),'-CAkey',str(cakey),'-set_serial','1','-days','1','-force_pubkey',str(root/'ek.pem'),'-extfile',str(root/'ek.ext'),'-out',str(leaf))
+                ek=(root/'ek.pub').read_bytes();ak=(root/'ak.pub').read_bytes();cert=leaf.read_bytes()
+                derived,pub_derived,qn=validate_evidence(ek,ak,cert,b'',ca)
+                check('EK certificate chain and TPM public areas derive exact AK Name and Qualified Name',derived==ak_name and qn==signer)
+                reject(lambda:validate_evidence(ak,ak,cert,b'',ca))
+                reject(lambda:validate_evidence(ek,ak,ca.read_bytes(),b'',ca))
+                wrongca=root/'untrusted-ca.pem'
+                command('openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=Untrusted CA','-keyout',str(root/'untrusted.key'),'-out',str(wrongca))
+                reject(lambda:validate_evidence(ek,ak,cert,b'',wrongca))
+                check('untrusted certificate root, CA-as-leaf and wrong TPM public area rejected',True)
+                nonce,blob=a.begin_certified(ids,ek,ak,cert,b'',ca,int(TPMAnchor.INDEX,16),read_receipt(j),anchor.read(),attributes=0x20020044)
                 reject(lambda:a.challenge(*identity))
                 check('approved enrollment alone cannot reconcile before credential activation',True)
                 # Credential constructed for a different AK name cannot be activated by the actual AK.

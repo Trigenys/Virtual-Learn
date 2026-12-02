@@ -103,6 +103,9 @@ jobs:
           export ST06_NV_ATTESTATION_REAL=1
           export ST06_NV_ATTESTATION_REPORT="$PWD/.st06-evidence/nv-attestation.json"
           node --test --test-name-pattern='NV attestation laboratory' spikes/tuf-offline/test_trust_session.cjs
+      - name: Read-only Trigenys Auth public discovery
+        if: matrix.os == 'ubuntu-latest' && !cancelled() && contains(github.event.head_commit.message || '', 'qualify(st06):')
+        run: python spikes/tuf-offline/probe_live_auth.py .st06-evidence/auth-discovery.json
       - name: Record dependency tree and advisory report
         if: always() && !cancelled()
         working-directory: .st06-evidence
@@ -131,6 +134,7 @@ jobs:
             .st06-evidence/nv-attestation.json
             .st06-evidence/continuity-model.json
             .st06-evidence/windows-tbs.json
+            .st06-evidence/auth-discovery.json
           include-hidden-files: true
           retention-days: 7
           if-no-files-found: warn

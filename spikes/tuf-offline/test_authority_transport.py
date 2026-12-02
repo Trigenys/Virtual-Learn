@@ -93,7 +93,8 @@ def exercise(root,authority,j,identity,certify,bundle,next_clock,public,node,man
         reject(lambda:request('reconcile',data))
         check('HTTPS replay rejected after successful atomic reconciliation',True)
         # Fresh authority time proof, separate key, local monotonic bound.
-        tn=secrets.token_bytes(32);start=time.monotonic_ns()
+        from boot_clock import boot_elapsed_ns
+        tn=secrets.token_bytes(32);start=boot_elapsed_ns()
         proof=request('time',{'nonce':tn.hex()})
         body,signature=decode(proof['body'],2048),decode(proof['signature'],64)
         window=TimeWindow(time_pub,identity,tn,body,signature,start)
@@ -102,6 +103,10 @@ def exercise(root,authority,j,identity,certify,bundle,next_clock,public,node,man
         reject(lambda:TimeWindow(time_pub,identity,secrets.token_bytes(32),body,signature,start))
         reject(lambda:TimeWindow(time_pub,identity,tn,body,signature,start-61_000_000_000))
         reject(lambda:check_expirations(j.accepted(),window.latest()+365*86400000))
+        regressed=TimeWindow(time_pub,identity,tn,body,signature,start,clock=lambda:start+1_000_000)
+        regressed.clock=lambda:start
+        reject(regressed.latest)
+        check('suspend-inclusive time window rejects monotonic regression',True)
         check('time nonce replay, stale window and expired metadata refused',True)
         # Exercise the actual opt-in verifier with the signed time proof, not just a helper.
         import sys

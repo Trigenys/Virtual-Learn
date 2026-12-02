@@ -194,7 +194,7 @@ test('NV attestation laboratory with genuine AK and challenge reconciliation',{s
    snapshots.push({metadata,clock:JSON.parse(fs.readFileSync(receiptFile(f))).lastSeenMs});
  }
  const {spawnSync}=require('node:child_process');
- const result=spawnSync(process.env.PYTHON||'python3',[path.join(__dirname,'test_nv_attestation.py')],{input:JSON.stringify({snapshots}),encoding:'utf8',timeout:90000});
+ const result=spawnSync(process.env.PYTHON||'python3',[path.join(__dirname,'test_nv_attestation.py')],{input:JSON.stringify({snapshots,node:process.execPath}),encoding:'utf8',timeout:120000});
  assert.equal(result.status,0,(result.stderr||'')+'\n'+(result.stdout||'')+'\n'+String(result.error));console.log(result.stdout);
  assert.match(result.stdout,/checkpoint and accepted challenge audit atomic/);
 });

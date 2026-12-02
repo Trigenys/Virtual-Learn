@@ -158,6 +158,18 @@ def main():
                 a.checkpoint_signer=signer_service
                 with closing(sqlite3.connect(a.file)) as db:
                     check('checkpoint and accepted challenge audit atomic',db.execute('SELECT generation FROM device').fetchone()==(3,) and db.execute('SELECT count(*) FROM audit').fetchone()==(3,) and db.execute('SELECT count(*) FROM challenge WHERE used=1').fetchone()==(3,))
+                # Exercise separately authorized NV writing on a disposable index, not the OS TPM.
+                authindex='0x1500019';authfile=root/'nv-auth';authfile.write_bytes(os.urandom(16).hex().encode())
+                run('tpm2_nvdefine',authindex,'-C','o','-g','sha256','-s','32','-a','ownerread|authwrite|nt=extend','-p','file:'+str(authfile))
+                inp=root/'protected-input';inp.write_bytes(bytes(32))
+                denied=run('tpm2_nvextend',authindex,'-C','o','-i',str(inp),allow_failure=True)
+                check('protected NV index denies owner-hierarchy extend without index authorization',denied.returncode!=0)
+                denied=run('tpm2_nvextend',authindex,'-C',authindex,'-i',str(inp),allow_failure=True)
+                check('protected NV index denies missing index credential',denied.returncode!=0)
+                run('tpm2_nvextend',authindex,'-C',authindex,'-P','file:'+str(authfile),'-i',str(inp))
+                check('authorized NV index extend succeeds with correct credential',run('tpm2_nvread',authindex,'-C','o','-s','32').stdout==__import__('hashlib').sha256(bytes(64)).digest())
+                from test_authority_transport import exercise
+                exercise(root,a,j,identity,certify,bundle,checkpoint,public,f['node'],check,reject)
             finally:stop(p)
     report={'scope':'real swtpm NV_Certify, pinned lab AK, local authority reference','checks':CHECKS,'count':len(CHECKS),'production_enrollment':False,'remote_service_deployed':False,'trusted_time_qualified':False}
     Path(os.environ['ST06_NV_ATTESTATION_REPORT']).write_text(json.dumps(report,indent=2)+'\n')

@@ -23,7 +23,7 @@ function fixture(t){
  const cache=path.join(dir,'cache');fs.mkdirSync(cache);const roots=[key(),key(),key()],timestamp=key(),snapshot=key(),targets=key();
  const role=(ks,n=1)=>({keyids:ks.map(k=>k.id),threshold:n});
  const root=signed('root',1,{consistent_snapshot:true,keys:Object.fromEntries([...roots,timestamp,snapshot,targets].map(k=>[k.id,k.data])),roles:{root:role(roots,2),timestamp:role([timestamp]),snapshot:role([snapshot]),targets:role([targets])}},roots.slice(0,2));
- fs.writeFileSync(path.join(cache,'root.json'),root);fs.writeFileSync(path.join(cache,'trust-clock.json'),JSON.stringify({lastSeenMs:Date.now()-1000}));
+ fs.writeFileSync(path.join(cache,'root.json'),root);fs.writeFileSync(path.join(dir,'cache.trust-state.json'),JSON.stringify({'root.json':sha(root)}));fs.writeFileSync(path.join(cache,'trust-clock.json'),JSON.stringify({lastSeenMs:Date.now()-1000}));
  const manifest=(pack,deps=[])=>json({v:1,pack,version:'1',platform:'win-x64',sequence:1,assets:[{sha256:sha(Buffer.from('asset')),size:5,media_type:'application/octet-stream',purpose:'fixture'}],dependencies:deps});
  const base=manifest('base'),mid=manifest('mid',[sha(base)]),top=manifest('pct',[sha(mid)]),all=[base,mid,top];
  const publish=(v=1,authorized=all,expiry=expires())=>{const tt=signed('targets',v,{targets:Object.fromEntries(authorized.map(b=>['manifests/'+sha(b)+'.json',{length:b.length,hashes:{sha256:sha(b)}}]))},[targets]);const sn=signed('snapshot',v,{meta:{'targets.json':{version:v,length:tt.length,hashes:{sha256:sha(tt)}}}},[snapshot]);const ts=signed('timestamp',v,{meta:{'snapshot.json':{version:v,length:sn.length,hashes:{sha256:sha(sn)}}}},[timestamp],expiry);return {'timestamp.json':b64(ts),[v+'.snapshot.json']:b64(sn),[v+'.targets.json']:b64(tt)};};
@@ -48,4 +48,18 @@ test('existing Packs and CAS use real TUF closure on stage and activation',async
  const input=JSON.stringify({dir:f.dir,cache:f.cache,node:process.execPath,manifests:f.all.map(b64),m1:f.publish(1),m2:f.publish(2,[f.mid,f.top])});
  const result=spawnSync(process.env.PYTHON||'python3',[path.join(__dirname,'integration_pack.py')],{input,encoding:'utf8',timeout:30000});
  assert.equal(result.status,0,result.stderr||String(result.error));assert.match(result.stdout,/verified stage\/activate/);
+});
+
+test('missing separate trust receipt fails closed',async t=>{const f=fixture(t);fs.unlinkSync(path.join(f.dir,'cache.trust-state.json'));await assert.rejects(f.verify(),/ENOENT/);});
+test('partial cache restore rejected against retained receipt; exact restore recovers',async t=>{
+ const f=fixture(t);await f.verify(f.publish(1));const old=fs.readFileSync(path.join(f.cache,'timestamp.json'));
+ await f.verify(f.publish(2));const current=fs.readFileSync(path.join(f.cache,'timestamp.json'));
+ fs.writeFileSync(path.join(f.cache,'timestamp.json'),old);
+ await assert.rejects(f.verify(f.publish(2)),/trust cache differs/);
+ fs.writeFileSync(path.join(f.cache,'timestamp.json'),current);
+ await f.verify(f.publish(2));
+});
+test('missing cached metadata cannot silently reset rollback state',async t=>{
+ const f=fixture(t);await f.verify(f.publish(2));fs.unlinkSync(path.join(f.cache,'snapshot.json'));
+ await assert.rejects(f.verify(f.publish(1)),/trust cache differs/);
 });

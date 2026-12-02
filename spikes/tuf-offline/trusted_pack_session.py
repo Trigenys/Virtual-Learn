@@ -3,6 +3,8 @@ import base64
 import hashlib
 import json
 import subprocess
+import os
+from contextlib import contextmanager, ExitStack
 from pathlib import Path
 from local_cas import StorageError
 from pack_lifecycle import Packs, manifest
@@ -35,6 +37,20 @@ class TrustSession:
             raise StorageError('TUF verification failed') from e
         return frozenset(expected)
 
+@contextmanager
+def operation_lock(resource):
+    """Cooperative local writer lock. Orphans deliberately fail closed; no age/PID auto-break."""
+    p=Path(resource).resolve()
+    lock=p.with_name(p.name+'.pack-operation-lock')
+    try:
+        lock.mkdir(mode=0o700)
+    except OSError as e:
+        raise StorageError('pack operation lock unavailable') from e
+    try:
+        yield
+    finally:
+        lock.rmdir()
+
 class TrustedPacks:
     """Only this experimental entry point may stage/activate with a real trust session.
 
@@ -43,6 +59,17 @@ class TrustedPacks:
     """
     def __init__(self, db, cas, platform, trust):
         self.db,self.cas,self.platform,self.trust=db,cas,platform,trust
+
+    @contextmanager
+    def _operation(self):
+        db_file=self.db.execute('PRAGMA database_list').fetchone()[2]
+        require(bool(db_file),'persistent pack database required')
+        resources={Path(p).resolve() for p in (db_file,self.cas.root,self.trust.command[-1])}
+        # Same lock ordering for overlapping configurations; no wait, release acquired locks on conflict.
+        with ExitStack() as stack:
+            for resource in sorted(resources,key=lambda p:os.path.normcase(str(p))):
+                stack.enter_context(operation_lock(resource))
+            yield
 
     def _verified(self, raw, metadata):
         require(not self.db.in_transaction, 'outer transaction not allowed')
@@ -63,9 +90,11 @@ class TrustedPacks:
         return Packs(self.db,self.cas,self.platform,lambda b:digest(b) in verified)
 
     def stage(self, raw, metadata, now, fail=lambda:None):
-        return self._verified(raw,metadata).stage(raw,now,fail=fail)
+        with self._operation():
+            return self._verified(raw,metadata).stage(raw,now,fail=fail)
 
     def activate(self, release_id, metadata, now, fail=lambda:None):
-        row=self.db.execute('SELECT exact_manifest FROM pack_manifests WHERE release_id=?',(release_id,)).fetchone()
-        require(row is not None,'unknown release')
-        return self._verified(row[0],metadata).activate(release_id,now,fail=fail)
+        with self._operation():
+            row=self.db.execute('SELECT exact_manifest FROM pack_manifests WHERE release_id=?',(release_id,)).fetchone()
+            require(row is not None,'unknown release')
+            return self._verified(row[0],metadata).activate(release_id,now,fail=fail)

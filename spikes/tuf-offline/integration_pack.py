@@ -7,6 +7,7 @@ import os
 import re
 import sqlite3
 import sys
+import subprocess
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -46,6 +47,25 @@ def rejected(fn):
     except StorageError: return
     raise AssertionError('expected fail-closed rejection')
 
+# Independent process holding the same DB lock: no timing-based sleep, explicit handshake.
+child_code = """
+import sys
+sys.path[:0]=[sys.argv[1],sys.argv[2]]
+from trusted_pack_session import operation_lock
+with operation_lock(sys.argv[3]):
+    print('locked',flush=True)
+    sys.stdin.readline()
+"""
+with subprocess.Popen([sys.executable,'-c',child_code,str(HERE),str(CORE),str(root/'packs.db')],
+                      stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True) as child:
+    try:
+        assert child.stdout.readline().strip()=='locked'
+        rejected(lambda:packs.activate(release,m1,4))
+        assert db.execute('SELECT state FROM installed_packs WHERE release_id=?',(release,)).fetchone()==('verified',)
+    finally:
+        child.stdin.write('release\\n');child.stdin.flush()
+        assert child.wait(timeout=5)==0
+# Inject failure inside activation; subsequent operation proves cooperative locks released.
 def interrupted(): raise RuntimeError('injected rollback')
 
 try: packs.activate(release,m1,4,fail=interrupted)

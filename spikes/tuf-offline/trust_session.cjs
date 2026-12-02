@@ -18,13 +18,45 @@ function readSmall(file,max) {
   const s=fs.lstatSync(file);check(s.isFile()&&!s.isSymbolicLink()&&s.size<=max,'invalid cache file');
   const b=fs.readFileSync(file);check(b.length<=max,'cache bounds');return b;
 }
+const META_FILES=['root.json','timestamp.json','snapshot.json','targets.json'];
+const receiptPath=dir=>path.join(path.dirname(dir),path.basename(dir)+'.trust-state.json');
+function syncDir(dir) {
+  // Directory fsync is qualified on POSIX only; Windows power-loss durability remains open.
+  if(process.platform==='win32') return;
+  const fd=fs.openSync(dir,'r'); try {fs.fsyncSync(fd);} finally {fs.closeSync(fd);}
+}
+function atomicJson(file,value) {
+  const dir=path.dirname(file), tmp=path.join(dir,'.state-'+randomUUID());
+  try {
+    const fd=fs.openSync(tmp,'wx',0o600);
+    try {fs.writeFileSync(fd,JSON.stringify(value));fs.fsyncSync(fd);} finally {fs.closeSync(fd);}
+    fs.renameSync(tmp,file);syncDir(dir);
+  } finally {fs.rmSync(tmp,{force:true});}
+}
+function metadataState(dir,flush=false) {
+  const state={};
+  for(const name of META_FILES) {
+    const file=path.join(dir,name);
+    try {
+      state[name]=sha(readSmall(file,LIMIT));
+      if(flush) {const fd=fs.openSync(file,'r+');try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}
+    } catch(e) {if(e.code!=='ENOENT'||name==='root.json')throw e;}
+  }
+  return state;
+}
+function checkReceipt(dir) {
+  const receipt=JSON.parse(readSmall(receiptPath(dir),2048));
+  const observed=metadataState(dir);
+  check(plain(receipt)&&JSON.stringify(receipt)===JSON.stringify(observed),'trust cache differs from last accepted state; operator recovery required');
+}
+function sealReceipt(dir) {
+  const state=metadataState(dir,true);syncDir(dir);atomicJson(receiptPath(dir),state);
+}
 function persistClock(dir,now) {
-  const file=path.join(dir,'trust-clock.json'), tmp=path.join(dir,'.clock-'+randomUUID());
+  const file=path.join(dir,'trust-clock.json');
   const old=JSON.parse(readSmall(file,128));
   check(plain(old)&&Object.keys(old).length===1&&Number.isSafeInteger(old.lastSeenMs)&&old.lastSeenMs>=0&&now>=old.lastSeenMs,'missing/rolled back trust clock');
-  const fd=fs.openSync(tmp,'wx',0o600);
-  try {fs.writeFileSync(fd,JSON.stringify({lastSeenMs:now}));fs.fsyncSync(fd);} finally {fs.closeSync(fd);}
-  try {fs.renameSync(tmp,file);} finally {fs.rmSync(tmp,{force:true});}
+  atomicJson(file,{lastSeenMs:now});
 }
 async function verifyBatch({entry,cache,metadata,manifests}) {
   check(path.isAbsolute(entry)&&path.isAbsolute(cache),'trusted absolute paths required');
@@ -44,10 +76,14 @@ async function verifyBatch({entry,cache,metadata,manifests}) {
     for (const name of ['timestamp.json','snapshot.json','targets.json']) {
       const p=path.join(cache,name);try {readSmall(p,LIMIT);} catch(e) {if(e.code!=='ENOENT') throw e;}
     }
+    checkReceipt(cache);
     persistClock(cache,Date.now());
     class Fetcher extends lib.BaseFetcher {async fetch(url){if(!files.has(url))throw new DownloadHTTPError('offline metadata absent',404);return Readable.toWeb(Readable.from([files.get(url)],{objectMode:false}));}}
     const u=new lib.Updater({metadataDir:cache,metadataBaseUrl:BASE,targetDir:cache,targetBaseUrl:'https://offline.invalid/targets/',fetcher:new Fetcher(),config:{maxRootRotations:8,maxDelegations:0,rootMaxLength:LIMIT,timestampMaxLength:16384,snapshotMaxLength:LIMIT,targetsMaxLength:LIMIT}});
     await u.refresh();
+    // Persist the accepted repository state even when the requested target is later rejected.
+    // Never re-seal a partially failed refresh or reconstruct a missing receipt automatically.
+    sealReceipt(cache);
     for (const [h,b] of targets) {
       const info=await u.getTargetInfo('manifests/'+h+'.json');check(info,'manifest not authorized in current snapshot');
       await info.verify(Readable.from([b]));

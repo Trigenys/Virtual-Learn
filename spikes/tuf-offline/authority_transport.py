@@ -132,7 +132,7 @@ def check_expirations(bundle,latest):
         dt=datetime.fromisoformat(expiry.replace('Z','+00:00'))
         require(dt.tzinfo is not None and int(dt.timestamp()*1000)>latest,'expired TUF metadata at authenticated upper bound')
 
-def serve(authority,gate,time_signer,cert,key,*,port=0):
+def serve(authority,gate,time_signer,cert,key,*,port=0,bind='127.0.0.1'):
     class Handler(http.server.BaseHTTPRequestHandler):
         def log_message(self,*args):pass
         def do_GET(self):
@@ -175,7 +175,7 @@ def serve(authority,gate,time_signer,cert,key,*,port=0):
             raw=canonical(reply)
             self.send_response(code);self.send_header('Content-Type','application/json');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(raw)));self.end_headers();self.wfile.write(raw)
     require(authority.snapshot_validator is not None and authority.checkpoint_signer is not None,'authority verification mandatory')
-    server=http.server.HTTPServer(('127.0.0.1',port),Handler)
+    server=http.server.HTTPServer((bind,port),Handler)
     ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);ctx.minimum_version=ssl.TLSVersion.TLSv1_2;ctx.load_cert_chain(cert,key)
     server.socket=ctx.wrap_socket(server.socket,server_side=True)
     return server

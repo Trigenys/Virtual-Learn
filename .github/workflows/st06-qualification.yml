@@ -3,7 +3,7 @@ name: ST-06 targeted qualification
 on:
   push:
     branches: [feat/mpd-v3-2-persistence-core]
-    paths: ['.github/workflows/st06-qualification.yml', 'spikes/tuf-offline/**', 'spikes/sqlite-core/**']
+    paths: ['.github/workflows/st06-qualification.yml', 'spikes/tuf-offline/**', 'spikes/sqlite-core/**', 'deploy/trust-authority/**']
   workflow_dispatch:
 
 permissions:
@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON((contains(github.event.head_commit.message || '', 'tpm(st06):') || contains(github.event.head_commit.message || '', 'attest(st06):')) && '["ubuntu-latest"]' || '["ubuntu-latest","windows-latest"]') }}
+        os: ${{ fromJSON((contains(github.event.head_commit.message || '', 'tpm(st06):') || contains(github.event.head_commit.message || '', 'attest(st06):') || contains(github.event.head_commit.message || '', 'deploy(st06):')) && '["ubuntu-latest"]' || '["ubuntu-latest","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 5
     defaults:
@@ -107,6 +107,15 @@ jobs:
       - name: Read-only Trigenys Auth public discovery
         if: matrix.os == 'ubuntu-latest' && !cancelled() && contains(github.event.head_commit.message || '', 'qualify(st06):')
         run: python spikes/tuf-offline/probe_live_auth.py .st06-evidence/auth-discovery.json
+      - name: Private authority deployment configuration smoke
+        if: matrix.os == 'ubuntu-latest' && !cancelled() && contains(github.event.head_commit.message || '', 'deploy(st06):')
+        run: |
+          bash -n deploy/trust-authority/apply-private.sh
+          export VL_UID="$(id -u)" VL_GID="$(id -g)" VL_DATA="$RUNNER_TEMP/vl-private-authority" VL_PORT=8794
+          bash deploy/trust-authority/apply-private.sh --initialize
+          curl --fail --silent --cacert "$VL_DATA/keys/tls.crt" https://127.0.0.1:8794/health
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' --cacert "$VL_DATA/keys/tls.crt" -H 'Content-Type: application/json' -d '{"identity":["device","repo","epoch"]}' https://127.0.0.1:8794/v1/challenge)" = 403
+          docker compose --project-name virtual-learn-trust --env-file "$VL_DATA/compose.env" -f deploy/trust-authority/compose.yml down
       - name: Record dependency tree and advisory report
         if: always() && !cancelled()
         working-directory: .st06-evidence

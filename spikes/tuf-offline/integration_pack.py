@@ -63,7 +63,7 @@ with subprocess.Popen([sys.executable,'-c',child_code,str(HERE),str(CORE),str(ro
         rejected(lambda:packs.activate(release,m1,4))
         assert db.execute('SELECT state FROM installed_packs WHERE release_id=?',(release,)).fetchone()==('verified',)
     finally:
-        child.stdin.write('release\\n');child.stdin.flush()
+        child.stdin.close()
         assert child.wait(timeout=5)==0
 # Inject failure inside activation; subsequent operation proves cooperative locks released.
 def interrupted(): raise RuntimeError('injected rollback')

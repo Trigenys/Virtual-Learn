@@ -125,7 +125,7 @@ jobs:
         if: matrix.os == 'ubuntu-latest' && !cancelled() && (contains(github.event.head_commit.message || '', 'deploy(st06):') || contains(github.event.head_commit.message || '', 'ops-full(st06):'))
         run: |
           bash -n deploy/trust-authority/apply-private.sh
-          export VL_UID="$(id -u)" VL_GID="$(id -g)" VL_DATA="$RUNNER_TEMP/vl-private-authority" VL_PORT=8797
+          export VL_UID="$(id -u)" VL_GID="$(id -g)" VL_DATA="$HOME/.local/share/virtual-learn-trust" VL_PORT=8797
           if test -d .st06-baseline; then
             bash .st06-baseline/deploy/trust-authority/apply-private.sh --initialize
             rm -rf .st06-baseline
@@ -145,7 +145,7 @@ jobs:
           new=$(openssl x509 -in "$VL_DATA/tls-rollover/new.crt" -outform DER | sha256sum | cut -d' ' -f1)
           bash deploy/trust-authority/tls-rollover.sh --apply "$new"
           curl --fail --silent --cacert "$VL_DATA/tls-rollover/overlap.pem" https://127.0.0.1:8797/health
-          docker compose --project-name virtual-learn-trust --env-file "$VL_DATA/compose.env" -f deploy/trust-authority/compose.yml down
+          # Keep the isolated test authority running for the prebuilt bundle qualification.
       - name: Record dependency tree and advisory report
         if: always() && !cancelled()
         working-directory: .st06-evidence
@@ -161,7 +161,7 @@ jobs:
         run: |
           bash -n deploy/trust-authority/vps-ops.sh
           mkdir -p .st06-release
-          export VL_DATA="$RUNNER_TEMP/vl-private-authority" VL_PORT=8797 VL_UID="$(id -u)" VL_GID="$(id -g)"
+          export VL_DATA="$HOME/.local/share/virtual-learn-trust" VL_PORT=8797 VL_UID="$(id -u)" VL_GID="$(id -g)"
           source_image=$(docker compose --project-name virtual-learn-trust --env-file "$VL_DATA/compose.env" -f deploy/trust-authority/compose.yml config --images)
           tag="virtual-learn-trust-authority:git-$GITHUB_SHA"
           docker tag "$source_image" "$tag"
@@ -177,14 +177,32 @@ jobs:
               with f.open("rb") as h:hashes[f.name]=hashlib.file_digest(h,"sha256").hexdigest()
           (p/"release.json").write_text(json.dumps({"schema":1,"revision":rev,"run_id":os.environ["GITHUB_RUN_ID"],"image":image,"image_id":info["Id"],"bytes_unpacked":info["Size"],"files":hashes},sort_keys=True)+"\n")
           PY
+      - name: Qualify read-only audit and IaC plan against isolated live authority
+        if: matrix.os == 'ubuntu-latest' && success() && contains(github.event.head_commit.message || '', 'ops-full(st06):')
+        run: |
+          export VL_DATA="$HOME/.local/share/virtual-learn-trust" VL_PORT=8797 VL_UID="$(id -u)" VL_GID="$(id -g)"
+          before=$(sha256sum "$VL_DATA/keys/checkpoint.pub" "$VL_DATA/keys/time.pub" "$VL_DATA/acl.json" "$VL_DATA/compose.env")
+          cid=$(docker compose --project-name virtual-learn-trust --env-file "$VL_DATA/compose.env" -f deploy/trust-authority/compose.yml ps -q authority)
+          bash .st06-release/vps-ops.sh --audit
+          bash .st06-release/vps-ops.sh --plan .st06-release
+          if bash .st06-release/vps-ops.sh --apply .st06-release fixture-review; then echo 'Unexpected apply without backup config' >&2; exit 1; fi
+          test "$before" = "$(sha256sum "$VL_DATA/keys/checkpoint.pub" "$VL_DATA/keys/time.pub" "$VL_DATA/acl.json" "$VL_DATA/compose.env")"
+          test "$cid" = "$(docker compose --project-name virtual-learn-trust --env-file "$VL_DATA/compose.env" -f deploy/trust-authority/compose.yml ps -q authority)"
+          echo ST06_IAC_PLAN_VERIFIED
       - name: Upload private authority release archive
         if: matrix.os == 'ubuntu-latest' && success() && contains(github.event.head_commit.message || '', 'ops-full(st06):')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: st06-authority-release
           path: .st06-release/
+          include-hidden-files: true
           retention-days: 7
           if-no-files-found: error
+      - name: Cleanup isolated authority on CI only
+        if: matrix.os == 'ubuntu-latest' && always() && (contains(github.event.head_commit.message || '', 'deploy(st06):') || contains(github.event.head_commit.message || '', 'ops-full(st06):'))
+        run: |
+          export VL_DATA="$HOME/.local/share/virtual-learn-trust" VL_PORT=8797 VL_UID="$(id -u)" VL_GID="$(id -g)"
+          if test -f "$VL_DATA/compose.env"; then docker compose --project-name virtual-learn-trust --env-file "$VL_DATA/compose.env" -f deploy/trust-authority/compose.yml down; fi
       - name: Preserve experimental dependency lock and reports
         if: always() && !cancelled()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

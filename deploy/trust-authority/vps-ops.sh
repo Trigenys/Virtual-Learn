@@ -53,7 +53,11 @@ p=pathlib.Path(sys.argv[1])
 def req(x):
     if not x:raise SystemExit("Invalid release bundle")
 def digest(f):
-    with f.open("rb") as h:return hashlib.file_digest(h,"sha256").hexdigest()
+    h=hashlib.sha256()
+    with f.open("rb") as stream:
+        for chunk in iter(lambda:stream.read(1024*1024),b""):h.update(chunk)
+    return h.hexdigest()
+req((p/"release.json").stat().st_size<=8192 and not (p/"release.json").is_symlink())
 m=json.loads((p/"release.json").read_text())
 req(set(m)=={"schema","revision","run_id","image","image_id","bytes_unpacked","files"} and m["schema"]==1)
 rev=m["revision"];req(re.fullmatch(r"[0-9a-f]{40}",rev))

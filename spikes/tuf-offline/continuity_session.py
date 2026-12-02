@@ -30,6 +30,7 @@ class ContinuityTrustSession:
         if self.require_signed_time or self.time_window is not None:
             require(self._authorized_bundle is not None,'no authorized snapshot')
             self._check_time_window()
+            require(self.journal.accepted()==self._authorized_bundle,'anchored snapshot changed during operation')
             from authority_transport import check_expirations
             check_expirations(self._authorized_bundle,self.time_window.latest())
 

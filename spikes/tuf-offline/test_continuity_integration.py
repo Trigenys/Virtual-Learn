@@ -44,6 +44,27 @@ def exercise(root,f,anchor):
         cas=LocalCAS(root/'cas');packs=TrustedPacks(db,cas,'win-x64',trust)
         packs.put_asset(io.BytesIO(b'asset'),hashlib.sha256(b'asset').hexdigest(),5)
         m=[dec(x) for x in f['updates']]
+        # Exercise a real signed time window at the SQL commit boundary, not just the verifier.
+        from authority_transport import TimeSigner,TimeWindow
+        from secure_enrollment import command
+        from boot_clock import boot_elapsed_ns
+        key=root/'integration-time.key';pub=root/'integration-time.pub'
+        command('openssl','genpkey','-algorithm','ED25519','-out',str(key))
+        command('openssl','pkey','-in',str(key),'-pubout','-out',str(pub))
+        identity=('fixture-device','fixture-repo','fixture-epoch')
+        def signed_window(scope=identity):
+            nonce=os.urandom(32);start=boot_elapsed_ns()
+            body,sig=TimeSigner(key).issue(scope,nonce)
+            return TimeWindow(pub,scope,nonce,body,sig,start)
+        reject(lambda:ContinuityTrustSession(f['node'],os.environ['TUF_MODULE'],j,time_window=signed_window(('other',*identity[1:])),require_signed_time=True))
+        trust.time_window=signed_window()
+        trust.require_signed_time=True
+        def expire_during_commit():
+            window=trust.time_window
+            window.clock=lambda:window.start+61_000_000_000
+        reject(lambda:packs.stage(base,m[0],1,fail=expire_during_commit))
+        check('expired signed authorization rolls back real pack SQL transaction before commit',db.execute('SELECT count(*) FROM content_releases').fetchone()==(0,) and db.execute('SELECT count(*) FROM installed_packs').fetchone()==(0,) and anchor.calls==1 and j.accepted()==initial)
+        trust.time_window=signed_window()
         for raw in (base,mid,top): release=packs.stage(raw,m[0],1)
         packs.activate(release,m[0],2)
         check('real stage and activation on anchored verified metadata',anchor.calls==1 and db.execute("SELECT state FROM installed_packs WHERE release_id=?",(release,)).fetchone()==('active',))

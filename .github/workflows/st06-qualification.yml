@@ -114,18 +114,37 @@ jobs:
       - name: Encrypted backup qualification (real GPG, simulated remote)
         if: matrix.os == 'ubuntu-latest' && !cancelled()
         run: python deploy/trust-authority/test_authority_backup.py -v
+      - name: Checkout exact deployed authority baseline for upgrade qualification
+        if: matrix.os == 'ubuntu-latest' && !cancelled() && contains(github.event.head_commit.message || '', 'ops-full(st06):')
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: fa75c4734c46863fec3a470b33bc534b1a373a08
+          path: .st06-baseline
+          persist-credentials: false
       - name: Private authority deployment configuration smoke
         if: matrix.os == 'ubuntu-latest' && !cancelled() && (contains(github.event.head_commit.message || '', 'deploy(st06):') || contains(github.event.head_commit.message || '', 'ops-full(st06):'))
         run: |
           bash -n deploy/trust-authority/apply-private.sh
-          export VL_UID="$(id -u)" VL_GID="$(id -g)" VL_DATA="$RUNNER_TEMP/vl-private-authority" VL_PORT=8794
-          bash deploy/trust-authority/apply-private.sh --initialize
-          curl --fail --silent --cacert "$VL_DATA/keys/tls.crt" https://127.0.0.1:8794/health
-          test "$(curl --silent --output /dev/null --write-out '%{http_code}' --cacert "$VL_DATA/keys/tls.crt" -H 'Content-Type: application/json' -d '{"identity":["device","repo","epoch"]}' https://127.0.0.1:8794/v1/challenge)" = 403
+          export VL_UID="$(id -u)" VL_GID="$(id -g)" VL_DATA="$RUNNER_TEMP/vl-private-authority" VL_PORT=8797
+          if test -d .st06-baseline; then
+            bash .st06-baseline/deploy/trust-authority/apply-private.sh --initialize
+            rm -rf .st06-baseline
+            printf '%s\n' '{"schema":1,"assignments":[{"sub":"fixture-operator","org":"fixture-org","device":"fixture-device","repository":"fixture-repo","epoch":"fixture-epoch"}]}' > "$VL_DATA/acl.json"
+            before=$(sha256sum "$VL_DATA/keys/checkpoint.pub" "$VL_DATA/keys/time.pub" "$VL_DATA/acl.json" "$VL_DATA/compose.env")
+            unset VL_PORT
+            bash deploy/trust-authority/apply-private.sh --update
+            test "$before" = "$(sha256sum "$VL_DATA/keys/checkpoint.pub" "$VL_DATA/keys/time.pub" "$VL_DATA/acl.json" "$VL_DATA/compose.env")"
+            export VL_PORT=8797
+            docker compose --project-name virtual-learn-trust --env-file "$VL_DATA/compose.env" -f deploy/trust-authority/compose.yml exec -T authority python3 -c 'import sqlite3; db=sqlite3.connect("/data/state/authority.sqlite"); assert db.execute("PRAGMA integrity_check").fetchone()==("ok",); assert db.execute("SELECT count(*) FROM authority_identity").fetchone()==(1,); assert db.execute("SELECT count(*) FROM revoked_device").fetchone()==(0,); assert db.execute("SELECT count(*) FROM enrollment_snapshot").fetchone()==(0,)' </dev/null
+          else
+            bash deploy/trust-authority/apply-private.sh --initialize
+          fi
+          curl --fail --silent --cacert "$VL_DATA/keys/tls.crt" https://127.0.0.1:8797/health
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' --cacert "$VL_DATA/keys/tls.crt" -H 'Content-Type: application/json' -d '{"identity":["device","repo","epoch"]}' https://127.0.0.1:8797/v1/challenge)" = 403
           bash deploy/trust-authority/tls-rollover.sh --stage
           new=$(openssl x509 -in "$VL_DATA/tls-rollover/new.crt" -outform DER | sha256sum | cut -d' ' -f1)
           bash deploy/trust-authority/tls-rollover.sh --apply "$new"
-          curl --fail --silent --cacert "$VL_DATA/tls-rollover/overlap.pem" https://127.0.0.1:8794/health
+          curl --fail --silent --cacert "$VL_DATA/tls-rollover/overlap.pem" https://127.0.0.1:8797/health
           docker compose --project-name virtual-learn-trust --env-file "$VL_DATA/compose.env" -f deploy/trust-authority/compose.yml down
       - name: Record dependency tree and advisory report
         if: always() && !cancelled()

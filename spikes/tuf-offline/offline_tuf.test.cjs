@@ -41,7 +41,8 @@ class OfflineFetcher extends lib.BaseFetcher {
     if(!this.files.has(url)) throw new DownloadHTTPError('absent from offline medium',404);
     const bytes=this.files.get(url);
     assert(bytes.length<=LIMIT,'fixture medium size limit');
-    return Readable.from([bytes]);
+    // tuf-js >=5 uses WHATWG streams for BaseFetcher.fetch; TargetFile.verify still uses Node streams.
+    return Readable.toWeb(Readable.from([bytes], {objectMode:false}));
   }
 }
 function repo(t){

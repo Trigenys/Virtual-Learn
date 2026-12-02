@@ -47,7 +47,7 @@ jobs:
           mkdir -p .st06-evidence
           cd .st06-evidence
           node -e "require('node:fs').writeFileSync('package.json', JSON.stringify({name:'virtual-learn-st06-evidence',version:'1.0.0',private:true}))"
-          npm install --package-lock-only --ignore-scripts --save-exact --no-audit --no-fund tuf-js@6.0.0
+          npm install --package-lock-only --ignore-scripts --save-exact --no-audit --no-fund tuf-js@6.0.3
           npm ci --ignore-scripts --no-audit --no-fund
           node -p "require('./node_modules/tuf-js/package.json').version"
       - name: Full SQLite regression
@@ -64,7 +64,10 @@ jobs:
         working-directory: .st06-evidence
         run: |
           npm ls --all --json > dependency-tree.json
-          npm audit --json > npm-audit.json
+          audit_status=0
+          npm audit --json > npm-audit.json || audit_status=$?
+          cat npm-audit.json
+          exit "$audit_status"
       - name: Preserve experimental dependency lock and reports
         if: always() && !cancelled()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

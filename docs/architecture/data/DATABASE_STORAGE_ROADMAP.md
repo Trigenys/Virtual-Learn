@@ -156,3 +156,25 @@ Clean Architecture/DDD/hexagonal sont des orientations à adapter aux contrainte
 - [Commit 699c22c](https://github.com/Trigenys/Virtual-Learn/commit/699c22c7a5d7ac422b06d3ee3f97a5f33d355993), [politique et runbook proposés](https://github.com/Trigenys/Virtual-Learn/blob/feat/mpd-v3-2-persistence-core/spikes/tuf-offline/TRUST_AND_RECOVERY_POLICY.md) : reçu v2 atomique associant plancher temporel et hashes, restauration exacte avec empreinte externe actuelle, refus de remplacement de root, ancienne sauvegarde, rollback coordonné lors de récupération ancrée, verrou actif ; test d'orphelin après kill réel. CI [46854420782](https://github.com/Trigenys/Virtual-Learn/actions/runs/46854420782) SUCCESS Linux/Windows. Pas de clé réelle ni service d'ancrage ; le contrôle de récupération ne protège pas une exécution normale dont tous les états locaux ont été restaurés. Le runbook exige quiescence vérifiée et autorisation, jamais de suppression automatique de verrou. Les tests CI ne prouvent ni ACL NTFS ni durabilité après coupure physique. La politique root/temps/ancrage et la stack restent à ratifier, les preuves matérielles et médiation runtime de tous writers à produire. ST-06 PARTIEL, gate inchangé. Les 34 critères et 12 sous-jalons restent intacts.
 
 - **Résultat final de cet incrément** : run 46854420782, commit 699c22c7a5d7ac422b06d3ee3f97a5f33d355993, 178 SQL + 36 TUF/bridge = 214/214 sur chacun des deux OS ; 5 tests de récupération ajoutés et kill d'un processus dans le parcours d'intégration existant ; npm audit 0 sur chacun, SBOM CycloneDX généré et publié, durée écoulée 67 s. Audit statique : Packs.stage/activate et LocalCAS.put/register restent des API de mutation directes des prototypes ; TrustedPacks ne peut garantir leur médiation en production sans le futur adaptateur/runtime. Travail prototype de cet incrément terminé, qualification ST-06 PARTIEL avec dépendances externes explicites, non VALIDÉ. PR #37 draft, #39 présente une fusionnabilité négative au dernier contrôle ; revue/fusion non faites. Proposition à ratifier : dérogation de séquencement bornée aux tâches ST-07 indépendantes si souhaitée, sans changer critères ni fermer ST-06 ; aucun lancement de ST-07 sans accord explicite.
+
+
+## ST-06 — checklist de suivi à intitulés stables (13 sous-critères)
+Cette checklist de preuve détaille ST-06 ; elle ne modifie ni les 34 critères globaux ni les 12 sous-jalons Storage. Conserver les intitulés entre mises à jour ; ne pas confondre réussite du prototype et validation de production.
+
+| Sous-critère | État | Preuve / reste |
+|---|---|---|
+| Version maintenue de TUF | PROTO | 6.0.3 épinglé, CI verte |
+| Dépendances verrouillées | PROTO | npm ci et SHA-256 du lock |
+| SBOM et audit npm | PROTO | CycloneDX et audit 0 à la date du run |
+| Vérification cryptographique | PROTO | TUF réel, échec fermé |
+| Dépendances transitives | PROTO | fermeture complète vérifiée |
+| Non-régression SQL | PROTO | tests sur Linux et Windows |
+| Détection des restaurations partielles | PROTO | receipt v2, restauration exacte |
+| Verrouillage coopératif et contention | PROTO | garde SQLite et tests multiprocessus |
+| Protection contre la restauration simultanée de tous les états | PARTIEL | registre d'autorité SQLite séparé, compare-and-swap pendant la vérification normale, rollback cache+receipt rejeté ; autorité réellement indépendante du poste et récupération d'un commit inter-domaines interrompu à qualifier |
+| Politique de confiance, des clés et de l'horloge | PARTIEL | politique proposée, plancher temporel ancré ; ratification et source de temps fiable en exploitation restent ouvertes |
+| Récupération autorisée des verrous orphelins | PARTIEL | récupération journalisée du marqueur parent après garde SQLite et quiescence ; live writer rejeté ; autorisation/exclusivité d'exploitation et orphelin du vérificateur Node restent ouverts |
+| ACL et résistance aux coupures électriques sous Windows | PARTIEL | tests de DACL isolée et jonction NTFS ajoutés, CI 46858324776 en cours ; droits effectifs du compte élève et coupure électrique physique non prouvés |
+| Qualification sur le matériel cible et contrôle de tous les writers | PARTIEL | garde des mutations du CAS géré, authorizer SQLite de connexion gérée, tests directs négatifs ; autres connexions/processus, stack et postes réels non qualifiés |
+
+[9e0fe86](https://github.com/Trigenys/Virtual-Learn/commit/9e0fe86ca2e7b176be607f8b863d6f22991ac078) : [CI 46858107147](https://github.com/Trigenys/Virtual-Learn/actions/runs/46858107147) SUCCESS Linux/Windows, ancrage normal et récupération parent. [5fadd6f](https://github.com/Trigenys/Virtual-Learn/commit/5fadd6f4fa0783d92f29dac68af6986b37cb45b0) : protections hardlink/reparse et qualification ACL/NTFS, [CI 46858324776](https://github.com/Trigenys/Virtual-Learn/actions/runs/46858324776) en cours. L'autorité de référence ne protège pas contre la restauration de sa propre base ni l'écriture malveillante sous la même identité OS ; aucun TPM ni service de production n'est fourni. Aucune dérogation, aucun lancement ST-07, aucune fusion.

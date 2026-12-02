@@ -53,7 +53,7 @@ class SecureEnrollment(Authority):
               expires INTEGER NOT NULL,used INTEGER NOT NULL DEFAULT 0,UNIQUE(device,repository,epoch)) STRICT''')
     def enroll_fixture(self,*args):
         raise ValueError('credential activation mandatory')
-    def begin_approved(self,ids,ek_public,ak_name,pem,signer,index,receipt,digest):
+    def begin_approved(self,ids,ek_public,ak_name,pem,signer,index,receipt,digest,attributes=0x20020042):
         # Only authenticated admin/provisioner may call. These keys are approved fixture inputs, not client declarations.
         require(set(ids)=={'device','repository','epoch','policy'} and all(identifier(ids[k]) for k in ('device','repository','epoch')) and ids['policy']=='st06-lab-v1','approval scope')
         require(type(ek_public) is bytes and 0<len(ek_public)<=4096 and len(ak_name)==34 and ak_name[:2]==b'\x00\x0b' and len(signer)==34 and signer[:2]==b'\x00\x0b' and 0<len(pem)<=4096,'approved key bounds')
@@ -69,7 +69,7 @@ class SecureEnrollment(Authority):
         with closing(self.connect()) as db:
             db.execute('BEGIN IMMEDIATE')
             require(not db.execute('SELECT 1 FROM device WHERE device=? AND repository=?',ident[:2]).fetchone(),'already enrolled; explicit rotation required')
-            db.execute('INSERT INTO enrollment VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,0)',(nonce,*ident,sha(ek_public),ak_name,pem,signer,nv_name(index),receipt,digest,sha(secret),int(time.time())+120))
+            db.execute('INSERT INTO enrollment VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,0)',(nonce,*ident,sha(ek_public),ak_name,pem,signer,nv_name(index,attributes),receipt,digest,sha(secret),int(time.time())+120))
             db.commit()
         return nonce,blob
     def complete(self,identity,nonce,secret,raw,sig):

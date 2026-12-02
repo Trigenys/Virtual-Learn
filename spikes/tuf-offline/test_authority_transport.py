@@ -12,7 +12,7 @@ from authority_transport import TokenGate,SnapshotValidator,TimeSigner,TimeWindo
 from secure_enrollment import command,verify_checkpoint
 from trust_continuity import canonical
 
-def exercise(root,authority,j,identity,certify,bundle,checkpoint,public,node,check,reject):
+def exercise(root,authority,j,identity,certify,bundle,next_clock,public,node,manifests,check,reject):
     # New fixture issuer key and time key (separate from checkpoint).
     def keypair(name):
         private=root/(name+'.key');pub=root/(name+'.pub')
@@ -49,13 +49,18 @@ def exercise(root,authority,j,identity,certify,bundle,checkpoint,public,node,che
         reject(lambda:request('challenge',{},token(exp=int(time.time())-1)))
         reject(lambda:request('challenge',{},tok[:-1]+('A' if tok[-1]!='A' else 'B')))
         check('HTTPS rejects wrong audience, tenant, role, expiry and modified token',True)
+        previous=j.observe()
+        assert j.prepare(bundle(3),next_clock)
+        j.commit(bundle(3),next_clock)
+        chain=j.export_chain(3,previous)
+        check('offline device advanced while HTTPS authority retained checkpoint 3',len(chain)==1 and j.observe()!=previous)
         nonce=bytes.fromhex(request('challenge',{})['nonce'])
         raw,sig=certify(root,nonce)
-        data={'nonce':nonce.hex(),'attest':encode(raw),'signature':encode(sig),'chain':[],'candidate':{k:encode(v) for k,v in j.accepted().items()}}
+        data={'nonce':nonce.hex(),'attest':encode(raw),'signature':encode(sig),'chain':[encode(r) for r in chain],'candidate':{k:encode(v) for k,v in j.accepted().items()}}
         wrong={**data,'candidate':{**data['candidate'],'targets':encode(b'{}')}}
         reject(lambda:request('reconcile',wrong))
         out=request('reconcile',data)
-        check('HTTPS proof reconciled with independent TUF validation and signed checkpoint',verify_checkpoint(public,decode(out['body'],2048),decode(out['signature'],64),identity,nonce,3,j.observe()))
+        check('HTTPS proof reconciled with independent TUF validation and signed checkpoint',verify_checkpoint(public,decode(out['body'],2048),decode(out['signature'],64),identity,nonce,4,j.observe()))
         reject(lambda:request('reconcile',data))
         check('HTTPS replay rejected after successful atomic reconciliation',True)
         # Fresh authority time proof, separate key, local monotonic bound.
@@ -69,4 +74,22 @@ def exercise(root,authority,j,identity,certify,bundle,checkpoint,public,node,che
         reject(lambda:TimeWindow(time_pub,identity,tn,body,signature,start-61_000_000_000))
         reject(lambda:check_expirations(j.accepted(),window.latest()+365*86400000))
         check('time nonce replay, stale window and expired metadata refused',True)
+        # Exercise the actual opt-in verifier with the signed time proof, not just a helper.
+        import sys
+        from pathlib import Path
+        sys.path.insert(0,str(Path(__file__).parent.parent/'sqlite-core'))
+        from continuity_session import ContinuityTrustSession
+        from local_cas import StorageError
+        from hashlib import sha256
+        accepted=j.accepted()
+        update={('timestamp.json' if role=='timestamp' else str(json.loads(raw)['signed']['version'])+'.'+role+'.json'):raw for role,raw in accepted.items() if role!='root'}
+        raws=[base64.b64decode(x,validate=True) for x in manifests]
+        session=ContinuityTrustSession(node,os.environ['TUF_MODULE'],j,time_window=window)
+        before=j.observe()
+        check('real TUF authorization accepts a fresh signed time window',session.authorize(update,raws)==frozenset(sha256(r).hexdigest() for r in raws))
+        window.clock=lambda:start+61_000_000_000
+        try:session.authorize(update,raws)
+        except StorageError:pass
+        else:raise AssertionError('expired time proof authorized pack')
+        check('runtime refuses expired signed time without wall-clock fallback or new NV write',j.observe()==before)
     finally:server.shutdown();server.server_close();thread.join(timeout=5)

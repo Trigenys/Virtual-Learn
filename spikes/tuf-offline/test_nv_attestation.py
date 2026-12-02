@@ -59,8 +59,9 @@ def main():
                 # tpm2-tools name file is raw TPM2B_NAME contents; support length-prefixed output only if exact.
                 if len(signer)==36 and signer[:2]==b'\x00\x22':signer=signer[2:]
                 pem=(root/'ak.pem').read_bytes()
-                run('tpm2_nvdefine',TPMAnchor.INDEX,'-C','o','-g','sha256','-s','32','-a','ownerread|ownerwrite|nt=extend')
-                anchor=TPMAnchor(run,root)
+                authfile=root/'main-index-auth';authfile.write_bytes(os.urandom(16).hex().encode())
+                run('tpm2_nvdefine',TPMAnchor.INDEX,'-C','o','-g','sha256','-s','32','-a','ownerread|authwrite|nt=extend','-p','file:'+str(authfile))
+                anchor=TPMAnchor(run,root,authfile)
                 j=Journal(root/'journal.sqlite',anchor,'fixture-device','fixture-repo','fixture-epoch')
                 j.bootstrap(bundle(0),snaps[0]['clock'])
                 identity=('fixture-device','fixture-repo','fixture-epoch')
@@ -74,7 +75,7 @@ def main():
                 a=SecureEnrollment(root/'authority.sqlite',signer_service)
                 ak_name=(root/'ak.name').read_bytes()
                 if len(ak_name)==36 and ak_name[:2]==b'\x00\x22':ak_name=ak_name[2:]
-                nonce,blob=a.begin_approved(ids,(root/'ek.pub').read_bytes(),ak_name,pem,signer,int(TPMAnchor.INDEX,16),read_receipt(j),anchor.read())
+                nonce,blob=a.begin_approved(ids,(root/'ek.pub').read_bytes(),ak_name,pem,signer,int(TPMAnchor.INDEX,16),read_receipt(j),anchor.read(),attributes=0x20020044)
                 reject(lambda:a.challenge(*identity))
                 check('approved enrollment alone cannot reconcile before credential activation',True)
                 # Credential constructed for a different AK name cannot be activated by the actual AK.
@@ -90,11 +91,11 @@ def main():
                 a.complete(identity,nonce,secret,eraw,esig)
                 check('MakeCredential and ActivateCredential prove approved EK/AK possession with initial NV evidence',True)
                 reject(lambda:a.complete(identity,nonce,secret,eraw,esig))
-                reject(lambda:a.begin_approved(ids,(root/'ek.pub').read_bytes(),ak_name,pem,signer,int(TPMAnchor.INDEX,16),read_receipt(j),anchor.read()))
+                reject(lambda:a.begin_approved(ids,(root/'ek.pub').read_bytes(),ak_name,pem,signer,int(TPMAnchor.INDEX,16),read_receipt(j),anchor.read(),attributes=0x20020044))
                 check('enrollment replay and implicit replacement refused',True)
                 nonce=a.challenge(*identity);raw,sig=certify(root,nonce)
                 proof=parse_nv_attest(raw)
-                check('genuine AK NV Certify has pinned index name and exact journal digest',proof['index']==nv_name(int(TPMAnchor.INDEX,16)) and proof['digest']==anchor.read())
+                check('genuine AK NV Certify has pinned index name and exact journal digest',proof['index']==nv_name(int(TPMAnchor.INDEX,16),0x20020044) and proof['digest']==anchor.read())
                 check('fresh proof accepted against enrolled AK',a.reconcile(*identity,nonce,raw,sig,[])==(1,anchor.read()))
                 reject(lambda:a.reconcile(*identity,nonce,raw,sig,[]))
                 check('same challenge replay refused',True)
@@ -169,7 +170,7 @@ def main():
                 run('tpm2_nvextend',authindex,'-C',authindex,'-P','file:'+str(authfile),'-i',str(inp))
                 check('authorized NV index extend succeeds with correct credential',run('tpm2_nvread',authindex,'-C','o','-s','32').stdout==__import__('hashlib').sha256(bytes(64)).digest())
                 from test_authority_transport import exercise
-                exercise(root,a,j,identity,certify,bundle,checkpoint,public,f['node'],check,reject)
+                exercise(root,a,j,identity,certify,bundle,snaps[3]['clock'],public,f['node'],f['manifests'],check,reject)
             finally:stop(p)
     report={'scope':'real swtpm NV_Certify, pinned lab AK, local authority reference','checks':CHECKS,'count':len(CHECKS),'production_enrollment':False,'remote_service_deployed':False,'trusted_time_qualified':False}
     Path(os.environ['ST06_NV_ATTESTATION_REPORT']).write_text(json.dumps(report,indent=2)+'\n')

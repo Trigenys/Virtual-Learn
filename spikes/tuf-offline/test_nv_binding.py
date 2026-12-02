@@ -21,14 +21,15 @@ class MemoryAnchor:
 
 class TPMAnchor:
     INDEX='0x1500017'
-    def __init__(self,run,root): self.run=run;self.root=root;self.calls=0;self.lose=False
+    def __init__(self,run,root,authfile=None): self.run=run;self.root=root;self.calls=0;self.lose=False;self.authfile=authfile
     def read(self):
         result=self.run('tpm2_nvread',self.INDEX,'-C','o','-s','32')
         if len(result.stdout)!=32: raise ValueError('NV digest length')
         return result.stdout
     def extend(self,digest):
         p=self.root/'extend-input.bin';p.write_bytes(digest)
-        self.run('tpm2_nvextend',self.INDEX,'-C','o','-i',str(p))
+        auth=['-C','o'] if self.authfile is None else ['-C',self.INDEX,'-P','file:'+str(self.authfile)]
+        self.run('tpm2_nvextend',self.INDEX,*auth,'-i',str(p))
         self.calls+=1
         if self.lose: raise TimeoutError('simulated lost response after real NV command')
 

@@ -17,9 +17,10 @@ from trust_continuity import canonical,DOMAIN,ROLES,sha,expected,identifier
 def require(ok,msg):
     if not ok: raise ValueError(msg)
 
-def nv_name(index):
+def nv_name(index,attributes=0x20020042):
     # Explicit lab template: OWNERWRITE | OWNERREAD | NT_EXTEND | WRITTEN, SHA256, no policy, size 32.
-    public=struct.pack('>IHIHH',index,0x000b,0x20020042,0,32)
+    require(attributes in (0x20020042,0x20020044),'approved NV template')
+    public=struct.pack('>IHIHH',index,0x000b,attributes,0,32)
     return b'\x00\x0b'+sha(public)
 
 def parse_nv_attest(raw):

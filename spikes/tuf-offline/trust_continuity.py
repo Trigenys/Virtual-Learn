@@ -157,7 +157,7 @@ class Journal:
         self.publish(db)
         require(self.observe()==pending[2],'published anchor mismatch')
 
-    def authorize_transition(self,verify_candidate,clock,inject=lambda phase:None):
+    def authorize_transition(self,verify_candidate,clock,inject=lambda phase:None,final_check=lambda bundle:None):
         """Experimental online-to-local boundary: verifier runs inside same writer guard.
         Returns only verdict from freshly checked candidate after anchor+publish.
         Callback is trusted code, never pack input; OS clock is not a trusted UTC source.
@@ -183,10 +183,12 @@ class Journal:
                 require(all(p['metadata'][k]['version']!=a['metadata'][k]['version'] or p['metadata'][k]['sha256']==a['metadata'][k]['sha256'] for k in ROLES),'same-version equivocation')
                 if candidate[1]==active[1]:
                     require(self.observe()==active[2],'anchor mismatch')
+                    final_check(bundle)
                     return verdict # No metadata transition; freshness remains a separate problem.
                 with db: db.execute("INSERT INTO states VALUES('pending',?,?,?)",candidate)
                 pending=candidate
             self.advance_locked(db,active,pending,inject)
+            final_check(bundle) # If freshness expires after commit, no pack authorization is returned.
             return verdict
     def export_chain(self,checkpoint_generation,checkpoint_digest):
         """Bounded export only, not an authorization. Caller authenticates checkpoint separately.

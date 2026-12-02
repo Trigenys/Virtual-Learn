@@ -188,13 +188,13 @@ test('NV continuity pack lifecycle verifies isolated candidate, commits and deni
 
 test('NV attestation laboratory with genuine AK and challenge reconciliation',{skip:process.env.ST06_NV_ATTESTATION_REAL!=='1'},async t=>{
  const f=fixture(t),snapshots=[];
- for(let version=1;version<=3;version++){
+ for(let version=1;version<=4;version++){
    await f.verify(f.publish(version));
    const metadata={};for(const role of ['root','timestamp','snapshot','targets'])metadata[role]=b64(fs.readFileSync(path.join(f.cache,role+'.json')));
    snapshots.push({metadata,clock:JSON.parse(fs.readFileSync(receiptFile(f))).lastSeenMs});
  }
  const {spawnSync}=require('node:child_process');
- const result=spawnSync(process.env.PYTHON||'python3',[path.join(__dirname,'test_nv_attestation.py')],{input:JSON.stringify({snapshots,node:process.execPath}),encoding:'utf8',timeout:120000});
+ const result=spawnSync(process.env.PYTHON||'python3',[path.join(__dirname,'test_nv_attestation.py')],{input:JSON.stringify({snapshots,node:process.execPath,manifests:f.all.map(b64)}),encoding:'utf8',timeout:120000});
  assert.equal(result.status,0,(result.stderr||'')+'\n'+(result.stdout||'')+'\n'+String(result.error));console.log(result.stdout);
  assert.match(result.stdout,/checkpoint and accepted challenge audit atomic/);
 });

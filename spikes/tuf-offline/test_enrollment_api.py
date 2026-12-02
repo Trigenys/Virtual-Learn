@@ -112,4 +112,22 @@ def exercise(root,identity,bundle,clock,node,signer,public,ek,ak,leaf,ca,run,sub
         check('lost enrollment response recovered through fresh authenticated proof and signed checkpoint',verify_checkpoint(public,body,sig,pilot,bytes.fromhex(checkpoint['challenge']),1,j.observe()))
         with closing(a.connect()) as db:
             check('newly enrolled device immediately reconciles over HTTPS without manual snapshot seeding',db.execute('SELECT count(*) FROM device').fetchone()==(1,) and db.execute('SELECT count(*) FROM signed_checkpoint').fetchone()==(2,))
+        # Retain the pre-revocation evidence; revocation must block both fresh and outstanding challenges.
+        outstanding=[bytes.fromhex(real_request('challenge',{})['nonce']) for _ in range(8)]
+        reject(lambda:real_request('challenge',{}))
+        check('outstanding challenge issuance bounded to eight per enrolled identity',True)
+        raw,sig=native.certify(outstanding[0])
+        proof={'nonce':outstanding[0].hex(),'attest':encode(raw),'signature':encode(sig),'chain':[],'history':[],'candidate':json.loads(packed)}
+        a.revoke(pilot,'fixture-incident')
+        reject(lambda:real_request('challenge',{}))
+        reject(lambda:real_request('reconcile',proof))
+        reject(lambda:request('time',{'nonce':os.urandom(32).hex()}))
+        reject(lambda:real_request('enrollment/begin',data))
+        with closing(a.connect()) as db:
+            check('revocation tombstone blocks new time and TPM proofs while preserving signed checkpoints and device evidence',db.execute('SELECT count(*) FROM revoked_device').fetchone()==(1,) and db.execute('SELECT count(*) FROM device').fetchone()==(1,) and db.execute('SELECT count(*) FROM signed_checkpoint').fetchone()==(2,))
+        restored=root/'api-post-revoke-backup.sqlite'
+        with closing(a.connect()) as src,closing(sqlite3.connect(restored)) as dst:src.backup(dst)
+        recovered=SecureEnrollment(restored,signer)
+        reject(lambda:recovered.challenge(*pilot))
+        check('consistent authority backup after enrollment preserves revocation tombstone and checkpoints',True)
     finally:server.shutdown();server.server_close();thread.join(timeout=5)

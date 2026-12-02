@@ -119,7 +119,10 @@ def exercise(root,authority,j,identity,certify,bundle,next_clock,public,node,man
         accepted=j.accepted()
         update={('timestamp.json' if role=='timestamp' else str(json.loads(raw)['signed']['version'])+'.'+role+'.json'):raw for role,raw in accepted.items() if role!='root'}
         raws=[base64.b64decode(x,validate=True) for x in manifests]
-        session=ContinuityTrustSession(node,os.environ['TUF_MODULE'],j,time_window=window)
+        try:ContinuityTrustSession(node,os.environ['TUF_MODULE'],j,require_signed_time=True)
+        except StorageError:pass
+        else:raise AssertionError('strict pilot accepted no time window')
+        session=ContinuityTrustSession(node,os.environ['TUF_MODULE'],j,time_window=window,require_signed_time=True)
         before=j.observe()
         check('real TUF authorization accepts a fresh signed time window',session.authorize(update,raws)==frozenset(sha256(r).hexdigest() for r in raws))
         window.clock=lambda:start+61_000_000_000
@@ -127,4 +130,7 @@ def exercise(root,authority,j,identity,certify,bundle,next_clock,public,node,man
         except StorageError:pass
         else:raise AssertionError('expired time proof authorized pack')
         check('runtime refuses expired signed time without wall-clock fallback or new NV write',j.observe()==before)
+        try:session.assert_fresh()
+        except (StorageError,ValueError):pass
+        else:raise AssertionError('expired authorization passed final commit check')
     finally:server.shutdown();server.server_close();thread.join(timeout=5)

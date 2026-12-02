@@ -152,12 +152,19 @@ class TrustedPacks:
         # The snapshot authorization is scoped to this call; never persisted as a bypass.
         return Packs(self.db,self.cas,self.platform,lambda b:digest(b) in verified)
 
+    def _before_commit(self,fail):
+        fail()
+        fresh=getattr(self.trust,'assert_fresh',None)
+        if fresh is not None:
+            try:fresh()
+            except Exception as e:raise StorageError('authorization expired before commit') from e
+
     def stage(self, raw, metadata, now, fail=lambda:None):
         with self._operation():
-            return self._verified(raw,metadata).stage(raw,now,fail=fail)
+            return self._verified(raw,metadata).stage(raw,now,fail=lambda:self._before_commit(fail))
 
     def activate(self, release_id, metadata, now, fail=lambda:None):
         with self._operation():
             row=self.db.execute('SELECT exact_manifest FROM pack_manifests WHERE release_id=?',(release_id,)).fetchone()
             require(row is not None,'unknown release')
-            return self._verified(row[0],metadata).activate(release_id,now,fail=fail)
+            return self._verified(row[0],metadata).activate(release_id,now,fail=lambda:self._before_commit(fail))

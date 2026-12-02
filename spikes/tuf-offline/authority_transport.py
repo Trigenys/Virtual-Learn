@@ -121,7 +121,7 @@ class TimeWindow:
         r=strict_json(body)
         require(canonical(r)==body and set(r)=={'schema','type','device','repository','epoch','nonce','issuedMs','ttlMs'} and r['schema']==1 and r['type']=='time' and (r['device'],r['repository'],r['epoch'])==identity and r['nonce']==nonce.hex(),'time response context')
         require(type(r['issuedMs']) is int and 0<r['issuedMs']<2**53 and r['ttlMs']==60000,'time response bounds')
-        self.issued=r['issuedMs'];self.start=start;self.clock=clock;self.last=start
+        self.identity=identity;self.issued=r['issuedMs'];self.start=start;self.clock=clock;self.last=start
         self.latest()
     def latest(self):
         current=self.clock()
@@ -168,7 +168,7 @@ def serve(authority,gate,time_signer,cert,key,*,port=0,bind='127.0.0.1',enrollme
                 elif self.path=='/v1/time':
                     require(set(data)=={'identity','nonce'},'time schema')
                     nonce=bytes.fromhex(data['nonce'])
-                    body,sig=time_signer.issue(identity,nonce)
+                    body,sig=authority.issue_time(identity,nonce,time_signer)
                     reply={'body':encode(body),'signature':encode(sig)}
                 else:
                     require(set(data)=={'identity','nonce','attest','signature','chain','candidate','history'},'reconciliation schema')

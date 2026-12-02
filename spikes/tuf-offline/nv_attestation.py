@@ -74,6 +74,8 @@ class Authority:
               CREATE TABLE IF NOT EXISTS challenge(nonce BLOB PRIMARY KEY,device TEXT NOT NULL,repository TEXT NOT NULL,epoch TEXT NOT NULL,action TEXT NOT NULL,expires INTEGER NOT NULL,used INTEGER NOT NULL DEFAULT 0) STRICT;
               CREATE TABLE IF NOT EXISTS audit(nonce BLOB PRIMARY KEY,generation INTEGER NOT NULL,digest BLOB NOT NULL) STRICT;
               CREATE TABLE IF NOT EXISTS signed_checkpoint(nonce BLOB PRIMARY KEY,body BLOB NOT NULL,signature BLOB NOT NULL) STRICT;
+              CREATE TABLE IF NOT EXISTS revoked_device(device TEXT,repository TEXT,epoch TEXT,incident TEXT NOT NULL,revoked_at INTEGER NOT NULL,generation INTEGER NOT NULL,digest BLOB NOT NULL,PRIMARY KEY(device,repository,epoch)) STRICT;
+              CREATE INDEX IF NOT EXISTS challenge_active_idx ON challenge(device,repository,epoch,used,expires);
             ''')
     def connect(self):
         db=sqlite3.connect(self.file,timeout=2)
@@ -85,10 +87,45 @@ class Authority:
         require(calc==digest and len(signer)==34 and signer[:2]==b'\x00\x0b','enrollment evidence')
         with closing(self.connect()) as db,db:
             db.execute('INSERT INTO device VALUES(?,?,?,?,?,?,?,?,?)',(*(ids[k] for k in ('device','repository','epoch')),pem,signer,nv_name(index),1,digest,receipt))
+    def require_not_revoked(self,db,identity):
+        require(not db.execute('SELECT 1 FROM revoked_device WHERE device=? AND repository=? AND epoch=?',identity).fetchone(),'device revoked')
+
+    def issue_time(self,identity,nonce,signer):
+        # Serializes issuance with host-operator revocation. Already issued windows
+        # may remain valid for their bounded lifetime; never claim offline instant revoke.
+        with closing(self.connect()) as db:
+            db.execute('BEGIN IMMEDIATE')
+            self.require_not_revoked(db,identity)
+            result=signer.issue(identity,nonce)
+            db.commit()
+            return result
+
+    def revoke(self,identity,incident):
+        """Irreversible tombstone for an enrolled device/epoch. Host operator only.
+        Preserve evidence, checkpoint, snapshot and enrollment; no reset or replacement.
+        """
+        require(type(identity) is tuple and len(identity)==3 and all(map(identifier,identity)) and identifier(incident),'exact identity and incident required')
+        with closing(self.connect()) as db:
+            db.execute('BEGIN IMMEDIATE')
+            row=db.execute('SELECT generation,digest FROM device WHERE device=? AND repository=? AND epoch=?',identity).fetchone()
+            require(row is not None,'unknown enrollment')
+            self.require_not_revoked(db,identity)
+            db.execute('INSERT INTO revoked_device VALUES(?,?,?,?,?,?,?)',(*identity,incident,int(time.time()),*row))
+            db.execute('UPDATE challenge SET used=1 WHERE device=? AND repository=? AND epoch=? AND used=0',identity)
+            db.commit()
+            return row
+
     def challenge(self,device,repository,epoch,ttl=60):
         require(type(ttl) is int and 1<=ttl<=60,'challenge ttl')
         with closing(self.connect()) as db,db:
-            require(db.execute('SELECT 1 FROM device WHERE device=? AND repository=? AND epoch=?',(device,repository,epoch)).fetchone(),'unknown enrollment')
+            db.execute('BEGIN IMMEDIATE')
+            identity=(device,repository,epoch)
+            self.require_not_revoked(db,identity)
+            require(db.execute('SELECT 1 FROM device WHERE device=? AND repository=? AND epoch=?',identity).fetchone(),'unknown enrollment')
+            now=int(time.time())
+            # Bound outstanding challenges without invalidating legitimate concurrent proofs.
+            require(db.execute('SELECT count(*) FROM challenge WHERE device=? AND repository=? AND epoch=? AND used=0 AND expires>?',(*identity,now)).fetchone()[0]<8,'outstanding challenge limit')
+            db.execute('DELETE FROM challenge WHERE device=? AND repository=? AND epoch=? AND used=0 AND expires<?',(*identity,now-86400))
             nonce=secrets.token_bytes(32)
             db.execute('INSERT INTO challenge VALUES(?,?,?,?,?,?,0)',(nonce,device,repository,epoch,'reconcile',int(time.time())+ttl))
         return nonce
@@ -98,6 +135,7 @@ class Authority:
         with closing(self.connect()) as db:
             # One transaction serializes challenge consumption + checkpoint + audit.
             db.execute('BEGIN IMMEDIATE')
+            self.require_not_revoked(db,(device,repository,epoch))
             c=db.execute('SELECT device,repository,epoch,action,expires,used FROM challenge WHERE nonce=?',(nonce,)).fetchone()
             require(c is not None and c[:4]==(device,repository,epoch,'reconcile') and c[4]>int(time.time()) and c[5]==0,'invalid, expired or consumed challenge')
             row=db.execute('SELECT pem,signer,nv,generation,digest,receipt FROM device WHERE device=? AND repository=? AND epoch=?',(device,repository,epoch)).fetchone()
@@ -112,7 +150,7 @@ class Authority:
                 new,prev=receipt_transition(receipt,ids,prev,gen)
                 require(new['timeFloorMs']>=old['timeFloorMs'] and all(new['metadata'][k]['version']>=old['metadata'][k]['version'] and (new['metadata'][k]['version']!=old['metadata'][k]['version'] or new['metadata'][k]['sha256']==old['metadata'][k]['sha256']) for k in ROLES),'rollback or equivocation')
                 old=new;last=receipt;gen+=1
-                require(gen<2**63,'registry generation bounds')
+                require(gen<2**63 and new['timeFloorMs']<=int(time.time()*1000)+60000,'registry generation or time floor bounds')
             require(prev==proof['digest'],'checkpoint/extension proof mismatch')
             if self.snapshot_validator is not None:
                 self.snapshot_validator(db,(device,repository,epoch),last,candidate,chain,history)

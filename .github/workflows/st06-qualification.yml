@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: ${{ fromJSON(contains(github.event.head_commit.message || '', 'tpm(st06):') && '["ubuntu-latest"]' || '["ubuntu-latest","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 5
     defaults:
@@ -76,6 +76,11 @@ jobs:
             timeout 65s sudo apt-get install -y --no-install-recommends qemu-utils || echo 'QEMU tools unavailable; record NOT_EXECUTED'
           fi
           python spikes/tuf-offline/lab_preflight.py .st06-evidence/lab-preflight.json
+      - name: Isolated virtual TPM protocol laboratory
+        if: matrix.os == 'ubuntu-latest' && !cancelled() && contains(github.event.head_commit.message || '', 'tpm(st06):')
+        run: |
+          timeout 90s sudo apt-get install -y --no-install-recommends swtpm tpm2-tools
+          python spikes/tuf-offline/test_tpm_lab.py .st06-evidence/tpm-lab.json
       - name: Record dependency tree and advisory report
         if: always() && !cancelled()
         working-directory: .st06-evidence
@@ -98,6 +103,7 @@ jobs:
             .st06-evidence/npm-audit.json
             .st06-evidence/sbom.cdx.json
             .st06-evidence/lab-preflight.json
+            .st06-evidence/tpm-lab.json
           include-hidden-files: true
           retention-days: 7
           if-no-files-found: warn

@@ -23,27 +23,15 @@ def exercise(root,identity,bundle,clock,node,signer,public,ek,ak,leaf,ca,run,sub
     index=0x150001b;credential=os.urandom(16).hex().encode()
     (root/'enroll-api-auth').write_bytes(credential)
     run('tpm2_nvdefine',hex(index),'-C','o','-g','sha256','-s','32','-a','authread|authwrite|nt=extend','-p','file:'+str(root/'enroll-api-auth'))
-    # First write sets WRITTEN; Journal bootstrap itself must perform the first extend.
-    class BootstrapAnchor(NVAnchor):
-        def read(self):
-            # Simulator-only read of unwritten NV: require exact TPM_RC_NV_UNINITIALIZED.
-            try:return super().read()
-            except ValueError:
-                raw=parse_response(submit(header(0x8001,0x169,struct.pack('>I',index))),0x8001)
-                p,_=take2(raw,32);require_unwritten=struct.unpack('>IHIHH',p)[2]==0x00040044
-                if require_unwritten:return bytes(32)
-                raise
-        def extend(self,digest):
-            # First initialization deliberately performed by lab provisioning tool, never host.
-            raw=parse_response(submit(header(0x8001,0x169,struct.pack('>I',index))),0x8001)
-            p,_=take2(raw,32)
-            if struct.unpack('>IHIHH',p)[2]==0x00040044:
-                f=root/'enroll-api-init';f.write_bytes(digest)
-                run('tpm2_nvextend',hex(index),'-C',hex(index),'-P','file:'+str(root/'enroll-api-auth'),'-i',str(f))
-            else:super().extend(digest)
-    anchor=BootstrapAnchor(submit,index,nv_name(index,0x20040044),credential)
+    # Production codec handles the first write, not a lab-only bootstrap adapter.
+    from enrollment_client import enroll,recover_initial_checkpoint,post_factory
+    from native_enrollment import endorsement_policy_session
+    normal=NVAnchor(submit,index,nv_name(index,0x20040044),credential)
+    reject(normal.read)
+    anchor=NVAnchor(submit,index,nv_name(index,0x20040044),credential,allow_bootstrap=True)
     pilot=('api-pilot',identity[1],identity[2]);j=Journal(root/'api-journal.sqlite',anchor,*pilot)
     j.bootstrap(bundle,clock)
+    check('actual NV codec bootstraps approved unwritten index without resetting or redefining it',anchor.read()==j.observe() and not anchor.allow_bootstrap)
     native=NativeEvidence(submit,0x81010001,0x81010002,anchor,sha(ek),sha(ak),b'')
     a=SecureEnrollment(root/'api-authority.sqlite',signer)
     a.snapshot_validator=SnapshotValidator(node,os.environ['TUF_MODULE'])
@@ -79,34 +67,36 @@ def exercise(root,identity,bundle,clock,node,signer,public,ek,ak,leaf,ca,run,sub
         reject(lambda:request('enrollment/begin',data,scope=('wrong',*pilot[1:])))
         reject(lambda:request('enrollment/begin',{**data,'ak':encode(ek)}))
         check('enrollment endpoint denies anonymous, unassigned and unapproved AK',True)
-        out=request('enrollment/begin',data)
-        reject(lambda:request('enrollment/begin',data))
-        reject(lambda:request('challenge',{}))
-        nonce=bytes.fromhex(out['nonce']);blob=decode(out['credential'],2048)
-        # Real simulator policy session, empty endorsement auth ONLY in disposable lab.
-        nonce_caller=os.urandom(32)
-        start=struct.pack('>II',0x40000007,0x40000007)+tpm2b(nonce_caller)+tpm2b(b'')+b'\x01'+bytes.fromhex('0010000b')
-        response=parse_response(submit(header(0x8001,0x176,start)),0x8001)
-        session=int.from_bytes(response[:4],'big');_,rest=take2(response[4:],64);assert not rest
-        try:
-            call(submit,0x151,[0x4000000b,session],password(b''),tpm2b(b'')*3+struct.pack('>i',0),1)
-            secret=native.activate(blob,session)
-        finally:
-            # Session may already have been consumed. No retry of activation.
-            submit(header(0x8001,0x165,struct.pack('>I',session)))
-        raw,sig=native.certify(nonce)
-        payload={'nonce':nonce.hex(),'secret':encode(secret),'attest':encode(raw),'signature':encode(sig)}
-        reject(lambda:request('enrollment/complete',{**payload,'secret':encode(bytes(32))}))
-        # Changed approval after begin must not consume or accept pending evidence.
-        changed={**cfg,'bootstrapSha256':'0'*64};(policy_dir/'approval.json').write_bytes(canonical(changed))
-        reject(lambda:request('enrollment/complete',payload))
-        (policy_dir/'approval.json').write_bytes(canonical(cfg))
-        result=request('enrollment/complete',payload)
-        check('actual TPM native ActivateCredential/NV Certify codec completes authenticated enrollment with signed generation one',verify_checkpoint(public,decode(result['body'],2048),decode(result['signature'],64),pilot,nonce,1,j.observe()))
-        reject(lambda:request('enrollment/complete',payload))
+        # Exercise the real client driver over pinned HTTPS, not a hand-assembled happy path.
+        real_request=post_factory(server.server_port,tls,token,pilot)
+        reject(lambda:recover_initial_checkpoint(real_request,native,j,public))
+        def intercepted(route,payload):
+            if route=='enrollment/begin':
+                result=real_request(route,payload)
+                reject(lambda:real_request(route,payload))
+                reject(lambda:real_request('challenge',{}))
+                return result
+            if route=='enrollment/complete':
+                reject(lambda:real_request(route,{**payload,'secret':encode(bytes(32))}))
+                changed={**cfg,'bootstrapSha256':'0'*64};(policy_dir/'approval.json').write_bytes(canonical(changed))
+                reject(lambda:real_request(route,payload))
+                (policy_dir/'approval.json').write_bytes(canonical(cfg))
+                result=real_request(route,payload)
+                nonce=bytes.fromhex(payload['nonce'])
+                check('actual TPM native ActivateCredential/NV Certify codec completes authenticated enrollment with signed generation one',verify_checkpoint(public,decode(result['body'],2048),decode(result['signature'],64),pilot,nonce,1,j.observe()))
+                reject(lambda:real_request(route,payload))
+                # Simulate the response being lost AFTER durable server commit.
+                raise ConnectionError('response lost after commit')
+            return real_request(route,payload)
+        try:enroll(intercepted,native,j,leaf,lambda:endorsement_policy_session(submit,endorsement_auth=b''),public)
+        except ConnectionError:pass
+        else:raise AssertionError('loss simulation not exercised')
         with closing(a.connect()) as db:
             check('initial registry, approved TUF snapshot and signed checkpoint committed atomically',db.execute('SELECT generation FROM device').fetchall()==[(1,)] and db.execute('SELECT bundle FROM authority_snapshot').fetchone()==(packed,) and db.execute('SELECT count(*) FROM signed_checkpoint').fetchone()==(1,))
-        challenge=bytes.fromhex(request('challenge',{})['nonce']);raw,sig=native.certify(challenge)
-        r=request('reconcile',{'nonce':challenge.hex(),'attest':encode(raw),'signature':encode(sig),'chain':[],'history':[],'candidate':json.loads(packed)})
-        check('newly enrolled device immediately reconciles over HTTPS without manual snapshot seeding',verify_checkpoint(public,decode(r['body'],2048),decode(r['signature'],64),pilot,challenge,1,j.observe()))
+        # New nonce, new NV Certify, no reuse of activation secret, no new enrollment.
+        body,sig=recover_initial_checkpoint(real_request,native,j,public)
+        checkpoint=json.loads(body)
+        check('lost enrollment response recovered through fresh authenticated proof and signed checkpoint',verify_checkpoint(public,body,sig,pilot,bytes.fromhex(checkpoint['challenge']),1,j.observe()))
+        with closing(a.connect()) as db:
+            check('newly enrolled device immediately reconciles over HTTPS without manual snapshot seeding',db.execute('SELECT count(*) FROM device').fetchone()==(1,) and db.execute('SELECT count(*) FROM signed_checkpoint').fetchone()==(2,))
     finally:server.shutdown();server.server_close();thread.join(timeout=5)

@@ -45,25 +45,32 @@ class WindowsTBS:
         return dst.raw[:n.value]
 
 class NVAnchor:
-    def __init__(self,submit,index,name,credential):
+    def __init__(self,submit,index,name,credential,*,allow_bootstrap=False):
         require(type(index) is int and 0x01500000<=index<=0x0150ffff,'application NV index range')
         require(type(name) is bytes and len(name)==34 and name[:2]==b'\x00\x0b','approved index name')
         require(type(credential) is bytes and 16<=len(credential)<=32,'index credential bounds')
-        self.submit=submit;self.index=index;self.name=name;self.credential=credential
+        require(type(allow_bootstrap) is bool,'explicit bootstrap mode')
+        self.submit=submit;self.index=index;self.name=name;self.credential=credential;self.allow_bootstrap=allow_bootstrap
     @classmethod
-    def from_dpapi(cls,submit,index,name,sealed,context):
+    def from_dpapi(cls,submit,index,name,sealed,context,*,allow_bootstrap=False):
         from windows_credentials import unseal
-        return cls(submit,index,name,unseal(sealed,context+b'\x00'+struct.pack('>I',index)+name))
+        return cls(submit,index,name,unseal(sealed,context+b'\x00'+struct.pack('>I',index)+name),allow_bootstrap=allow_bootstrap)
     def check_index(self):
         body=parse_response(self.submit(header(0x8001,0x169,struct.pack('>I',self.index))),0x8001)
         require(len(body)>=4,'NV public bounds')
         n=int.from_bytes(body[:2],'big');public=body[2:2+n]
         name=body[2+n:]
-        require(len(public)==14 and name==tpm2b(self.name) and b'\x00\x0b'+sha(public)==self.name,'NV public name mismatch')
+        require(len(public)==14 and name==tpm2b(b'\x00\x0b'+sha(public)),'NV public name mismatch')
         idx,alg,attrs,policy,size=struct.unpack('>IHIHH',public)
-        require(idx==self.index and alg==0x000b and attrs==0x20040044 and policy==0 and size==32,'NV index policy mismatch')
+        require(idx==self.index and alg==0x000b and attrs in (0x00040044,0x20040044) and policy==0 and size==32,'NV index policy mismatch')
+        written=attrs==0x20040044
+        final=struct.pack('>IHIHH',idx,alg,0x20040044,policy,size)
+        require(b'\x00\x0b'+sha(final)==self.name,'unapproved final index name')
+        require(written or self.allow_bootstrap,'unwritten NV requires explicit bootstrap approval')
+        return written
     def _session(self,code,params):
-        self.check_index()
+        written=self.check_index()
+        require(written or (self.allow_bootstrap and code==0x136),'unwritten index not authorized')
         auth=struct.pack('>IH',0x40000009,0)+b'\x00'+tpm2b(self.credential)
         body=struct.pack('>III',self.index,self.index,len(auth))+auth+params
         response=parse_response(self.submit(header(0x8002,code,body)),0x8002)
@@ -73,9 +80,12 @@ class NVAnchor:
         require(len(auth)==5 and auth[:2]==b'\x00\x00' and auth[2] in (0,1) and auth[3:]==b'\x00\x00','unexpected password session response')
         return response[4:4+n]
     def read(self):
+        if not self.check_index():return bytes(32) # exact approved unwritten template; no NV mutation
         data=self._session(0x14e,struct.pack('>HH',32,0))
         require(len(data)==34 and data[:2]==b'\x00\x20','NV read length')
         return data[2:]
     def extend(self,digest):
         require(type(digest) is bytes and len(digest)==32,'NV extend digest')
         require(self._session(0x136,tpm2b(digest))==b'','NV extend response')
+        require(self.check_index(),'first extend did not mark index written')
+        self.allow_bootstrap=False

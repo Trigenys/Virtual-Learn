@@ -3,6 +3,8 @@ No automatic CreatePrimary, hierarchy authorization, EvictControl, NV_DefineSpac
 Caller must establish an explicitly authorized EK policy session; no guessed owner credential.
 """
 import struct
+import secrets
+from contextlib import contextmanager
 from windows_native_anchor import header,parse_response,tpm2b
 from trust_continuity import require,sha
 from ek_certificate import rsa_public
@@ -73,3 +75,25 @@ class NativeEvidence:
         proof=parse_nv_attest(raw)
         require(proof['nonce']==nonce and proof['index']==self.anchor.name and proof['signer']==self.ak_qname,'unexpected TPM evidence')
         return raw,sig
+
+@contextmanager
+def endorsement_policy_session(submit,*,endorsement_auth):
+    """Explicit authorization from approved provisioner; never infer, retrieve or retry a secret.
+    Owns only the session created by this call. No changes to hierarchy or OS settings.
+    """
+    require(type(endorsement_auth) is bytes and len(endorsement_auth)<=32,'explicit endorsement authorization')
+    nonce=secrets.token_bytes(32)
+    start=struct.pack('>II',0x40000007,0x40000007)+tpm2b(nonce)+tpm2b(b'')+b'\x01'+bytes.fromhex('0010000b')
+    response=parse_response(submit(header(0x8001,0x176,start)),0x8001)
+    require(len(response)>=4,'session response')
+    handle=int.from_bytes(response[:4],'big')
+    require(handle>>24==3,'unexpected policy handle')
+    try:
+        tpm_nonce,rest=take2(response[4:],64)
+        require(len(tpm_nonce)==32 and not rest,'policy nonce bounds')
+        call(submit,0x151,[0x4000000b,handle],password(endorsement_auth),tpm2b(b'')*3+struct.pack('>i',0),1)
+        yield handle
+    finally:
+        # ActivateCredential can consume its policy session. Never replay the activation.
+        try:submit(header(0x8001,0x165,struct.pack('>I',handle)))
+        except (OSError,ValueError):pass

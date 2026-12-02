@@ -18,13 +18,22 @@ class LocalCAS:
     def __init__(self, root, max_object=64*1024*1024):
         if type(max_object) is not int or max_object < 0:
             raise StorageError('invalid object limit')
+        self._mutation_guard=None
         self.root=Path(root).absolute(); self.max_object=max_object
         self.root.mkdir(parents=True,exist_ok=True)
         self.objects=self.directory(self.root/'objects')
         self.staging=self.directory(self.root/'staging')
 
+    def bind_mutation_guard(self, guard):
+        if self._mutation_guard is not None or not callable(guard): raise StorageError('CAS already managed or invalid guard')
+        self._mutation_guard=guard
+
+    def require_writer(self):
+        if self._mutation_guard is not None and not self._mutation_guard(): raise StorageError('managed CAS write outside operation')
+
     def directory(self, path):
         if path.is_symlink(): raise StorageError('symlink directory')
+        if not path.is_dir(): self.require_writer()
         path.mkdir(exist_ok=True)
         if not path.is_dir(): raise StorageError('invalid directory')
         return path
@@ -51,6 +60,7 @@ class LocalCAS:
 
     def put(self,source,digest,size,fail=lambda:None):
         """Stream into same-volume staging, verify, then publish. Never replace corrupt object."""
+        self.require_writer()
         if type(size) is not int or not 0<=size<=self.max_object: raise StorageError('object size limit')
         dst=self.path(digest)
         if self.staging.is_symlink(): raise StorageError('symlink staging')
@@ -74,6 +84,7 @@ class LocalCAS:
 
     def register(self,db,release_id,digest,size,purpose,now,fail=lambda:None):
         """Register only verified bytes. On DB failure keep harmless orphan; never delete a file."""
+        self.require_writer()
         self.verify(digest,size)
         if db.in_transaction or db.execute('PRAGMA foreign_keys').fetchone()!=(1,) or db.execute('PRAGMA recursive_triggers').fetchone()!=(1,):
             raise StorageError('unsafe transaction context')

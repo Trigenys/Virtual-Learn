@@ -14,11 +14,11 @@ HERE = Path(__file__).resolve().parent
 CORE = HERE.parent / 'sqlite-core'
 sys.path.insert(0, str(CORE))
 from local_cas import LocalCAS, StorageError
-from trusted_pack_session import TrustSession, TrustedPacks
+from trusted_pack_session import TrustSession, TrustedPacks, recover_operation_lock
 
 fixture = json.load(sys.stdin)
 root = Path(fixture['dir'])
-db = sqlite3.connect(root / 'packs.db')
+db = sqlite3.connect(root / 'packs.db',cached_statements=0)
 db.execute('PRAGMA foreign_keys=ON')
 db.execute('PRAGMA recursive_triggers=ON')
 # Use the real content_releases DDL, not a separate schema definition.
@@ -29,9 +29,9 @@ for script in (match.group(), *( (CORE / n).read_text() for n in ('013_asset_reg
     db.executescript(script)
 cas = LocalCAS(root / 'cas')
 h = hashlib.sha256(b'asset').hexdigest()
-cas.put(io.BytesIO(b'asset'),h,5)
-trust = TrustSession(fixture['node'],HERE / 'trust_session.cjs',os.environ['TUF_MODULE'],fixture['cache'])
+trust = TrustSession(fixture['node'],HERE / 'trust_session.cjs',os.environ['TUF_MODULE'],fixture['cache'],fixture['anchorPath'],fixture['identity'])
 packs = TrustedPacks(db,cas,'win-x64',trust)
+packs.put_asset(io.BytesIO(b'asset'),h,5)
 base,mid,top = map(base64.b64decode,fixture['manifests'])
 metadata = lambda key: {k:base64.b64decode(v) for k,v in fixture[key].items()}
 m1,m2=metadata('m1'),metadata('m2')
@@ -61,6 +61,7 @@ with subprocess.Popen([sys.executable,'-c',child_code,str(HERE),str(CORE),str(ro
     try:
         assert child.stdout.readline().strip()=='locked'
         rejected(lambda:packs.activate(release,m1,4))
+        rejected(lambda:recover_operation_lock(root/'packs.db',fixture['cache'],'live-writer',root/'recovery.log'))
         assert db.execute('SELECT state FROM installed_packs WHERE release_id=?',(release,)).fetchone()==('verified',)
     finally:
         child.stdin.close()
@@ -79,7 +80,12 @@ finally:
     child.stdin.close();child.stdout.close()
 # Test fixture is exclusively owned by this test and all child processes are confirmed dead.
 # Production recovery is an authorized maintenance procedure, never automatic lock breaking.
-(root/'packs.db.pack-operation-lock').rmdir()
+recover_operation_lock(root/'packs.db',fixture['cache'],'test-killed-child',root/'recovery.log')
+assert 'test-killed-child' in (root/'recovery.log').read_text()
+rejected(lambda:cas.put(io.BytesIO(b'asset'),h,5))
+try: db.execute("UPDATE installed_packs SET state='active' WHERE release_id=?",(release,))
+except sqlite3.DatabaseError: pass
+else: raise AssertionError('unmediated SQL write allowed')
 # Inject failure inside activation; subsequent operation proves cooperative locks released.
 def interrupted(): raise RuntimeError('injected rollback')
 

@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { Readable } = require('node:stream');
 const { createHash, randomUUID } = require('node:crypto');
+const {openAnchor}=require('./trust_anchor.cjs');
 const LIMIT = 262144, BUDGET = 8 * 1024 * 1024;
 const BASE = 'https://offline.invalid/metadata/';
 const metaName = /^(?:timestamp\.json|[1-9][0-9]{0,14}\.(?:root|snapshot|targets)\.json|snapshot\.json|targets\.json)$/;
@@ -60,17 +61,23 @@ function checkedDir(dir) {
   check(path.isAbsolute(dir),'trusted absolute paths required');
   const d=fs.lstatSync(dir);check(d.isDirectory()&&!d.isSymbolicLink(),'private directory required');
 }
-function beginSession(dir,now) {
-  const {receipt}=loadReceipt(dir);
+function anchoredReceipt(dir,anchor,value) {
+  const previous=loadReceipt(dir).raw, next=Buffer.from(JSON.stringify(value));
+  // Advance independently first. An interruption between commits leaves a mismatch, never an authorization.
+  anchor.advance(previous,next);atomicBytes(receiptPath(dir),next);
+}
+function beginSession(dir,now,anchor) {
+  const {raw,receipt}=loadReceipt(dir);
+  anchor.assert(raw);
   check(sameState(receipt.metadata,metadataState(dir)),'trust cache differs from last accepted state; operator recovery required');
   check(Number.isSafeInteger(now)&&now>=receipt.lastSeenMs,'rolled back trust clock');
   // The time floor and metadata hashes are a single atomic record; no separate rollback-able clock file.
-  atomicJson(receiptPath(dir),{v:2,lastSeenMs:now,metadata:receipt.metadata});
+  anchoredReceipt(dir,anchor,{v:2,lastSeenMs:now,metadata:receipt.metadata});
   return now;
 }
-function sealReceipt(dir,now) {
+function sealReceipt(dir,now,anchor) {
   const state=metadataState(dir,true);syncDir(dir);
-  atomicJson(receiptPath(dir),{v:2,lastSeenMs:now,metadata:state});
+  anchoredReceipt(dir,anchor,{v:2,lastSeenMs:now,metadata:state});
 }
 // Maintenance primitive only. Caller must quiesce ALL pack writers and child verifiers,
 // hold the existing operation locks, and supply a receipt digest from an independent trusted authority.
@@ -111,7 +118,7 @@ function restoreAccepted({cache,backup,expectedReceiptSha256}) {
     return true;
   } finally {fs.rmdirSync(lock);}
 }
-async function verifyBatch({entry,cache,metadata,manifests}) {
+async function verifyBatch({entry,cache,anchorPath,identity,metadata,manifests}) {
   check(path.isAbsolute(entry)&&path.isAbsolute(cache),'trusted absolute paths required');
   const lib=require(entry); // version-specific error adapter; no custom TUF implementation
   const {DownloadHTTPError}=require(path.join(entry,'dist/error.js'));
@@ -123,31 +130,33 @@ async function verifyBatch({entry,cache,metadata,manifests}) {
   for (const value of manifests) {const b=bytes(value,LIMIT),h=sha(b);total+=b.length;check(total<=BUDGET&&!targets.has(h),'batch bounds or duplicate');targets.set(h,b);}
   const d=fs.lstatSync(cache);check(d.isDirectory()&&!d.isSymbolicLink(),'private cache required');
   const lock=path.join(cache,'.verify-lock');fs.mkdirSync(lock,{mode:0o700});
+  let anchor;
   try {
+    anchor=openAnchor(anchorPath,identity,cache);
     // Refuse a missing bootstrap; never source root.json from removable media.
     readSmall(path.join(cache,'root.json'),LIMIT);
     for (const name of ['timestamp.json','snapshot.json','targets.json']) {
       const p=path.join(cache,name);try {readSmall(p,LIMIT);} catch(e) {if(e.code!=='ENOENT') throw e;}
     }
-    const started=beginSession(cache,Date.now());
+    const started=beginSession(cache,Date.now(),anchor);
     class Fetcher extends lib.BaseFetcher {async fetch(url){if(!files.has(url))throw new DownloadHTTPError('offline metadata absent',404);return Readable.toWeb(Readable.from([files.get(url)],{objectMode:false}));}}
     const u=new lib.Updater({metadataDir:cache,metadataBaseUrl:BASE,targetDir:cache,targetBaseUrl:'https://offline.invalid/targets/',fetcher:new Fetcher(),config:{maxRootRotations:8,maxDelegations:0,rootMaxLength:LIMIT,timestampMaxLength:16384,snapshotMaxLength:LIMIT,targetsMaxLength:LIMIT}});
     await u.refresh();
     // Persist the accepted repository state even when the requested target is later rejected.
     // Never re-seal a partially failed refresh or reconstruct a missing receipt automatically.
-    sealReceipt(cache,started);
+    sealReceipt(cache,started,anchor);
     for (const [h,b] of targets) {
       const info=await u.getTargetInfo('manifests/'+h+'.json');check(info,'manifest not authorized in current snapshot');
       await info.verify(Readable.from([b]));
     }
     return [...targets.keys()].sort();
-  } finally {fs.rmdirSync(lock);}
+  } finally {try{if(anchor)anchor.close();}finally{fs.rmdirSync(lock);}}
 }
 module.exports={verifyBatch,restoreAccepted};
 if(require.main===module) {
   (async()=>{
     let chunks=[],n=0;for await(const b of process.stdin){n+=b.length;check(n<=12*1024*1024,'request limit');chunks.push(b);}
     const r=JSON.parse(Buffer.concat(chunks).toString('utf8'));check(plain(r)&&Object.keys(r).sort().join(',')==='manifests,metadata','request schema');
-    const verified=await verifyBatch({entry:process.argv[2],cache:process.argv[3],...r});process.stdout.write(JSON.stringify({verified}));
+    const verified=await verifyBatch({entry:process.argv[2],cache:process.argv[3],anchorPath:process.argv[4],identity:process.argv[5],...r});process.stdout.write(JSON.stringify({verified}));
   })().catch(()=>{process.stderr.write('TUF verification failed\n');process.exitCode=1;});
 }

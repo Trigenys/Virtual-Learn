@@ -4,6 +4,9 @@ import hashlib
 import json
 import subprocess
 import os
+import sqlite3
+import threading
+import stat
 from contextlib import contextmanager, ExitStack
 from pathlib import Path
 from local_cas import StorageError
@@ -18,8 +21,9 @@ def require(ok, msg):
     if not ok: raise StorageError(msg)
 
 class TrustSession:
-    def __init__(self, node, script, module, cache):
-        self.command = [str(Path(p).absolute()) for p in (node, script, module, cache)]
+    def __init__(self, node, script, module, cache, anchor, identity):
+        self.cache=Path(cache).absolute()
+        self.command = [str(Path(p).absolute()) for p in (node, script, module, cache, anchor)] + [identity]
 
     def authorize(self, metadata, raws):
         require(type(metadata) is dict and len(metadata) <= 64 and 1 <= len(raws) <= 257, 'batch bounds')
@@ -38,17 +42,44 @@ class TrustSession:
         return frozenset(expected)
 
 @contextmanager
+def kernel_guard(resource):
+    """Separate persistent SQLite lock file, never deleted; SQLite releases its lock on process exit."""
+    p=Path(resource).resolve()
+    guard=p.with_name(p.name+'.pack-guard.sqlite')
+    if guard.exists() or guard.is_symlink():
+        st=guard.lstat()
+        require(stat.S_ISREG(st.st_mode) and st.st_nlink==1 and not (getattr(st,'st_file_attributes',0)&getattr(stat,'FILE_ATTRIBUTE_REPARSE_POINT',0)), 'unsafe guard file')
+    db=sqlite3.connect(guard,timeout=0)
+    try:
+        try: db.execute('BEGIN IMMEDIATE')
+        except sqlite3.Error as e: raise StorageError('active pack writer') from e
+        yield
+    finally: db.close()
+
+@contextmanager
 def operation_lock(resource):
     """Cooperative local writer lock. Orphans deliberately fail closed; no age/PID auto-break."""
     p=Path(resource).resolve()
     lock=p.with_name(p.name+'.pack-operation-lock')
-    try:
-        lock.mkdir(mode=0o700)
-    except OSError as e:
-        raise StorageError('pack operation lock unavailable') from e
-    try:
-        yield
-    finally:
+    with kernel_guard(p):
+        try: lock.mkdir(mode=0o700)
+        except OSError as e: raise StorageError('pack operation lock unavailable') from e
+        try: yield
+        finally: lock.rmdir()
+
+def recover_operation_lock(resource, cache, incident, audit):
+    """Privileged maintenance primitive: caller must disable admission and quiesce all child verifiers.
+    The kernel guard rejects live cooperative writers; no PID/age based cleanup.
+    """
+    require(type(incident) is str and 0<len(incident)<=128 and not any(c in incident for c in '\\r\\n'), 'incident required')
+    p=Path(resource).resolve(); lock=p.with_name(p.name+'.pack-operation-lock')
+    with kernel_guard(p):
+        require(not os.path.lexists(Path(cache)/'.verify-lock'),'verifier state requires separate recovery')
+        st=lock.lstat()
+        require(stat.S_ISDIR(st.st_mode) and not (getattr(st,'st_file_attributes',0)&getattr(stat,'FILE_ATTRIBUTE_REPARSE_POINT',0)) and not any(lock.iterdir()), 'unsafe or nonempty orphan marker')
+        # Audit intent before removal. Audit failure must not release the marker.
+        with Path(audit).open('a',encoding='utf-8') as out:
+            out.write(json.dumps({'incident':incident,'resource':str(p),'action':'authorized-orphan-removal-intent'})+'\\n');out.flush();os.fsync(out.fileno())
         lock.rmdir()
 
 class TrustedPacks:
@@ -59,17 +90,37 @@ class TrustedPacks:
     """
     def __init__(self, db, cas, platform, trust):
         self.db,self.cas,self.platform,self.trust=db,cas,platform,trust
+        self._owner=None
+        self.cas.bind_mutation_guard(self._writing)
+        self.db.set_authorizer(self._authorize_sql)
+
+    def _writing(self): return self._owner==threading.get_ident()
+
+    def _authorize_sql(self, action, table, column, database, source):
+        if action in (sqlite3.SQLITE_INSERT,sqlite3.SQLITE_UPDATE,sqlite3.SQLITE_DELETE) and table in {'content_releases','pack_manifests','installed_packs','asset_objects','pack_asset_references','pack_dependencies','installation_operations'} and not self._writing():
+            return sqlite3.SQLITE_DENY
+        return sqlite3.SQLITE_OK
 
     @contextmanager
     def _operation(self):
+        require(self._owner is None,'nested or concurrent operation')
         db_file=self.db.execute('PRAGMA database_list').fetchone()[2]
         require(bool(db_file),'persistent pack database required')
-        resources={Path(p).resolve() for p in (db_file,self.cas.root,self.trust.command[-1])}
+        resources={Path(p).resolve() for p in (db_file,self.cas.root,self.trust.cache)}
         # Same lock ordering for overlapping configurations; no wait, release acquired locks on conflict.
         with ExitStack() as stack:
             for resource in sorted(resources,key=lambda p:os.path.normcase(str(p))):
                 stack.enter_context(operation_lock(resource))
-            yield
+            self._owner=threading.get_ident()
+            self.db.set_authorizer(self._authorize_sql) # invalidate prepared authorizations on boundary
+            try: yield
+            finally:
+                self._owner=None
+                self.db.set_authorizer(self._authorize_sql)
+
+    def put_asset(self, source, digest, size):
+        with self._operation():
+            return self.cas.put(source,digest,size)
 
     def _verified(self, raw, metadata):
         require(not self.db.in_transaction, 'outer transaction not allowed')

@@ -6,6 +6,7 @@ const os=require('node:os');
 const path=require('node:path');
 const {createHash,generateKeyPairSync,sign}=require('node:crypto');
 const {createRequire}=require('node:module');
+const {DatabaseSync}=require('node:sqlite');
 const {verifyBatch,restoreAccepted}=require('./trust_session.cjs');
 const entry=process.env.TUF_MODULE;
 assert(entry&&path.isAbsolute(entry));
@@ -24,18 +25,20 @@ function fixture(t){
  const role=(ks,n=1)=>({keyids:ks.map(k=>k.id),threshold:n});
  const root=signed('root',1,{consistent_snapshot:true,keys:Object.fromEntries([...roots,timestamp,snapshot,targets].map(k=>[k.id,k.data])),roles:{root:role(roots,2),timestamp:role([timestamp]),snapshot:role([snapshot]),targets:role([targets])}},roots.slice(0,2));
  fs.writeFileSync(path.join(cache,'root.json'),root);fs.writeFileSync(path.join(dir,'cache.trust-state.json'),JSON.stringify({v:2,lastSeenMs:Date.now()-1000,metadata:{'root.json':sha(root)}}));
+ const authority=path.join(dir,'authority');fs.mkdirSync(authority);const anchorPath=path.join(authority,'trust.db'),identity='fixture-installation';
+ const db=new DatabaseSync(anchorPath);db.exec('CREATE TABLE trust_anchor(identity TEXT PRIMARY KEY,digest TEXT NOT NULL,sequence INTEGER NOT NULL) STRICT');db.prepare('INSERT INTO trust_anchor VALUES(?,?,0)').run(identity,sha(fs.readFileSync(path.join(dir,'cache.trust-state.json'))));db.close();
  const manifest=(pack,deps=[])=>json({v:1,pack,version:'1',platform:'win-x64',sequence:1,assets:[{sha256:sha(Buffer.from('asset')),size:5,media_type:'application/octet-stream',purpose:'fixture'}],dependencies:deps});
  const base=manifest('base'),mid=manifest('mid',[sha(base)]),top=manifest('pct',[sha(mid)]),all=[base,mid,top];
  const publish=(v=1,authorized=all,expiry=expires())=>{const tt=signed('targets',v,{targets:Object.fromEntries(authorized.map(b=>['manifests/'+sha(b)+'.json',{length:b.length,hashes:{sha256:sha(b)}}]))},[targets]);const sn=signed('snapshot',v,{meta:{'targets.json':{version:v,length:tt.length,hashes:{sha256:sha(tt)}}}},[snapshot]);const ts=signed('timestamp',v,{meta:{'snapshot.json':{version:v,length:sn.length,hashes:{sha256:sha(sn)}}}},[timestamp],expiry);return {'timestamp.json':b64(ts),[v+'.snapshot.json']:b64(sn),[v+'.targets.json']:b64(tt)};};
- const verify=(metadata=publish(),manifests=all)=>verifyBatch({entry,cache,metadata,manifests:manifests.map(b64)});
- return {cache,dir,all,base,mid,top,publish,verify};
+ const verify=(metadata=publish(),manifests=all)=>verifyBatch({entry,cache,anchorPath,identity,metadata,manifests:manifests.map(b64)});
+ return {cache,dir,anchorPath,identity,all,base,mid,top,publish,verify};
 }
 test('verify all three exact manifests in one snapshot',async t=>{const f=fixture(t);assert.deepEqual(await f.verify(),f.all.map(sha).sort());});
 test('signed parent cannot authorize missing transitive dependency',async t=>{const f=fixture(t);await assert.rejects(f.verify(f.publish(1,[f.mid,f.top])));});
 test('changed bytes not authorized',async t=>{const f=fixture(t);await assert.rejects(f.verify(f.publish(),[...f.all.slice(0,2),Buffer.concat([f.top,Buffer.from(' ')])]));});
 test('rollback metadata refused across sessions',async t=>{const f=fixture(t);await f.verify(f.publish(2));await assert.rejects(f.verify(f.publish(1)));});
 test('expired timestamp refused',async t=>{const f=fixture(t);await assert.rejects(f.verify(f.publish(1,f.all,new Date(Date.now()-10000).toISOString())));});
-test('clock rollback refused',async t=>{const f=fixture(t);const p=path.join(f.dir,'cache.trust-state.json');const r=JSON.parse(fs.readFileSync(p));r.lastSeenMs=Date.now()+60000;fs.writeFileSync(p,JSON.stringify(r));await assert.rejects(f.verify(),/rolled back trust clock/);});
+test('clock rollback refused',async t=>{const f=fixture(t);const p=path.join(f.dir,'cache.trust-state.json');const r=JSON.parse(fs.readFileSync(p));r.lastSeenMs=Date.now()+60000;fs.writeFileSync(p,JSON.stringify(r));const db=new DatabaseSync(f.anchorPath);db.prepare('UPDATE trust_anchor SET digest=? WHERE identity=?').run(sha(fs.readFileSync(p)),f.identity);db.close();await assert.rejects(f.verify(),/rolled back trust clock/);});
 test('missing trust clock refused',async t=>{const f=fixture(t);const p=path.join(f.dir,'cache.trust-state.json');const r=JSON.parse(fs.readFileSync(p));delete r.lastSeenMs;fs.writeFileSync(p,JSON.stringify(r));await assert.rejects(f.verify(),/invalid trust receipt/);});
 test('missing trust root refused even if supplied as media root',async t=>{const f=fixture(t);const root=fs.readFileSync(path.join(f.cache,'root.json'));fs.unlinkSync(path.join(f.cache,'root.json'));await assert.rejects(f.verify({...f.publish(),'1.root.json':b64(root)}));});
 test('second writer refused',async t=>{const f=fixture(t);fs.mkdirSync(path.join(f.cache,'.verify-lock'));await assert.rejects(f.verify());});
@@ -45,7 +48,7 @@ test('oversized batch refused',async t=>{const f=fixture(t);await assert.rejects
 test('revoked dependency rejected on next activation snapshot',async t=>{const f=fixture(t);await f.verify(f.publish(1));await assert.rejects(f.verify(f.publish(2,[f.mid,f.top])));});
 test('existing Packs and CAS use real TUF closure on stage and activation',async t=>{
  const f=fixture(t),{spawnSync}=require('node:child_process');
- const input=JSON.stringify({dir:f.dir,cache:f.cache,node:process.execPath,manifests:f.all.map(b64),m1:f.publish(1),m2:f.publish(2,[f.mid,f.top])});
+ const input=JSON.stringify({dir:f.dir,cache:f.cache,anchorPath:f.anchorPath,identity:f.identity,node:process.execPath,manifests:f.all.map(b64),m1:f.publish(1),m2:f.publish(2,[f.mid,f.top])});
  const result=spawnSync(process.env.PYTHON||'python3',[path.join(__dirname,'integration_pack.py')],{input,encoding:'utf8',timeout:30000});
  assert.equal(result.status,0,result.stderr||String(result.error));assert.match(result.stdout,/verified stage\/activate/);
 });
@@ -105,4 +108,21 @@ test('maintenance restore cannot run while verifier lock is held',async t=>{
  const f=fixture(t);await f.verify();const backup=backupCache(f,'backup');
  const anchor=sha(fs.readFileSync(receiptFile(f)));fs.mkdirSync(path.join(f.cache,'.verify-lock'));
  assert.throws(()=>restoreAccepted({cache:f.cache,backup,expectedReceiptSha256:anchor}),/EEXIST/);
+});
+
+test('normal verification refuses coordinated client cache and receipt rollback',async t=>{
+ const f=fixture(t);await f.verify(f.publish(1));const backup=backupCache(f,'old'),oldReceipt=fs.readFileSync(receiptFile(f));
+ await f.verify(f.publish(2));
+ for(const n of fs.readdirSync(backup))fs.copyFileSync(path.join(backup,n),path.join(f.cache,n));
+ fs.writeFileSync(receiptFile(f),oldReceipt);
+ await assert.rejects(f.verify(f.publish(1)),/external trust anchor mismatch/);
+});
+test('missing or wrong authority cannot bootstrap a new anchor',async t=>{
+ const f=fixture(t);fs.unlinkSync(f.anchorPath);
+ await assert.rejects(f.verify(),/ENOENT/);assert.equal(fs.existsSync(f.anchorPath),false);
+});
+test('interrupted anchor advance fails closed on next operation',async t=>{
+ const f=fixture(t);await f.verify();const db=new DatabaseSync(f.anchorPath);
+ db.prepare('UPDATE trust_anchor SET digest=?,sequence=sequence+1 WHERE identity=?').run('a'.repeat(64),f.identity);db.close();
+ await assert.rejects(f.verify(),/external trust anchor mismatch/);
 });

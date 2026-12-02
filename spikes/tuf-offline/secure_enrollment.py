@@ -46,7 +46,7 @@ class SecureEnrollment(Authority):
     def __init__(self,file,signer):
         super().__init__(file,signer)
         with closing(self.connect()) as db,db:
-            db.execute('CREATE TABLE IF NOT EXISTS enrollment_snapshot(nonce BLOB PRIMARY KEY,bundle BLOB NOT NULL) STRICT')
+            db.execute('CREATE TABLE IF NOT EXISTS enrollment_snapshot(nonce BLOB PRIMARY KEY,bundle BLOB NOT NULL,approval BLOB NOT NULL) STRICT')
             db.execute('''CREATE TABLE IF NOT EXISTS enrollment(
               nonce BLOB PRIMARY KEY,device TEXT NOT NULL,repository TEXT NOT NULL,epoch TEXT NOT NULL,
               ek_hash BLOB NOT NULL,ak_name BLOB NOT NULL,pem BLOB NOT NULL,signer BLOB NOT NULL,nv BLOB NOT NULL,
@@ -54,11 +54,11 @@ class SecureEnrollment(Authority):
               expires INTEGER NOT NULL,used INTEGER NOT NULL DEFAULT 0,UNIQUE(device,repository,epoch)) STRICT''')
     def enroll_fixture(self,*args):
         raise ValueError('credential activation mandatory')
-    def begin_certified(self,ids,ek_public,ak_public,leaf,intermediates,roots,index,receipt,digest,attributes=0x20020042,bootstrap=None):
+    def begin_certified(self,ids,ek_public,ak_public,leaf,intermediates,roots,index,receipt,digest,attributes=0x20020042,bootstrap=None,approval=None):
         from ek_certificate import validate_evidence
         ak_name,pem,signer=validate_evidence(ek_public,ak_public,leaf,intermediates,roots)
-        return self.begin_approved(ids,ek_public,ak_name,pem,signer,index,receipt,digest,attributes,bootstrap)
-    def begin_approved(self,ids,ek_public,ak_name,pem,signer,index,receipt,digest,attributes=0x20020042,bootstrap=None):
+        return self.begin_approved(ids,ek_public,ak_name,pem,signer,index,receipt,digest,attributes,bootstrap,approval)
+    def begin_approved(self,ids,ek_public,ak_name,pem,signer,index,receipt,digest,attributes=0x20020042,bootstrap=None,approval=None):
         # Only authenticated admin/provisioner may call. These keys are approved fixture inputs, not client declarations.
         require(set(ids)=={'device','repository','epoch','policy'} and all(identifier(ids[k]) for k in ('device','repository','epoch')) and ids['policy']=='st06-lab-v1','approval scope')
         require(type(ek_public) is bytes and 0<len(ek_public)<=4096 and len(ak_name)==34 and ak_name[:2]==b'\x00\x0b' and len(signer)==34 and signer[:2]==b'\x00\x0b' and 0<len(pem)<=4096,'approved key bounds')
@@ -67,7 +67,7 @@ class SecureEnrollment(Authority):
         packed=None
         if bootstrap is not None:
             from trust_continuity import encode_bundle
-            require(self.snapshot_validator is not None,'independent validator required')
+            require(self.snapshot_validator is not None and type(approval) is bytes and len(approval)==32,'independent validator and approval digest required')
             packed,hashes=encode_bundle(bootstrap)
             require(r['metadata']==hashes,'approved bootstrap mismatch')
             require(r['timeFloorMs']<=int(time.time()*1000)+60000,'future receipt floor')
@@ -89,10 +89,10 @@ class SecureEnrollment(Authority):
                 db.execute('DELETE FROM enrollment_snapshot WHERE nonce=?',(old[0],))
                 db.execute('DELETE FROM enrollment WHERE nonce=?',(old[0],))
             db.execute('INSERT INTO enrollment VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,0)',(nonce,*ident,sha(ek_public),ak_name,pem,signer,nv_name(index,attributes),receipt,digest,sha(secret),int(time.time())+120))
-            if packed is not None:db.execute('INSERT INTO enrollment_snapshot VALUES(?,?)',(nonce,packed))
+            if packed is not None:db.execute('INSERT INTO enrollment_snapshot VALUES(?,?,?)',(nonce,packed,approval))
             db.commit()
         return nonce,blob
-    def complete(self,identity,nonce,secret,raw,sig):
+    def complete(self,identity,nonce,secret,raw,sig,approval=None):
         require(type(nonce) is bytes and len(nonce)==32 and type(secret) is bytes and len(secret)==32,'credential bounds')
         proof=parse_nv_attest(raw)
         with closing(self.connect()) as db:
@@ -104,9 +104,9 @@ class SecureEnrollment(Authority):
             require(proof['nonce']==nonce and proof['signer']==signer and proof['index']==index and proof['digest']==digest,'initial evidence mismatch')
             verify_signature(pem,raw,sig)
             require(not db.execute('SELECT 1 FROM device WHERE device=? AND repository=?',identity[:2]).fetchone(),'already enrolled')
-            snapshot=db.execute('SELECT bundle FROM enrollment_snapshot WHERE nonce=?',(nonce,)).fetchone()
+            snapshot=db.execute('SELECT bundle,approval FROM enrollment_snapshot WHERE nonce=?',(nonce,)).fetchone()
             if snapshot:
-                require(self.snapshot_validator is not None and self.checkpoint_signer is not None,'bootstrap authority unavailable')
+                require(self.snapshot_validator is not None and self.checkpoint_signer is not None and type(approval) is bytes and hmac.compare_digest(snapshot[1],approval),'bootstrap approval changed or unavailable')
                 self.snapshot_validator.verify_pair(snapshot[0],snapshot[0])
                 db.execute('CREATE TABLE IF NOT EXISTS authority_snapshot(device TEXT,repository TEXT,epoch TEXT,bundle BLOB NOT NULL,PRIMARY KEY(device,repository,epoch)) STRICT')
                 db.execute('INSERT INTO authority_snapshot VALUES(?,?,?,?)',(*identity,snapshot[0]))

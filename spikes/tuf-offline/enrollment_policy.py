@@ -5,7 +5,7 @@ import hashlib
 import stat
 from pathlib import Path
 from authority_transport import decode,strict_json,encode
-from trust_continuity import require,identifier,decode_bundle,sha
+from trust_continuity import require,identifier,decode_bundle,sha,canonical
 
 def bounded(path,limit):
     st=path.lstat()
@@ -35,11 +35,11 @@ class EnrollmentPolicy:
         for raw,key in ((ek,'ekSha256'),(ak,'akSha256'),(leaf,'leafSha256')):check_hash(raw,cfg[key])
         ids=dict(zip(('device','repository','epoch'),identity),policy='st06-lab-v1')
         digest=bytes.fromhex(data['digest']);require(len(digest)==32,'anchor digest')
-        nonce,blob=authority.begin_certified(ids,ek,ak,leaf,intermediates,roots,cfg['index'],decode(data['receipt'],4096),digest,cfg['attributes'],bootstrap=bundle)
+        nonce,blob=authority.begin_certified(ids,ek,ak,leaf,intermediates,roots,cfg['index'],decode(data['receipt'],4096),digest,cfg['attributes'],bootstrap=bundle,approval=sha(canonical(cfg)))
         return {'nonce':nonce.hex(),'credential':encode(blob)}
     def complete(self,authority,identity,data):
-        self.approved(identity) # revocation of approval stops a pending attempt
+        cfg,_,_,_=self.approved(identity) # revocation or modification stops a pending attempt
         require(set(data)=={'identity','nonce','secret','attest','signature'},'enrollment complete schema')
-        result=authority.complete(identity,bytes.fromhex(data['nonce']),decode(data['secret'],32),decode(data['attest'],1024),decode(data['signature'],256))
+        result=authority.complete(identity,bytes.fromhex(data['nonce']),decode(data['secret'],32),decode(data['attest'],1024),decode(data['signature'],256),approval=sha(canonical(cfg)))
         require(result is not None,'signed initial checkpoint required')
         return {'body':encode(result[0]),'signature':encode(result[1])}

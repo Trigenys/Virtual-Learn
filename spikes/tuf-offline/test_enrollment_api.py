@@ -97,6 +97,10 @@ def exercise(root,identity,bundle,clock,node,signer,public,ek,ak,leaf,ca,run,sub
         raw,sig=native.certify(nonce)
         payload={'nonce':nonce.hex(),'secret':encode(secret),'attest':encode(raw),'signature':encode(sig)}
         reject(lambda:request('enrollment/complete',{**payload,'secret':encode(bytes(32))}))
+        # Changed approval after begin must not consume or accept pending evidence.
+        changed={**cfg,'bootstrapSha256':'0'*64};(policy_dir/'approval.json').write_bytes(canonical(changed))
+        reject(lambda:request('enrollment/complete',payload))
+        (policy_dir/'approval.json').write_bytes(canonical(cfg))
         result=request('enrollment/complete',payload)
         check('actual TPM native ActivateCredential/NV Certify codec completes authenticated enrollment with signed generation one',verify_checkpoint(public,decode(result['body'],2048),decode(result['signature'],64),pilot,nonce,1,j.observe()))
         reject(lambda:request('enrollment/complete',payload))

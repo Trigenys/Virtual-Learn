@@ -192,6 +192,8 @@ def main():
                 from test_enrollment_api import exercise as enroll_api
                 from test_native_adapters import swtpm_submit
                 enroll_api(root,identity,bundle(0),snaps[0]['clock'],f['node'],signer_service,public,ek,ak,cert,ca,run,swtpm_submit,check,reject)
+                from test_native_provisioning import exercise as provision_native
+                provision_native(root,swtpm_submit,run,ek,cert,ca,bundle(0),snaps[0]['clock'],check,reject)
                 from test_authority_transport import exercise
                 exercise(root,a,j,identity,certify,bundle,snaps[3]['clock'],public,f['node'],f['manifests'],check,reject)
             finally:stop(p)

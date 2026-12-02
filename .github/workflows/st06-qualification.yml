@@ -69,7 +69,7 @@ jobs:
           python -m py_compile spikes/tuf-offline/identity_qualification.py
           bash -n deploy/trust-authority/acl-apply.sh
           bash -n deploy/trust-authority/tls-rollover.sh
-          python -m py_compile spikes/tuf-offline/native_enrollment.py spikes/tuf-offline/enrollment_policy.py spikes/tuf-offline/enrollment_client.py spikes/tuf-offline/prepare_enrollment_approval.py spikes/tuf-offline/native_preflight.py deploy/trust-authority/authority_backup.py
+          python -m py_compile spikes/tuf-offline/native_enrollment.py spikes/tuf-offline/enrollment_policy.py spikes/tuf-offline/enrollment_client.py spikes/tuf-offline/prepare_enrollment_approval.py spikes/tuf-offline/native_preflight.py spikes/tuf-offline/native_provisioning.py deploy/trust-authority/authority_backup.py
       - name: Native Windows TPM capability detection
         if: matrix.os == 'windows-latest' && !cancelled()
         run: python spikes/tuf-offline/windows_tbs_probe.py .st06-evidence/windows-tbs.json

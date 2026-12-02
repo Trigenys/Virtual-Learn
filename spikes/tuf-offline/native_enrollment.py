@@ -29,10 +29,12 @@ def password(auth):
 def session(handle):
     require(type(handle) is int and handle>>24==3,'policy session required')
     return struct.pack('>IH',handle,0)+b'\x00\x00\x00'
-def call(submit,code,handles,auth,params,auth_count):
+def call(submit,code,handles,auth,params,auth_count,*,out_handles=0):
     data=struct.pack('>'+'I'*len(handles),*handles)+struct.pack('>I',len(auth))+auth+params
     raw=parse_response(submit(header(0x8002,code,data)),0x8002)
-    require(len(raw)>=4,'response parameters')
+    require(out_handles in (0,1) and len(raw)>=4+4*out_handles,'response parameters')
+    result_handles=tuple(struct.unpack('>'+'I'*out_handles,raw[:4*out_handles])) if out_handles else ()
+    raw=raw[4*out_handles:]
     n=int.from_bytes(raw[:4],'big')
     require(n<=len(raw)-4,'parameter bounds')
     response=raw[4:4+n];rest=raw[4+n:]
@@ -42,7 +44,7 @@ def call(submit,code,handles,auth,params,auth_count):
         mac,rest=take2(rest[1:],64)
         require(not mac,'unsupported authenticated response')
     require(not rest,'extra session response')
-    return response
+    return (result_handles,response) if out_handles else response
 
 def decode_credential(blob):
     require(type(blob) is bytes and len(blob)<=2048 and blob[:8]==bytes.fromhex('badcc0de00000001'),'tpm2-tools credential version')

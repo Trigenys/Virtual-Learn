@@ -59,7 +59,7 @@ def validate_certificate(leaf,intermediates,roots,ek_spki):
         require(hmac.compare_digest(cert_spki,ek_spki),'certificate does not bind EK public key')
         # Deliberately narrow local profile: EKU OID, non-CA and RSA encipherment.
         ext=command('openssl','x509','-in',str(d/'leaf.pem'),'-noout','-ext','basicConstraints,keyUsage,extendedKeyUsage').decode('ascii')
-        require('CA:FALSE' in ext and 'Key Encipherment' in ext and ('2.23.133.8.1' in ext or 'TCG EK Certificate' in ext),'EK certificate local profile')
+        require('CA:FALSE' in ext and 'Key Encipherment' in ext and ('2.23.133.8.1' in ext or 'TCG EK Certificate' in ext or 'Endorsement Key Certificate' in ext),'EK certificate local profile')
     return True
 
 def validate_evidence(ek_public,ak_public,leaf,intermediates,roots):

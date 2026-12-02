@@ -160,3 +160,17 @@ test('Python parent and Node verifier die in sequence; maintenance wrapper refus
  assert.equal(result.status,0,result.stderr||String(result.error));assert.match(result.stdout,/PASS: parent killed/);
  await f.verify();
 });
+
+test('NV binding journal uses exact verified TUF snapshots and recovers interrupted commits',async t=>{
+ const f=fixture(t), snapshots=[];
+ for(let version=1;version<=5;version++){
+   await f.verify(f.publish(version));
+   const metadata={};
+   for(const role of ['root','timestamp','snapshot','targets']) metadata[role]=b64(fs.readFileSync(path.join(f.cache,role+'.json')));
+   snapshots.push({metadata,clock:JSON.parse(fs.readFileSync(receiptFile(f))).lastSeenMs});
+ }
+ const {spawnSync}=require('node:child_process');
+ const result=spawnSync(process.env.PYTHON||'python3',[path.join(__dirname,'test_nv_binding.py')],{input:JSON.stringify(snapshots),encoding:'utf8',timeout:60000});
+ assert.equal(result.status,0,result.stderr||result.stdout||String(result.error));console.log(result.stdout);
+ assert.match(result.stdout,/missing prepared journal after extend fails closed/);
+});

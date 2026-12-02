@@ -94,3 +94,6 @@ Accord cofondatrice sur le principe hybride, ratification commune restante. Gard
 
 ## ST-06 — lab preflight and parent/child interruption
 CI ciblée réutilisée. Test réel de mort du parent Python puis du vérificateur Node, refus de récupération durant vie enfant, wrapper de maintenance et reprise TUF. Smoke QEMU bloc synthétique uniquement, pas de guest Windows ; disponibilité consignée dans lab-preflight.json. Aucun coût de VM ni changement de lockfile. Qualification CI à confirmer.
+
+## ST-06 — Cryptographic State Binding / NV Extend candidate
+See QUALIFICATION_LAB.md. New isolated receipt/SQLite PREPARED protocol and real NV_EXTEND test with exact signed metadata previously accepted by tuf-js. The existing verifier remains unchanged; no automatic TPM adoption. Model/fault injection and real tool evidence pending. Remaining: integration of verification into isolated candidate cache, production authorization policy/attestation, independent authority, trusted time, native Windows and physical target. No new milestone.

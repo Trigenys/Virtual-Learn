@@ -23,7 +23,32 @@ def exercise(root,authority,j,identity,certify,bundle,next_clock,public,node,man
     cert=root/'tls.crt';key=root/'tls.key'
     command('openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=127.0.0.1','-addext','subjectAltName=IP:127.0.0.1','-keyout',str(key),'-out',str(cert))
     issuer='https://auth.fixture.invalid';audience='https://trust.fixture.invalid';kid='fixture'
-    gate=TokenGate(issuer_pub,issuer,audience,kid,{('operator','school',identity)})
+    from oidc_keys import OIDCKeys,DiscoveredTokenGate
+    from authority_transport import b64url
+    def jwk(pub,identifier):
+        raw=command('openssl','pkey','-pubin','-in',str(pub),'-outform','DER')
+        return {'kty':'OKP','crv':'Ed25519','alg':'EdDSA','use':'sig','kid':identifier,'x':b64url(raw[-32:])}
+    current=[jwk(issuer_pub,kid)]
+    clock=[10.]
+    def discovery(url):
+        if url==issuer+'/.well-known/openid-configuration':return {'issuer':issuer,'jwks_uri':issuer+'/jwks'}
+        if url==issuer+'/jwks':return {'keys':current.copy()}
+        raise ValueError('unexpected discovery URL')
+    source=OIDCKeys(issuer,fetch=discovery,clock=lambda:clock[0])
+    gate=DiscoveredTokenGate(source,audience,{('operator','school',identity)})
+    next_key,next_pub=keypair('issuer-next')
+    assert source.resolve(kid)
+    current.append(jwk(next_pub,'next'));clock[0]+=3
+    assert source.resolve('next') and source.resolve(kid)
+    current[:]=[jwk(next_pub,'next')];clock[0]+=61
+    assert source.resolve('next')
+    reject(lambda:source.resolve(kid))
+    current[:]=[jwk(issuer_pub,kid)];clock[0]+=3
+    assert source.resolve(kid)
+    check('OIDC discovery JWKS rotation overlap and retired key refusal',True)
+    bad_source=OIDCKeys(issuer,fetch=lambda url:{'issuer':issuer,'jwks_uri':'https://other.invalid/jwks'})
+    reject(lambda:bad_source.resolve(kid))
+    check('OIDC refuses cross-origin JWKS discovery',True)
     def token(**overrides):
         now=int(time.time())
         claims={'iss':issuer,'aud':[audience],'sub':'operator','org':{'id':'school'},'app':'virtual-learn','roles':['trust-operator'],'scope':'openid org roles','iat':now,'exp':now+300,**overrides}

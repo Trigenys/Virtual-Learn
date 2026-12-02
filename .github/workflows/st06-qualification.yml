@@ -64,6 +64,7 @@ jobs:
         run: |
           python spikes/tuf-offline/model_continuity.py .st06-evidence/continuity-model.json
           python spikes/tuf-offline/test_continuity_concurrency.py -v
+          python spikes/tuf-offline/test_native_adapters.py -v
       - name: Native Windows TPM capability detection
         if: matrix.os == 'windows-latest' && !cancelled()
         run: python spikes/tuf-offline/windows_tbs_probe.py .st06-evidence/windows-tbs.json

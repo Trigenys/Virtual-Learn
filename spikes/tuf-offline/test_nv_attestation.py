@@ -169,6 +169,9 @@ def main():
                 check('protected NV index denies missing index credential',denied.returncode!=0)
                 run('tpm2_nvextend',authindex,'-C',authindex,'-P','file:'+str(authfile),'-i',str(inp))
                 check('authorized NV index extend succeeds with correct credential',run('tpm2_nvread',authindex,'-C','o','-s','32').stdout==__import__('hashlib').sha256(bytes(64)).digest())
+                from test_native_adapters import swtpm_codec
+                swtpm_codec(root,run)
+                check('native adapter command codec read/extend/refusal tested on swtpm',True)
                 from test_authority_transport import exercise
                 exercise(root,a,j,identity,certify,bundle,snaps[3]['clock'],public,f['node'],f['manifests'],check,reject)
             finally:stop(p)

@@ -66,6 +66,16 @@ jobs:
         if: matrix.os == 'windows-latest' && !cancelled()
         shell: pwsh
         run: ./spikes/tuf-offline/test_windows_acl.ps1
+      - name: Lab host preflight and bounded QEMU block smoke
+        if: matrix.os == 'ubuntu-latest' && !cancelled() && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'lab(st06)'))
+        env:
+          LC_ALL: C
+        run: |
+          if ! command -v qemu-io >/dev/null; then
+            # One-shot on explicit lab commits/dispatch, not on every PR edit.
+            timeout 65s sudo apt-get install -y --no-install-recommends qemu-utils || echo 'QEMU tools unavailable; record NOT_EXECUTED'
+          fi
+          python spikes/tuf-offline/lab_preflight.py .st06-evidence/lab-preflight.json
       - name: Record dependency tree and advisory report
         if: always() && !cancelled()
         working-directory: .st06-evidence
@@ -87,6 +97,7 @@ jobs:
             .st06-evidence/dependency-tree.json
             .st06-evidence/npm-audit.json
             .st06-evidence/sbom.cdx.json
+            .st06-evidence/lab-preflight.json
           include-hidden-files: true
           retention-days: 7
           if-no-files-found: warn

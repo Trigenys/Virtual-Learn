@@ -91,3 +91,6 @@ ACL/path qualification: reject regular-file hardlinks, symlink/reparse objects a
 
 ## ST-06 — récupération du vérificateur Node et orientation hybride
 Accord cofondatrice sur le principe hybride, ratification commune restante. Garde SQLite persistante Node pour opérations normales et maintenance, récupération privilégiée journalisée après contrôle de l'ancre et des métadonnées, wrapper Python acquiert toutes les gardes parent, marqueur laissé si échec. Nouveaux tests kill réel du vérificateur, refus du vivant, échec d'audit, état corrompu. Voir politique et protocole lab ; CI pending. Pas de déploiement, TPM ou autorité distante prétendus opérationnels.
+
+## ST-06 — lab preflight and parent/child interruption
+CI ciblée réutilisée. Test réel de mort du parent Python puis du vérificateur Node, refus de récupération durant vie enfant, wrapper de maintenance et reprise TUF. Smoke QEMU bloc synthétique uniquement, pas de guest Windows ; disponibilité consignée dans lab-preflight.json. Aucun coût de VM ni changement de lockfile. Qualification CI à confirmer.

@@ -151,3 +151,12 @@ test('orphan recovery refuses corrupted anchored metadata and retains marker',as
  assert.throws(()=>recoverVerifierLock({cache:f.cache,anchorPath:f.anchorPath,identity:f.identity,incident:'corrupt-cache',auditPath:path.join(f.dir,'recovery.jsonl')}),/inconsistent trust state/);
  assert.equal(fs.existsSync(marker),true);
 });
+
+test('Python parent and Node verifier die in sequence; maintenance wrapper refuses live child and recovers both',async t=>{
+ const f=fixture(t);await f.verify();
+ const {spawnSync}=require('node:child_process');
+ const input=JSON.stringify({dir:f.dir,cache:f.cache,anchorPath:f.anchorPath,identity:f.identity,node:process.execPath});
+ const result=spawnSync(process.env.PYTHON||'python3',[path.join(__dirname,'test_parent_child_recovery.py')],{input,encoding:'utf8',timeout:35000});
+ assert.equal(result.status,0,result.stderr||String(result.error));assert.match(result.stdout,/PASS: parent killed/);
+ await f.verify();
+});

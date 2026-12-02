@@ -3,11 +3,23 @@ import hashlib
 import os
 import re
 import sqlite3
+import stat
 import tempfile
 from pathlib import Path
 
 CHUNK = 65536
 class StorageError(ValueError): pass
+
+def plain_path(path, directory=False, missing=False):
+    try: st=path.lstat()
+    except FileNotFoundError:
+        if missing: return False
+        raise StorageError('missing path')
+    if (getattr(st,'st_file_attributes',0)&getattr(stat,'FILE_ATTRIBUTE_REPARSE_POINT',0)) or stat.S_ISLNK(st.st_mode): raise StorageError('reparse or symbolic link')
+    if directory:
+        if not stat.S_ISDIR(st.st_mode): raise StorageError('invalid directory')
+    elif not stat.S_ISREG(st.st_mode) or st.st_nlink!=1: raise StorageError('invalid or linked object')
+    return True
 
 def hash_name(digest):
     if type(digest) is not str or not re.fullmatch('[0-9a-f]{64}', digest):
@@ -21,6 +33,7 @@ class LocalCAS:
         self._mutation_guard=None
         self.root=Path(root).absolute(); self.max_object=max_object
         self.root.mkdir(parents=True,exist_ok=True)
+        plain_path(self.root,directory=True)
         self.objects=self.directory(self.root/'objects')
         self.staging=self.directory(self.root/'staging')
 
@@ -32,17 +45,16 @@ class LocalCAS:
         if self._mutation_guard is not None and not self._mutation_guard(): raise StorageError('managed CAS write outside operation')
 
     def directory(self, path):
-        if path.is_symlink(): raise StorageError('symlink directory')
-        if not path.is_dir(): self.require_writer()
-        path.mkdir(exist_ok=True)
-        if not path.is_dir(): raise StorageError('invalid directory')
+        if not plain_path(path,directory=True,missing=True):
+            self.require_writer();path.mkdir(exist_ok=True)
+        plain_path(path,directory=True)
         return path
 
     def path(self,digest):
         digest=hash_name(digest)
-        if self.root.is_symlink() or self.objects.is_symlink(): raise StorageError('symlink root')
+        plain_path(self.root,directory=True);plain_path(self.objects,directory=True)
         parent=self.directory(self.objects/digest[:2]); p=parent/digest
-        if p.is_symlink(): raise StorageError('symlink object')
+        plain_path(p,missing=True)
         return p
 
     def verify(self,digest,size):
@@ -63,7 +75,7 @@ class LocalCAS:
         self.require_writer()
         if type(size) is not int or not 0<=size<=self.max_object: raise StorageError('object size limit')
         dst=self.path(digest)
-        if self.staging.is_symlink(): raise StorageError('symlink staging')
+        plain_path(self.staging,directory=True)
         fd,tmp=tempfile.mkstemp(prefix='asset-',dir=self.staging)
         try:
             h=hashlib.sha256();n=0

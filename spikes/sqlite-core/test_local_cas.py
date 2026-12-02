@@ -1,5 +1,6 @@
 import hashlib
 import io
+import os
 import sqlite3
 import tempfile
 import unittest
@@ -37,6 +38,11 @@ class CAS(unittest.TestCase):
  def test_symlink(self):
   p=self.cas.path(self.h);p.symlink_to(Path(self.tmp.name)/'outside')
   with self.assertRaises(StorageError):self.put()
+ def test_hardlink(self):
+  p=self.put();other=Path(self.tmp.name)/'alias';os.link(p,other)
+  with self.assertRaises(StorageError):self.cas.verify(self.h,self.n)
+  with self.assertRaises(StorageError):self.put()
+  self.assertEqual(other.read_bytes(),self.data)
  def test_corrupt_existing(self):
   p=self.put();p.write_bytes(b'x'*self.n)
   with self.assertRaises(StorageError):self.put()

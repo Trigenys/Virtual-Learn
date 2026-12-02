@@ -16,7 +16,7 @@ function bytes(value,limit) {
   const b=Buffer.from(value,'base64');check(b.length>0&&b.length<=limit&&b.toString('base64')===value,'byte bounds');return b;
 }
 function readSmall(file,max) {
-  const s=fs.lstatSync(file);check(s.isFile()&&!s.isSymbolicLink()&&s.size<=max,'invalid cache file');
+  const s=fs.lstatSync(file);check(s.isFile()&&!s.isSymbolicLink()&&s.nlink===1&&s.size<=max,'invalid cache file');
   const b=fs.readFileSync(file);check(b.length<=max,'cache bounds');return b;
 }
 const META_FILES=['root.json','timestamp.json','snapshot.json','targets.json'];

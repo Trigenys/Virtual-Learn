@@ -59,6 +59,13 @@ jobs:
           test -d .st06-evidence/node_modules/tuf-js
           export TUF_MODULE="$(node -p "require('node:path').resolve('.st06-evidence/node_modules/tuf-js')")"
           node --test spikes/tuf-offline/offline_tuf.test.cjs spikes/tuf-offline/test_trust_session.cjs
+      - name: Windows NTFS junction qualification
+        if: matrix.os == 'windows-latest' && !cancelled()
+        run: python spikes/tuf-offline/test_windows_paths.py
+      - name: Windows isolated ACL qualification
+        if: matrix.os == 'windows-latest' && !cancelled()
+        shell: pwsh
+        run: ./spikes/tuf-offline/test_windows_acl.ps1
       - name: Record dependency tree and advisory report
         if: always() && !cancelled()
         working-directory: .st06-evidence

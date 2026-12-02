@@ -21,7 +21,7 @@ jobs:
       matrix:
         os: ${{ fromJSON((contains(github.event.head_commit.message || '', 'tpm(st06):') || contains(github.event.head_commit.message || '', 'attest(st06):') || contains(github.event.head_commit.message || '', 'deploy(st06):')) && '["ubuntu-latest"]' || '["ubuntu-latest","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 5
+    timeout-minutes: 10
     defaults:
       run:
         shell: bash
@@ -156,6 +156,35 @@ jobs:
           npm audit --json > npm-audit.json || audit_status=$?
           cat npm-audit.json
           exit "$audit_status"
+      - name: Package the qualified prebuilt authority image (no VPS build)
+        if: matrix.os == 'ubuntu-latest' && success() && contains(github.event.head_commit.message || '', 'ops-full(st06):')
+        run: |
+          bash -n deploy/trust-authority/vps-ops.sh
+          mkdir -p .st06-release
+          export VL_DATA="$RUNNER_TEMP/vl-private-authority" VL_PORT=8797 VL_UID="$(id -u)" VL_GID="$(id -g)"
+          source_image=$(docker compose --project-name virtual-learn-trust --env-file "$VL_DATA/compose.env" -f deploy/trust-authority/compose.yml config --images)
+          tag="virtual-learn-trust-authority:git-$GITHUB_SHA"
+          docker tag "$source_image" "$tag"
+          docker save "$tag" | gzip -1 > .st06-release/authority.tar.gz
+          cp deploy/trust-authority/{compose.prebuilt.yml,vps-ops.sh,authority_backup.py,virtual-learn-trust-backup.service,virtual-learn-trust-backup.timer,tls-rollover.sh} .st06-release/
+          python - <<'PY'
+          import hashlib,json,os,pathlib,subprocess
+          p=pathlib.Path(".st06-release");rev=os.environ["GITHUB_SHA"]
+          image="virtual-learn-trust-authority:git-"+rev
+          info=json.loads(subprocess.check_output(["docker","image","inspect",image]))[0]
+          hashes={}
+          for f in p.iterdir():
+              with f.open("rb") as h:hashes[f.name]=hashlib.file_digest(h,"sha256").hexdigest()
+          (p/"release.json").write_text(json.dumps({"schema":1,"revision":rev,"run_id":os.environ["GITHUB_RUN_ID"],"image":image,"image_id":info["Id"],"bytes_unpacked":info["Size"],"files":hashes},sort_keys=True)+"\n")
+          PY
+      - name: Upload private authority release archive
+        if: matrix.os == 'ubuntu-latest' && success() && contains(github.event.head_commit.message || '', 'ops-full(st06):')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: st06-authority-release
+          path: .st06-release/
+          retention-days: 7
+          if-no-files-found: error
       - name: Preserve experimental dependency lock and reports
         if: always() && !cancelled()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

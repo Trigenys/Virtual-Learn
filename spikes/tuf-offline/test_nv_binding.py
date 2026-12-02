@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import sqlite3
+from contextlib import closing
 import sys
 import tempfile
 from pathlib import Path
@@ -84,7 +85,7 @@ def exercise(root,anchor,snapshots):
     check('older signed TUF snapshot cannot become a new transition',anchor.calls==4)
     # Tamper a same-generation receipt and restore exact committed DB.
     final=root/'final.sqlite';shutil.copyfile(path,final)
-    with sqlite3.connect(path) as db:
+    with closing(sqlite3.connect(path)) as db, db:
         raw=db.execute("SELECT receipt FROM states WHERE slot='active'").fetchone()[0]
         r=json.loads(raw);r['metadata']['targets']['sha256']='0'*64
         db.execute("UPDATE states SET receipt=? WHERE slot='active'",(json.dumps(r).encode(),))
@@ -99,7 +100,7 @@ def exercise(root,anchor,snapshots):
     # Lost journal after anchor advancement: fail closed; no automatic bootstrap.
     assert j.prepare(bundle(4),clock(4))
     interrupted(lambda:j.commit(bundle(4),clock(4),interrupt_at('before_publish')))
-    with sqlite3.connect(path) as db: db.execute("DELETE FROM states WHERE slot='pending'")
+    with closing(sqlite3.connect(path)) as db, db: db.execute("DELETE FROM states WHERE slot='pending'")
     reject(j.recover);reject(j.accepted)
     check('missing prepared journal after extend fails closed',anchor.calls==5)
     return checks

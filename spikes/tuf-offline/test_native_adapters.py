@@ -32,6 +32,27 @@ class CodecTests(unittest.TestCase):
         with self.assertRaises(OSError):NVAnchor.from_dpapi(lambda _:b'',index,name,sealed,b'another-context')
         bad=sealed[:-1]+bytes([sealed[-1]^1])
         with self.assertRaises((OSError,ValueError)):NVAnchor.from_dpapi(lambda _:b'',index,name,bad,context)
+    def test_dpapi_pilot_state(self):
+        if sys.platform!='win32':self.skipTest('Windows only')
+        from native_provisioning import EK_TEMPLATE,AK_TEMPLATE,KeyBlobs
+        from windows_pilot_state import PilotState,save,load
+        from windows_native_anchor import tpm2b
+        # Structural public-area fixtures only; not genuine hardware keys.
+        modulus=b'\x81'+bytes(254)+b'\x01'
+        ek=tpm2b(EK_TEMPLATE[2:-256]+modulus)
+        ak=tpm2b(AK_TEMPLATE[2:-2]+tpm2b(modulus))
+        identity=('pilot','repository','epoch');index=0x150001a
+        state=PilotState(identity,index,KeyBlobs(ek,ak,tpm2b(b'wrapped-fixture')),os.urandom(32),os.urandom(32),os.urandom(32))
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)/'pilot.dpapi';save(p,state)
+            cipher=p.read_bytes()
+            self.assertNotIn(state.ak_auth,cipher);self.assertNotIn(state.nv_auth,cipher)
+            self.assertEqual(load(p,identity,index),state)
+            with self.assertRaises(ValueError):save(p,state)
+            with self.assertRaises(OSError):load(p,('other',*identity[1:]),index)
+            with self.assertRaises(OSError):load(p,identity,index+1)
+            p.write_bytes(cipher[:-1]+bytes([cipher[-1]^1]))
+            with self.assertRaises((ValueError,OSError)):load(p,identity,index)
     def test_native_context(self):
         if sys.platform!='win32':self.skipTest('Windows only')
         try:

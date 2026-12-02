@@ -46,7 +46,7 @@ jobs:
           python -c 'import sys,sqlite3; print(sys.version); print(sqlite3.sqlite_version)'
           mkdir -p .st06-evidence
           cd .st06-evidence
-          npm init -y
+          node -e "require('node:fs').writeFileSync('package.json', JSON.stringify({name:'virtual-learn-st06-evidence',version:'1.0.0',private:true}))"
           npm install --package-lock-only --ignore-scripts --save-exact --no-audit --no-fund tuf-js@6.0.0
           npm ci --ignore-scripts --no-audit --no-fund
           node -p "require('./node_modules/tuf-js/package.json').version"

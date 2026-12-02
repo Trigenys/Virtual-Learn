@@ -71,7 +71,7 @@ class SecureEnrollment(Authority):
             packed,hashes=encode_bundle(bootstrap)
             require(r['metadata']==hashes,'approved bootstrap mismatch')
             require(r['timeFloorMs']<=int(time.time()*1000)+60000,'future receipt floor')
-            self.snapshot_validator.verify_pair(packed,packed)
+            self.snapshot_validator.verify_bootstrap(packed)
         secret=secrets.token_bytes(32);nonce=secrets.token_bytes(32)
         with tempfile.TemporaryDirectory(prefix='vl-makecredential-') as d:
             p=Path(d);(p/'ek.pub').write_bytes(ek_public);(p/'secret').write_bytes(secret)
@@ -107,7 +107,7 @@ class SecureEnrollment(Authority):
             snapshot=db.execute('SELECT bundle,approval FROM enrollment_snapshot WHERE nonce=?',(nonce,)).fetchone()
             if snapshot:
                 require(self.snapshot_validator is not None and self.checkpoint_signer is not None and type(approval) is bytes and hmac.compare_digest(snapshot[1],approval),'bootstrap approval changed or unavailable')
-                self.snapshot_validator.verify_pair(snapshot[0],snapshot[0])
+                self.snapshot_validator.verify_bootstrap(snapshot[0])
                 db.execute('CREATE TABLE IF NOT EXISTS authority_snapshot(device TEXT,repository TEXT,epoch TEXT,bundle BLOB NOT NULL,PRIMARY KEY(device,repository,epoch)) STRICT')
                 db.execute('INSERT INTO authority_snapshot VALUES(?,?,?,?)',(*identity,snapshot[0]))
                 body,signature=self.checkpoint_signer(*identity,nonce,1,digest)

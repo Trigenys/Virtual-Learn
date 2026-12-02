@@ -16,11 +16,13 @@ function decode(obj){
 (async()=>{
  let n=0,parts=[];for await(const b of process.stdin){n+=b.length;need(n<=3000000,'request size');parts.push(b);}
  const r=JSON.parse(Buffer.concat(parts)),a=decode(r.active),c=decode(r.candidate);
+ need(r.bootstrap===undefined||r.bootstrap===true,'bootstrap flag');
+ if(r.bootstrap)need(a.root.equals(c.root),'bootstrap root must be exact approved root');
  const av=JSON.parse(a.root).signed.version,cv=JSON.parse(c.root).signed.version;
  need(cv===av||cv===av+1,'missing intermediate root');
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'vl-authority-tuf-'));
  try{
-  for(const k of roles)fs.writeFileSync(path.join(dir,k+'.json'),a[k],{mode:0o600,flag:'wx'});
+  for(const k of (r.bootstrap?['root']:roles))fs.writeFileSync(path.join(dir,k+'.json'),a[k],{mode:0o600,flag:'wx'});
   const files=new Map();
   if(cv!==av)files.set('https://offline.invalid/metadata/'+cv+'.root.json',c.root);
   for(const k of roles.slice(1)){

@@ -21,8 +21,12 @@ def exercise(root,identity,bundle,clock,node,signer,public,ek,ak,leaf,ca,run,sub
     from test_nv_attestation import read_receipt
     import struct
     index=0x150001b;credential=os.urandom(16).hex().encode()
+    from native_preflight import inventory
+    before=inventory(submit,index)
     (root/'enroll-api-auth').write_bytes(credential)
     run('tpm2_nvdefine',hex(index),'-C','o','-g','sha256','-s','32','-a','authread|authwrite|nt=extend','-p','file:'+str(root/'enroll-api-auth'))
+    after=inventory(submit,index)
+    check('read-only capability inventory identifies implemented commands and occupied index without claiming TBS permissions',all(before['commandsImplemented'].values()) and not before['indexOccupied'] and after['indexOccupied'] and not after['nativeWritesQualified'])
     # Production codec handles the first write, not a lab-only bootstrap adapter.
     from enrollment_client import enroll,recover_initial_checkpoint,post_factory
     from native_enrollment import endorsement_policy_session
@@ -35,12 +39,21 @@ def exercise(root,identity,bundle,clock,node,signer,public,ek,ak,leaf,ca,run,sub
     native=NativeEvidence(submit,0x81010001,0x81010002,anchor,sha(ek),sha(ak),b'')
     a=SecureEnrollment(root/'api-authority.sqlite',signer)
     a.snapshot_validator=SnapshotValidator(node,os.environ['TUF_MODULE'])
-    policy_dir=root/'api-approval';policy_dir.mkdir()
+    from prepare_enrollment_approval import build
+    policy_dir=root/'api-approval'
     packed,_=encode_bundle(bundle)
     roots=ca.read_bytes()
-    for name,data in [('roots.pem',roots),('intermediates.pem',b''),('bootstrap.json',packed)]: (policy_dir/name).write_bytes(data)
-    cfg={'schema':1,'identity':list(pilot),'ekSha256':sha(ek).hex(),'akSha256':sha(ak).hex(),'leafSha256':sha(leaf).hex(),'rootsSha256':sha(roots).hex(),'intermediatesSha256':sha(b'').hex(),'bootstrapSha256':sha(packed).hex(),'index':index,'attributes':0x20040044}
-    (policy_dir/'approval.json').write_bytes(canonical(cfg))
+    def prepare(destination,root_pin,manufacturer_pin,metadata=packed):
+        return build(destination,pilot,index,ek,ak,leaf,roots,b'',metadata,root_pin,manufacturer_pin,a.snapshot_validator)
+    reject(lambda:prepare(policy_dir,'0'*64,sha(roots).hex()))
+    reject(lambda:prepare(policy_dir,sha(bundle['root']).hex(),'0'*64))
+    forged=json.loads(packed);import base64
+    bad=json.loads(bundle['targets']);bad['signed']['version']+=1
+    forged['targets']=base64.b64encode(canonical(bad)).decode('ascii')
+    reject(lambda:prepare(policy_dir,sha(bundle['root']).hex(),sha(roots).hex(),canonical(forged)))
+    cfg=prepare(policy_dir,sha(bundle['root']).hex(),sha(roots).hex())
+    reject(lambda:prepare(policy_dir,sha(bundle['root']).hex(),sha(roots).hex()))
+    check('provisioner approval requires independent root pins, authentic metadata and fresh destination',cfg['bootstrapSha256']==sha(packed).hex())
     private=root/'api-issuer.key';pub=root/'api-issuer.pub'
     command('openssl','genpkey','-algorithm','ED25519','-out',str(private));command('openssl','pkey','-in',str(private),'-pubout','-out',str(pub))
     tls=root/'api-tls.crt';tls_key=root/'api-tls.key'

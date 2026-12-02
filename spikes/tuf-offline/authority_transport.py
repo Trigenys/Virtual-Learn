@@ -91,8 +91,13 @@ class SnapshotValidator:
 
         require(db.execute('UPDATE authority_snapshot SET bundle=? WHERE device=? AND repository=? AND epoch=?',(packed,*identity)).rowcount==1,'snapshot update failed')
 
-    def verify_pair(self,active,packed):
-        request=canonical({'active':json.loads(active),'candidate':json.loads(packed)})
+    def verify_bootstrap(self,packed):
+        self.verify_pair(packed,packed,bootstrap=True)
+
+    def verify_pair(self,active,packed,*,bootstrap=False):
+        data={'active':json.loads(active),'candidate':json.loads(packed)}
+        if bootstrap:data['bootstrap']=True
+        request=canonical(data)
         result=subprocess.run(self.command,input=request,capture_output=True,timeout=15)
         require(result.returncode==0 and result.stdout==b'verified','independent TUF validation failed')
 

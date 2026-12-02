@@ -52,14 +52,18 @@ def exercise(root,authority,j,identity,certify,bundle,next_clock,public,node,man
         previous=j.observe()
         assert j.prepare(bundle(3),next_clock)
         j.commit(bundle(3),next_clock)
-        chain=j.export_chain(3,previous)
+        history=j.export_chain(3,previous,include_bundles=True)
+        chain=[r for r,b in history]
         check('offline device advanced while HTTPS authority retained checkpoint 3',len(chain)==1 and j.observe()!=previous)
         nonce=bytes.fromhex(request('challenge',{})['nonce'])
         raw,sig=certify(root,nonce)
-        data={'nonce':nonce.hex(),'attest':encode(raw),'signature':encode(sig),'chain':[encode(r) for r in chain],'candidate':{k:encode(v) for k,v in j.accepted().items()}}
+        data={'nonce':nonce.hex(),'attest':encode(raw),'signature':encode(sig),'chain':[encode(r) for r in chain],'history':[{k:encode(v) for k,v in b.items()} for r,b in history],'candidate':{k:encode(v) for k,v in j.accepted().items()}}
         wrong={**data,'candidate':{**data['candidate'],'targets':encode(b'{}')}}
         reject(lambda:request('reconcile',wrong))
+        reject(lambda:request('reconcile',{**data,'history':[]}))
+        reject(lambda:request('reconcile',{**data,'history':[wrong['candidate']]}))
         out=request('reconcile',data)
+        check('authority requires exact metadata for every historical receipt',True)
         check('HTTPS proof reconciled with independent TUF validation and signed checkpoint',verify_checkpoint(public,decode(out['body'],2048),decode(out['signature'],64),identity,nonce,4,j.observe()))
         reject(lambda:request('reconcile',data))
         check('HTTPS replay rejected after successful atomic reconciliation',True)

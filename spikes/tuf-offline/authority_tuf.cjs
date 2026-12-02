@@ -1,6 +1,6 @@
 'use strict';
 // Independent authority-side verification from its own trusted prior bundle.
-// Lab scope: same root only. Root rotation needs the full intermediate signed root chain.
+// One root rotation per historical transition; TUF validates both old and new thresholds.
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {refreshSnapshot}=require('./trust_session.cjs');
 const roles=['root','timestamp','snapshot','targets'];
@@ -16,11 +16,13 @@ function decode(obj){
 (async()=>{
  let n=0,parts=[];for await(const b of process.stdin){n+=b.length;need(n<=3000000,'request size');parts.push(b);}
  const r=JSON.parse(Buffer.concat(parts)),a=decode(r.active),c=decode(r.candidate);
- need(a.root.equals(c.root),'root rotation outside lab');
+ const av=JSON.parse(a.root).signed.version,cv=JSON.parse(c.root).signed.version;
+ need(cv===av||cv===av+1,'missing intermediate root');
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'vl-authority-tuf-'));
  try{
   for(const k of roles)fs.writeFileSync(path.join(dir,k+'.json'),a[k],{mode:0o600,flag:'wx'});
   const files=new Map();
+  if(cv!==av)files.set('https://offline.invalid/metadata/'+cv+'.root.json',c.root);
   for(const k of roles.slice(1)){
    const version=JSON.parse(c[k]).signed.version;
    need(Number.isSafeInteger(version)&&version>0,'version');

@@ -85,7 +85,7 @@ class Journal:
             # Simulator's freshly defined, unwritten NV EXTEND index starts at zero on first extend.
             # Caller must ensure fresh index; bootstrap is not a normal runtime operation.
             db.execute('CREATE TABLE states(slot TEXT PRIMARY KEY CHECK(slot IN (\'active\',\'pending\')),receipt BLOB NOT NULL,bundle BLOB NOT NULL,anchor BLOB NOT NULL) STRICT')
-            db.execute('CREATE TABLE history(generation TEXT PRIMARY KEY,receipt BLOB NOT NULL,anchor BLOB NOT NULL) STRICT')
+            db.execute('CREATE TABLE history(generation TEXT PRIMARY KEY,receipt BLOB NOT NULL,anchor BLOB NOT NULL,bundle BLOB NOT NULL) STRICT')
             db.execute("INSERT INTO states VALUES('pending',?,?,?)",row);db.commit()
             self.anchor.extend(sha(DOMAIN+row[0]))
             require(self.observe()==row[2],'bootstrap readback mismatch')
@@ -93,7 +93,7 @@ class Journal:
     def publish(self,db):
         pending=self.row(db,'pending');p=self.validate(pending)
         with db:
-            db.execute('INSERT INTO history VALUES(?,?,?)',(p['generation'],pending[0],pending[2]))
+            db.execute('INSERT INTO history VALUES(?,?,?,?)',(p['generation'],pending[0],pending[2],pending[1]))
             db.execute("DELETE FROM states WHERE slot='active'")
             db.execute("UPDATE states SET slot='active' WHERE slot='pending'")
     def current(self,db):
@@ -190,7 +190,7 @@ class Journal:
             self.advance_locked(db,active,pending,inject)
             final_check(bundle) # If freshness expires after commit, no pack authorization is returned.
             return verdict
-    def export_chain(self,checkpoint_generation,checkpoint_digest):
+    def export_chain(self,checkpoint_generation,checkpoint_digest,*,include_bundles=False):
         """Bounded export only, not an authorization. Caller authenticates checkpoint separately.
         No implicit pruning or migration; a missing prefix requires authorized recovery.
         """
@@ -205,13 +205,15 @@ class Journal:
             require(start==(checkpoint_digest,),'checkpoint not in local history')
             previous=checkpoint_digest;chain=[]
             for gen in range(checkpoint_generation+1,current+1):
-                row=db.execute('SELECT receipt,anchor FROM history WHERE generation=?',(str(gen),)).fetchone()
+                row=db.execute('SELECT receipt,anchor,bundle FROM history WHERE generation=?',(str(gen),)).fetchone()
                 require(row is not None,'missing history')
-                raw,digest=row
+                raw,digest,packed=row
                 require(len(raw)<=4096,'history receipt bounds')
                 v=json.loads(raw)
                 require(canonical(v)==raw and v['generation']==str(gen) and v['previous']==previous.hex() and all(v[k]==val for k,val in self.ids.items()) and expected(previous,raw)==digest,'history continuity mismatch')
-                chain.append(raw);previous=digest
+                bundle=decode_bundle(packed)
+                require(self.record(previous,gen,v['timeFloorMs'],bundle)==(raw,packed,digest),'history metadata mismatch')
+                chain.append((raw,bundle) if include_bundles else raw);previous=digest
             require(previous==active[2],'history does not reach anchored state')
             return chain
     def accepted(self):

@@ -92,7 +92,7 @@ class Authority:
             nonce=secrets.token_bytes(32)
             db.execute('INSERT INTO challenge VALUES(?,?,?,?,?,?,0)',(nonce,device,repository,epoch,'reconcile',int(time.time())+ttl))
         return nonce
-    def reconcile(self,device,repository,epoch,nonce,raw,sig,chain,candidate=None):
+    def reconcile(self,device,repository,epoch,nonce,raw,sig,chain,candidate=None,history=None):
         require(type(nonce) is bytes and len(nonce)==32 and type(chain) is list and len(chain)<=32,'proof bounds')
         proof=parse_nv_attest(raw)
         with closing(self.connect()) as db:
@@ -115,7 +115,7 @@ class Authority:
                 require(gen<2**63,'registry generation bounds')
             require(prev==proof['digest'],'checkpoint/extension proof mismatch')
             if self.snapshot_validator is not None:
-                self.snapshot_validator(db,(device,repository,epoch),last,candidate)
+                self.snapshot_validator(db,(device,repository,epoch),last,candidate,chain,history)
             require(db.execute('UPDATE challenge SET used=1 WHERE nonce=? AND used=0',(nonce,)).rowcount==1,'challenge race')
             require(db.execute('UPDATE device SET generation=?,digest=?,receipt=? WHERE device=? AND repository=? AND epoch=? AND generation=? AND digest=?',(gen,prev,last,device,repository,epoch,previous_gen,previous_digest)).rowcount==1,'checkpoint race')
             db.execute('INSERT INTO audit VALUES(?,?,?)',(nonce,gen,prev))

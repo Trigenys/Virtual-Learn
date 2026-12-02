@@ -31,7 +31,11 @@ function fixture(t){
  const base=manifest('base'),mid=manifest('mid',[sha(base)]),top=manifest('pct',[sha(mid)]),all=[base,mid,top];
  const publish=(v=1,authorized=all,expiry=expires())=>{const tt=signed('targets',v,{targets:Object.fromEntries(authorized.map(b=>['manifests/'+sha(b)+'.json',{length:b.length,hashes:{sha256:sha(b)}}]))},[targets]);const sn=signed('snapshot',v,{meta:{'targets.json':{version:v,length:tt.length,hashes:{sha256:sha(tt)}}}},[snapshot]);const ts=signed('timestamp',v,{meta:{'snapshot.json':{version:v,length:sn.length,hashes:{sha256:sha(sn)}}}},[timestamp],expiry);return {'timestamp.json':b64(ts),[v+'.snapshot.json']:b64(sn),[v+'.targets.json']:b64(tt)};};
  const verify=(metadata=publish(),manifests=all)=>verifyBatch({entry,cache,anchorPath,identity,metadata,manifests:manifests.map(b64)});
- return {cache,dir,anchorPath,identity,all,base,mid,top,publish,verify};
+ const rotate=(v=2,bad=false)=>{
+ const next=[key(),key(),key()];
+ return signed('root',v,{consistent_snapshot:true,keys:Object.fromEntries([...next,timestamp,snapshot,targets].map(k=>[k.id,k.data])),roles:{root:role(next,2),timestamp:role([timestamp]),snapshot:role([snapshot]),targets:role([targets])}},bad?next.slice(0,2):[...roots.slice(0,2),...next.slice(0,2)]);
+ };
+ return {cache,dir,anchorPath,identity,all,base,mid,top,publish,verify,rotate};
 }
 test('verify all three exact manifests in one snapshot',async t=>{const f=fixture(t);assert.deepEqual(await f.verify(),f.all.map(sha).sort());});
 test('signed parent cannot authorize missing transitive dependency',async t=>{const f=fixture(t);await assert.rejects(f.verify(f.publish(1,[f.mid,f.top])));});
@@ -197,4 +201,15 @@ test('NV attestation laboratory with genuine AK and challenge reconciliation',{s
  const result=spawnSync(process.env.PYTHON||'python3',[path.join(__dirname,'test_nv_attestation.py')],{input:JSON.stringify({snapshots,node:process.execPath,manifests:f.all.map(b64)}),encoding:'utf8',timeout:120000});
  assert.equal(result.status,0,(result.stderr||'')+'\n'+(result.stdout||'')+'\n'+String(result.error));console.log(result.stdout);
  assert.match(result.stdout,/checkpoint and accepted challenge audit atomic/);
+});
+
+test('authority independently verifies dual-threshold TUF root rotation and rejects missing predecessor',async t=>{
+ const f=fixture(t);await f.verify(f.publish(1));
+ const active={};for(const role of ['root','timestamp','snapshot','targets'])active[role]=b64(fs.readFileSync(path.join(f.cache,role+'.json')));
+ const m=f.publish(2),candidate={root:b64(f.rotate()),timestamp:m['timestamp.json'],snapshot:m['2.snapshot.json'],targets:m['2.targets.json']};
+ const {spawnSync}=require('node:child_process');
+ const verify=c=>spawnSync(process.execPath,[path.join(__dirname,'authority_tuf.cjs'),entry],{input:JSON.stringify({active,candidate:c}),encoding:'utf8',timeout:15000});
+ let result=verify(candidate);assert.equal(result.status,0,result.stderr);assert.equal(result.stdout,'verified');
+ assert.notEqual(verify({...candidate,root:b64(f.rotate(2,true))}).status,0);
+ assert.notEqual(verify({...candidate,root:b64(f.rotate(3))}).status,0);
 });

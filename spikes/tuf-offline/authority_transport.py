@@ -74,16 +74,27 @@ class SnapshotValidator:
             row=db.execute('SELECT receipt FROM device WHERE device=? AND repository=? AND epoch=?',identity).fetchone()
             require(row is not None and json.loads(row[0])['metadata']==hashes,'approved bootstrap mismatch')
             db.execute('INSERT INTO authority_snapshot VALUES(?,?,?,?)',(*identity,packed))
-    def __call__(self,db,identity,receipt,candidate):
+    def __call__(self,db,identity,receipt,candidate,chain,history):
         require(type(candidate) is dict,'snapshot required')
         packed,hashes=encode_bundle(candidate)
         require(json.loads(receipt)['metadata']==hashes,'receipt/metadata mismatch')
         row=db.execute('SELECT bundle FROM authority_snapshot WHERE device=? AND repository=? AND epoch=?',identity).fetchone()
         require(row is not None,'independent trusted snapshot missing')
-        request=canonical({'active':json.loads(row[0]),'candidate':json.loads(packed)})
+        require(type(history) is list and len(history)==len(chain) and len(history)<=8,'historical snapshot batch required')
+        active=row[0]
+        for raw,historical in zip(chain,history):
+            nxt,hashes=encode_bundle(historical)
+            require(json.loads(raw)['metadata']==hashes,'historical receipt mismatch')
+            self.verify_pair(active,nxt);active=nxt
+        require(active==packed,'final snapshot differs from verified history')
+        self.verify_pair(active,packed) # Freshness even for empty chain.
+
+        require(db.execute('UPDATE authority_snapshot SET bundle=? WHERE device=? AND repository=? AND epoch=?',(packed,*identity)).rowcount==1,'snapshot update failed')
+
+    def verify_pair(self,active,packed):
+        request=canonical({'active':json.loads(active),'candidate':json.loads(packed)})
         result=subprocess.run(self.command,input=request,capture_output=True,timeout=15)
         require(result.returncode==0 and result.stdout==b'verified','independent TUF validation failed')
-        require(db.execute('UPDATE authority_snapshot SET bundle=? WHERE device=? AND repository=? AND epoch=?',(packed,*identity)).rowcount==1,'snapshot update failed')
 
 TIME_DOMAIN=b'Trigenys.VirtualLearn.ST06.Time.v1\x00'
 class TimeSigner:
@@ -128,7 +139,7 @@ def serve(authority,gate,time_signer,cert,key):
                 self.connection.settimeout(20)
                 require(self.path in ('/v1/challenge','/v1/reconcile','/v1/time'),'unknown route')
                 require(self.headers.get('Transfer-Encoding') is None and self.headers.get('Content-Type')=='application/json','request content type')
-                n=int(self.headers.get('Content-Length','0'));require(0<n<=1800000,'request length')
+                n=int(self.headers.get('Content-Length','0'));require(0<n<=14000000,'request length')
                 data=strict_json(self.rfile.read(n))
                 identity=tuple(data['identity']);require(len(identity)==3 and all(identifier(x) for x in identity),'identity')
                 code=403;reply={'error':'access_denied'}
@@ -144,10 +155,11 @@ def serve(authority,gate,time_signer,cert,key):
                     body,sig=time_signer.issue(identity,nonce)
                     reply={'body':encode(body),'signature':encode(sig)}
                 else:
-                    require(set(data)=={'identity','nonce','attest','signature','chain','candidate'},'reconciliation schema')
-                    nonce=bytes.fromhex(data['nonce']);require(type(data['chain']) is list and len(data['chain'])<=32,'chain bounds')
+                    require(set(data)=={'identity','nonce','attest','signature','chain','candidate','history'},'reconciliation schema')
+                    nonce=bytes.fromhex(data['nonce']);require(type(data['chain']) is list and len(data['chain'])<=8 and type(data['history']) is list and len(data['history'])==len(data['chain']),'chain bounds')
                     candidate={k:decode(v,262144) for k,v in data['candidate'].items()}
-                    authority.reconcile(*identity,nonce,decode(data['attest'],1024),decode(data['signature'],256),[decode(x,4096) for x in data['chain']],candidate)
+                    history=[{k:decode(v,262144) for k,v in item.items()} for item in data['history']]
+                    authority.reconcile(*identity,nonce,decode(data['attest'],1024),decode(data['signature'],256),[decode(x,4096) for x in data['chain']],candidate,history)
                     with closing(authority.connect()) as db:
                         body,sig=db.execute('SELECT body,signature FROM signed_checkpoint WHERE nonce=?',(nonce,)).fetchone()
                     reply={'body':encode(body),'signature':encode(sig)}

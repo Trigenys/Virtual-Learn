@@ -1,0 +1,80 @@
+name: ST-06 targeted qualification
+
+on:
+  push:
+    branches: [feat/mpd-v3-2-persistence-core]
+    paths: ['.github/workflows/st06-qualification.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: st06-qualification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qualification:
+    name: ST-06 / ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHON: python
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.15.0'
+          package-manager-cache: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.13'
+      - name: Record toolchain and install experimental exact TUF candidate
+        run: |
+          node --version
+          npm --version
+          python -c 'import sys,sqlite3; print(sys.version); print(sqlite3.sqlite_version)'
+          mkdir -p .st06-evidence
+          cd .st06-evidence
+          npm init -y
+          npm install --package-lock-only --ignore-scripts --save-exact --no-audit --no-fund tuf-js@6.0.0
+          npm ci --ignore-scripts --no-audit --no-fund
+          node -p "require('./node_modules/tuf-js/package.json').version"
+      - name: Full SQLite regression
+        if: always() && !cancelled()
+        run: python -m unittest discover -s spikes/sqlite-core -p 'test_*.py' -v
+      - name: TUF cryptographic and integrated tests
+        if: always() && !cancelled()
+        run: |
+          test -d .st06-evidence/node_modules/tuf-js
+          export TUF_MODULE="$(node -p "require('node:path').resolve('.st06-evidence/node_modules/tuf-js')")"
+          node --test spikes/tuf-offline/offline_tuf.test.cjs spikes/tuf-offline/test_trust_session.cjs
+      - name: Record dependency tree and advisory report
+        if: always() && !cancelled()
+        working-directory: .st06-evidence
+        run: |
+          npm ls --all --json > dependency-tree.json
+          npm audit --json > npm-audit.json
+      - name: Preserve experimental dependency lock and reports
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: st06-evidence-${{ matrix.os }}
+          path: |
+            .st06-evidence/package.json
+            .st06-evidence/package-lock.json
+            .st06-evidence/dependency-tree.json
+            .st06-evidence/npm-audit.json
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: warn

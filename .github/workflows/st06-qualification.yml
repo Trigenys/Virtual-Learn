@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(contains(github.event.head_commit.message || '', 'tpm(st06):') && '["ubuntu-latest"]' || '["ubuntu-latest","windows-latest"]') }}
+        os: ${{ fromJSON((contains(github.event.head_commit.message || '', 'tpm(st06):') || contains(github.event.head_commit.message || '', 'attest(st06):')) && '["ubuntu-latest"]' || '["ubuntu-latest","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 5
     defaults:
@@ -86,6 +86,14 @@ jobs:
           export ST06_NV_EXTEND_REPORT="$PWD/.st06-evidence/nv-binding.json"
           export ST06_NV_CONTINUITY_REPORT="$PWD/.st06-evidence/nv-continuity.json"
           node --test --test-name-pattern='NV (binding journal|continuity pack lifecycle)' spikes/tuf-offline/test_trust_session.cjs
+      - name: Isolated NV Certify authority laboratory
+        if: matrix.os == 'ubuntu-latest' && !cancelled() && contains(github.event.head_commit.message || '', 'attest(st06):')
+        run: |
+          timeout 90s sudo apt-get install -y --no-install-recommends swtpm tpm2-tools
+          export TUF_MODULE="$(node -p "require('node:path').resolve('.st06-evidence/node_modules/tuf-js')")"
+          export ST06_NV_ATTESTATION_REAL=1
+          export ST06_NV_ATTESTATION_REPORT="$PWD/.st06-evidence/nv-attestation.json"
+          node --test --test-name-pattern='NV attestation laboratory' spikes/tuf-offline/test_trust_session.cjs
       - name: Record dependency tree and advisory report
         if: always() && !cancelled()
         working-directory: .st06-evidence
@@ -111,6 +119,7 @@ jobs:
             .st06-evidence/tpm-lab.json
             .st06-evidence/nv-binding.json
             .st06-evidence/nv-continuity.json
+            .st06-evidence/nv-attestation.json
           include-hidden-files: true
           retention-days: 7
           if-no-files-found: warn

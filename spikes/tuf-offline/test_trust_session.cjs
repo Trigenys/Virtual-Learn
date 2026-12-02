@@ -174,3 +174,14 @@ test('NV binding journal uses exact verified TUF snapshots and recovers interrup
  assert.equal(result.status,0,result.stderr||result.stdout||String(result.error));console.log(result.stdout);
  assert.match(result.stdout,/missing prepared journal after extend fails closed/);
 });
+
+test('NV continuity pack lifecycle verifies isolated candidate, commits and denies revoked or rolled back metadata',async t=>{
+ const f=fixture(t),updates=[f.publish(1),f.publish(2),f.publish(3),f.publish(4,[f.mid,f.top])];
+ await f.verify(updates[0]);
+ const initial={};for(const role of ['root','timestamp','snapshot','targets'])initial[role]=b64(fs.readFileSync(path.join(f.cache,role+'.json')));
+ const input=JSON.stringify({node:process.execPath,manifests:f.all.map(b64),initial,clock:JSON.parse(fs.readFileSync(receiptFile(f))).lastSeenMs,updates});
+ const {spawnSync}=require('node:child_process');
+ const result=spawnSync(process.env.PYTHON||'python3',[path.join(__dirname,'test_continuity_integration.py')],{input,encoding:'utf8',timeout:90000});
+ assert.equal(result.status,0,(result.stderr||'')+'\n'+(result.stdout||'')+'\n'+String(result.error));console.log(result.stdout);
+ assert.match(result.stdout,/restored journal rejected in actual pack operation/);
+});

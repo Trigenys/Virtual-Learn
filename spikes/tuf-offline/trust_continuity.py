@@ -45,10 +45,11 @@ class Journal:
         self.file=Path(file);self.guard=self.file.with_suffix('.guard.sqlite')
         self.anchor=anchor;self.ids={'device':identity,'repository':repository,'epoch':epoch,'policy':'st06-lab-v1'}
     @contextmanager
-    def locked(self):
+    def locked(self,create=False):
         guard=sqlite3.connect(self.guard,timeout=0)
         try:
             guard.execute('BEGIN IMMEDIATE')
+            require(create or self.file.is_file(),'journal not provisioned')
             db=sqlite3.connect(self.file,timeout=0)
             try:
                 db.execute('PRAGMA synchronous=FULL')
@@ -78,7 +79,7 @@ class Journal:
         return value
     def bootstrap(self,bundle,clock):
         """Explicit lab-only initial enrollment. No automatic creation/reset of existing anchor."""
-        with self.locked() as db:
+        with self.locked(create=True) as db:
             require(not db.execute("SELECT 1 FROM sqlite_master WHERE name='states'").fetchone(),'already provisioned')
             row=self.record(ZERO,1,clock,bundle)
             # Simulator's freshly defined, unwritten NV EXTEND index starts at zero on first extend.
@@ -103,6 +104,7 @@ class Journal:
         p=self.validate(pending)
         require(p['previous']==active[2].hex() and int(p['generation'])==int(a['generation'])+1,'invalid transition')
         require(p['timeFloorMs']>=a['timeFloorMs'] and all(p['metadata'][k]['version']>=a['metadata'][k]['version'] for k in ROLES),'rollback transition')
+        require(all(p['metadata'][k]['version']!=a['metadata'][k]['version'] or p['metadata'][k]['sha256']==a['metadata'][k]['sha256'] for k in ROLES),'same-version equivocation')
         if actual==pending[2]:
             self.publish(db)
             return 'COMMITTED',pending
@@ -135,18 +137,53 @@ class Journal:
             require(candidate==pending,'reverified candidate differs')
             status,row=self.inspect(db)
             if status=='COMMITTED': return # prior command did apply; no second extend
-            inject('before_extend')
-            # Keep journal even when command raised; a mandatory read-back settles success.
-            try: self.anchor.extend(sha(DOMAIN+pending[0]))
-            except Exception:
-                actual=self.observe()
-                if actual==active[2]: raise
-                require(actual==pending[2],'ambiguous anchor state; quarantine')
-            inject('after_extend')
-            require(self.observe()==pending[2],'extend readback mismatch')
-            inject('before_publish')
-            self.publish(db)
-            require(self.observe()==row[2],'published anchor mismatch')
+            self.advance_locked(db,active,pending,inject)
+    def advance_locked(self,db,active,pending,inject):
+        # Caller holds stable journal guard across verification and commit.
+        require(self.observe()==active[2],'anchor changed before extend')
+        inject('before_extend')
+        try: self.anchor.extend(sha(DOMAIN+pending[0]))
+        except Exception:
+            actual=self.observe()
+            if actual==active[2]: raise
+            require(actual==pending[2],'ambiguous anchor state; quarantine')
+        inject('after_extend')
+        require(self.observe()==pending[2],'extend readback mismatch')
+        inject('before_publish')
+        self.publish(db)
+        require(self.observe()==pending[2],'published anchor mismatch')
+
+    def authorize_transition(self,verify_candidate,clock,inject=lambda phase:None):
+        """Experimental online-to-local boundary: verifier runs inside same writer guard.
+        Returns only verdict from freshly checked candidate after anchor+publish.
+        Callback is trusted code, never pack input; OS clock is not a trusted UTC source.
+        """
+        with self.locked() as db:
+            status,_=self.inspect(db)
+            active,a=self.current(db)
+            require(type(clock) is int and a['timeFloorMs']<=clock<2**53,'rolled back trust clock')
+            pending=self.row(db,'pending')
+            # If a command previously applied, inspect already completed publication.
+            if pending is not None:
+                p=self.validate(pending)
+                require(clock>=p['timeFloorMs'],'rolled back pending clock')
+            bundle,verdict=verify_candidate(decode_bundle(active[1]))
+            if pending is not None:
+                # Use the original receipt's time for exact replay, but reverify TUF now.
+                candidate=self.record(active[2],int(a['generation'])+1,p['timeFloorMs'],bundle)
+                require(candidate==pending,'pending candidate differs; authorized recovery required')
+            else:
+                candidate=self.record(active[2],int(a['generation'])+1,clock,bundle)
+                p=self.validate(candidate)
+                require(all(p['metadata'][k]['version']>=a['metadata'][k]['version'] for k in ROLES),'rollback transition')
+                require(all(p['metadata'][k]['version']!=a['metadata'][k]['version'] or p['metadata'][k]['sha256']==a['metadata'][k]['sha256'] for k in ROLES),'same-version equivocation')
+                if candidate[1]==active[1]:
+                    require(self.observe()==active[2],'anchor mismatch')
+                    return verdict # No metadata transition; freshness remains a separate problem.
+                with db: db.execute("INSERT INTO states VALUES('pending',?,?,?)",candidate)
+                pending=candidate
+            self.advance_locked(db,active,pending,inject)
+            return verdict
     def accepted(self):
         """Return exact anchored bytes only when there is no uncommitted candidate."""
         with self.locked() as db:

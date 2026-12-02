@@ -137,16 +137,33 @@ function recoverVerifierLock({cache,anchorPath,identity,incident,auditPath}) {
     fs.rmdirSync(marker);syncDir(cache);return true;
   }finally{try{if(anchor)anchor.close();}finally{release();}}
 }
-async function verifyBatch({entry,cache,anchorPath,identity,metadata,manifests}) {
-  check(path.isAbsolute(entry)&&path.isAbsolute(cache),'trusted absolute paths required');
-  const lib=require(entry); // version-specific error adapter; no custom TUF implementation
-  const {DownloadHTTPError}=require(path.join(entry,'dist/error.js'));
+function parseBatch(metadata,manifests) {
   check(plain(metadata)&&Object.keys(metadata).length<=64&&Array.isArray(manifests)&&manifests.length>=1&&manifests.length<=257,'batch bounds');
   const files=new Map(), targets=new Map();let total=0;
   for (const [name,value] of Object.entries(metadata)) {
     check(metaName.test(name),'unexpected metadata name');const b=bytes(value,LIMIT);total+=b.length;check(total<=BUDGET,'aggregate bounds');files.set(BASE+name,b);
   }
   for (const value of manifests) {const b=bytes(value,LIMIT),h=sha(b);total+=b.length;check(total<=BUDGET&&!targets.has(h),'batch bounds or duplicate');targets.set(h,b);}
+  return {files,targets};
+}
+async function refreshSnapshot(entry,cache,files) {
+  const lib=require(entry);
+  const {DownloadHTTPError}=require(path.join(entry,'dist/error.js'));
+  class Fetcher extends lib.BaseFetcher {async fetch(url){if(!files.has(url))throw new DownloadHTTPError('offline metadata absent',404);return Readable.toWeb(Readable.from([files.get(url)],{objectMode:false}));}}
+  const u=new lib.Updater({metadataDir:cache,metadataBaseUrl:BASE,targetDir:cache,targetBaseUrl:'https://offline.invalid/targets/',fetcher:new Fetcher(),config:{maxRootRotations:8,maxDelegations:0,rootMaxLength:LIMIT,timestampMaxLength:16384,snapshotMaxLength:LIMIT,targetsMaxLength:LIMIT}});
+  await u.refresh();
+  return u;
+}
+async function authorizeTargets(u,targets) {
+  for (const [h,b] of targets) {
+    const info=await u.getTargetInfo('manifests/'+h+'.json');check(info,'manifest not authorized in current snapshot');
+    await info.verify(Readable.from([b]));
+  }
+  return [...targets.keys()].sort();
+}
+async function verifyBatch({entry,cache,anchorPath,identity,metadata,manifests}) {
+  check(path.isAbsolute(entry)&&path.isAbsolute(cache),'trusted absolute paths required');
+  const {files,targets}=parseBatch(metadata,manifests);
   const d=fs.lstatSync(cache);check(d.isDirectory()&&!d.isSymbolicLink(),'private cache required');
   const release=acquireVerifierSession(cache);
   let anchor;
@@ -158,20 +175,14 @@ async function verifyBatch({entry,cache,anchorPath,identity,metadata,manifests})
       const p=path.join(cache,name);try {readSmall(p,LIMIT);} catch(e) {if(e.code!=='ENOENT') throw e;}
     }
     const started=beginSession(cache,Date.now(),anchor);
-    class Fetcher extends lib.BaseFetcher {async fetch(url){if(!files.has(url))throw new DownloadHTTPError('offline metadata absent',404);return Readable.toWeb(Readable.from([files.get(url)],{objectMode:false}));}}
-    const u=new lib.Updater({metadataDir:cache,metadataBaseUrl:BASE,targetDir:cache,targetBaseUrl:'https://offline.invalid/targets/',fetcher:new Fetcher(),config:{maxRootRotations:8,maxDelegations:0,rootMaxLength:LIMIT,timestampMaxLength:16384,snapshotMaxLength:LIMIT,targetsMaxLength:LIMIT}});
-    await u.refresh();
+    const u=await refreshSnapshot(entry,cache,files);
     // Persist the accepted repository state even when the requested target is later rejected.
     // Never re-seal a partially failed refresh or reconstruct a missing receipt automatically.
     sealReceipt(cache,started,anchor);
-    for (const [h,b] of targets) {
-      const info=await u.getTargetInfo('manifests/'+h+'.json');check(info,'manifest not authorized in current snapshot');
-      await info.verify(Readable.from([b]));
-    }
-    return [...targets.keys()].sort();
+    return await authorizeTargets(u,targets);
   } finally {try{if(anchor)anchor.close();}finally{release();}}
 }
-module.exports={verifyBatch,restoreAccepted,recoverVerifierLock};
+module.exports={verifyBatch,restoreAccepted,recoverVerifierLock,parseBatch,refreshSnapshot,authorizeTargets};
 if(require.main===module) {
   (async()=>{
     let chunks=[],n=0;for await(const b of process.stdin){n+=b.length;check(n<=12*1024*1024,'request limit');chunks.push(b);}

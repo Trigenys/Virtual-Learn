@@ -84,7 +84,8 @@ jobs:
           export TUF_MODULE="$(node -p "require('node:path').resolve('.st06-evidence/node_modules/tuf-js')")"
           export ST06_NV_EXTEND_REAL=1
           export ST06_NV_EXTEND_REPORT="$PWD/.st06-evidence/nv-binding.json"
-          node --test --test-name-pattern='NV binding journal' spikes/tuf-offline/test_trust_session.cjs
+          export ST06_NV_CONTINUITY_REPORT="$PWD/.st06-evidence/nv-continuity.json"
+          node --test --test-name-pattern='NV (binding journal|continuity pack lifecycle)' spikes/tuf-offline/test_trust_session.cjs
       - name: Record dependency tree and advisory report
         if: always() && !cancelled()
         working-directory: .st06-evidence
@@ -109,6 +110,7 @@ jobs:
             .st06-evidence/lab-preflight.json
             .st06-evidence/tpm-lab.json
             .st06-evidence/nv-binding.json
+            .st06-evidence/nv-continuity.json
           include-hidden-files: true
           retention-days: 7
           if-no-files-found: warn

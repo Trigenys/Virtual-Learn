@@ -46,7 +46,7 @@ def rsa_public(blob,kind):
 
 def validate_certificate(leaf,intermediates,roots,ek_spki):
     require(type(leaf) is bytes and 0<len(leaf)<=16384 and leaf.count(b'-----BEGIN CERTIFICATE-----')==1,'EK leaf bounds')
-    require(type(intermediates) is bytes and len(intermediates)<=65536 and type(roots) is Path and roots.is_file(),'approved certificate store required')
+    require(type(intermediates) is bytes and len(intermediates)<=65536 and isinstance(roots,Path) and roots.is_file(),'approved certificate store required')
     with tempfile.TemporaryDirectory(prefix='vl-ek-cert-') as tmp:
         d=Path(tmp);(d/'leaf.pem').write_bytes(leaf)
         args=['openssl','verify','-no-CAfile','-no-CApath','-no-CAstore','-trusted',str(roots),'-x509_strict','-purpose','any']

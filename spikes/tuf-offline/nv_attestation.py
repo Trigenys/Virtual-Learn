@@ -63,13 +63,15 @@ class Authority:
     """SQLite reference backend outside restored device state; trusted caller authenticates enrollment.
     Uses server wall time only for challenge TTL in this lab; no trusted-time client API.
     """
-    def __init__(self,file):
+    def __init__(self,file,checkpoint_signer=None):
         self.file=Path(file)
+        self.checkpoint_signer=checkpoint_signer
         with closing(sqlite3.connect(self.file)) as db,db:
             db.executescript('''
               CREATE TABLE IF NOT EXISTS device(device TEXT,repository TEXT,epoch TEXT,pem BLOB NOT NULL,signer BLOB NOT NULL,nv BLOB NOT NULL,generation INTEGER NOT NULL,digest BLOB NOT NULL,receipt BLOB NOT NULL,PRIMARY KEY(device,repository,epoch)) STRICT;
               CREATE TABLE IF NOT EXISTS challenge(nonce BLOB PRIMARY KEY,device TEXT NOT NULL,repository TEXT NOT NULL,epoch TEXT NOT NULL,action TEXT NOT NULL,expires INTEGER NOT NULL,used INTEGER NOT NULL DEFAULT 0) STRICT;
               CREATE TABLE IF NOT EXISTS audit(nonce BLOB PRIMARY KEY,generation INTEGER NOT NULL,digest BLOB NOT NULL) STRICT;
+              CREATE TABLE IF NOT EXISTS signed_checkpoint(nonce BLOB PRIMARY KEY,body BLOB NOT NULL,signature BLOB NOT NULL) STRICT;
             ''')
     def connect(self):
         db=sqlite3.connect(self.file,timeout=2)
@@ -113,5 +115,8 @@ class Authority:
             require(db.execute('UPDATE challenge SET used=1 WHERE nonce=? AND used=0',(nonce,)).rowcount==1,'challenge race')
             require(db.execute('UPDATE device SET generation=?,digest=?,receipt=? WHERE device=? AND repository=? AND epoch=? AND generation=? AND digest=?',(gen,prev,last,device,repository,epoch,previous_gen,previous_digest)).rowcount==1,'checkpoint race')
             db.execute('INSERT INTO audit VALUES(?,?,?)',(nonce,gen,prev))
+            if self.checkpoint_signer is not None:
+                body,signature=self.checkpoint_signer(device,repository,epoch,nonce,gen,prev)
+                db.execute('INSERT INTO signed_checkpoint VALUES(?,?,?)',(nonce,body,signature))
             db.commit()
             return gen,prev

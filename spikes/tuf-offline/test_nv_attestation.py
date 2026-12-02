@@ -11,7 +11,8 @@ from pathlib import Path
 from tpm_lab_support import run,start,stop,assert_free_ports
 from trust_continuity import Journal
 from test_nv_binding import TPMAnchor
-from nv_attestation import Authority,parse_nv_attest,nv_name
+from nv_attestation import parse_nv_attest,nv_name
+from secure_enrollment import SecureEnrollment,CheckpointSigner,verify_checkpoint,command
 
 def check(name,ok):
     assert ok,name
@@ -23,6 +24,16 @@ def reject(fn):
 def read_receipt(j):
     with closing(sqlite3.connect(j.file)) as db:
         return db.execute("SELECT receipt FROM states WHERE slot='active'").fetchone()[0]
+def activate(root,blob,allow_failure=False):
+    (root/'credential.blob').write_bytes(blob)
+    session=root/'policy.ctx';out=root/'activated.bin'
+    out.unlink(missing_ok=True)
+    run('tpm2_startauthsession','--policy-session','-S',str(session))
+    try:
+        run('tpm2_policysecret','-S',str(session),'-c','e')
+        result=run('tpm2_activatecredential','-Q','-c','0x81010002','-C','0x81010001','-i',str(root/'credential.blob'),'-o',str(out),'-P','session:'+str(session),allow_failure=allow_failure)
+        return None if result.returncode else out.read_bytes()
+    finally:run('tpm2_flushcontext',str(session),allow_failure=True)
 def certify(root,nonce,index=TPMAnchor.INDEX):
     attest=root/'attestation.bin';sig=root/'sig.bin'
     run('tpm2_nvcertify','-C','0x81010002','-c','o','-g','sha256','-f','plain','-s','rsassa','-q',nonce.hex(),'-o',str(sig),'--attestation',str(attest),'--size','32',index)
@@ -38,12 +49,12 @@ def main():
             p=start(state,log)
             try:
                 # Only disposable simulator, handles explicitly reserved within it.
-                run('tpm2_createek','-G','rsa','-c','0x81010001')
+                run('tpm2_createek','-G','rsa','-c','0x81010001','-u',str(root/'ek.pub'))
                 run('tpm2_createak','-C','0x81010001','-G','rsa','-g','sha256','-s','rsassa','-c',str(root/'ak.ctx'),'-u',str(root/'ak.pub'))
                 run('tpm2_flushcontext','-t')
                 run('tpm2_evictcontrol','-C','o','-c',str(root/'ak.ctx'),'0x81010002')
                 run('tpm2_flushcontext','-t')
-                run('tpm2_readpublic','-c','0x81010002','-f','pem','-o',str(root/'ak.pem'),'-q',str(root/'ak.qname'))
+                run('tpm2_readpublic','-c','0x81010002','-f','pem','-o',str(root/'ak.pem'),'-q',str(root/'ak.qname'),'-n',str(root/'ak.name'))
                 signer=(root/'ak.qname').read_bytes()
                 # tpm2-tools name file is raw TPM2B_NAME contents; support length-prefixed output only if exact.
                 if len(signer)==36 and signer[:2]==b'\x00\x22':signer=signer[2:]
@@ -54,8 +65,33 @@ def main():
                 j.bootstrap(bundle(0),snaps[0]['clock'])
                 identity=('fixture-device','fixture-repo','fixture-epoch')
                 ids=dict(zip(('device','repository','epoch'),identity),policy='st06-lab-v1')
-                a=Authority(root/'authority.sqlite')
-                a.enroll_fixture(ids,pem,signer,int(TPMAnchor.INDEX,16),read_receipt(j),anchor.read())
+                # Separate authority signing key, never part of device state or TPM enrollment.
+                keys=root/'authority-keys';keys.mkdir(mode=0o700)
+                private=keys/'checkpoint.key';public=keys/'checkpoint.pub'
+                command('openssl','genpkey','-algorithm','ED25519','-out',str(private))
+                command('openssl','pkey','-in',str(private),'-pubout','-out',str(public))
+                signer_service=CheckpointSigner(private,public)
+                a=SecureEnrollment(root/'authority.sqlite',signer_service)
+                ak_name=(root/'ak.name').read_bytes()
+                if len(ak_name)==36 and ak_name[:2]==b'\x00\x22':ak_name=ak_name[2:]
+                nonce,blob=a.begin_approved(ids,(root/'ek.pub').read_bytes(),ak_name,pem,signer,int(TPMAnchor.INDEX,16),read_receipt(j),anchor.read())
+                reject(lambda:a.challenge(*identity))
+                check('approved enrollment alone cannot reconcile before credential activation',True)
+                # Credential constructed for a different AK name cannot be activated by the actual AK.
+                (root/'wrong-secret').write_bytes(bytes(32))
+                wrong_name=ak_name[:2]+bytes([ak_name[2]^1])+ak_name[3:]
+                command('tpm2_makecredential','-Q','-T','none','-u',str(root/'ek.pub'),'-s',str(root/'wrong-secret'),'-n',wrong_name.hex(),'-o',str(root/'wrong-blob'))
+                check('real TPM refuses credential bound to another AK name',activate(root,(root/'wrong-blob').read_bytes(),True) is None)
+                secret=activate(root,blob)
+                eraw,esig=certify(root,nonce)
+                reject(lambda:a.complete(identity,nonce,bytes(32),eraw,esig))
+                reject(lambda:a.complete(('other-device',*identity[1:]),nonce,secret,eraw,esig))
+                check('wrong activation secret and identity rejected',True)
+                a.complete(identity,nonce,secret,eraw,esig)
+                check('MakeCredential and ActivateCredential prove approved EK/AK possession with initial NV evidence',True)
+                reject(lambda:a.complete(identity,nonce,secret,eraw,esig))
+                reject(lambda:a.begin_approved(ids,(root/'ek.pub').read_bytes(),ak_name,pem,signer,int(TPMAnchor.INDEX,16),read_receipt(j),anchor.read()))
+                check('enrollment replay and implicit replacement refused',True)
                 nonce=a.challenge(*identity);raw,sig=certify(root,nonce)
                 proof=parse_nv_attest(raw)
                 check('genuine AK NV Certify has pinned index name and exact journal digest',proof['index']==nv_name(int(TPMAnchor.INDEX,16)) and proof['digest']==anchor.read())
@@ -96,12 +132,27 @@ def main():
                 reject(lambda:a.reconcile(*identity,new,r3,s3,list(reversed(chain))))
                 check('fresh NV proof alone cannot skip checkpoint chain',True)
                 check('two exact offline transitions advance external checkpoint',a.reconcile(*identity,new,r3,s3,chain)==(3,anchor.read()))
+                with closing(sqlite3.connect(a.file)) as db:
+                    body,signature=db.execute('SELECT body,signature FROM signed_checkpoint WHERE nonce=?',(new,)).fetchone()
+                check('Ed25519 checkpoint verifies using pinned authority public key',verify_checkpoint(public,body,signature,identity,new,3,anchor.read()))
+                reject(lambda:verify_checkpoint(public,body,signature,identity,stale,3,anchor.read()))
+                reject(lambda:verify_checkpoint(public,body,signature,identity,new,2,anchor.read()))
+                corrupt=bytes([signature[0]^1])+signature[1:]
+                reject(lambda:verify_checkpoint(public,body,corrupt,identity,new,3,anchor.read()))
+                check('checkpoint replay, rollback and modified signature rejected',True)
                 reject(lambda:a.reconcile(*identity,stale,oldraw,oldsig,[]))
                 check('previously genuine unconsumed old proof refused after checkpoint advanced',True)
                 expired=a.challenge(*identity);er,es=certify(root,expired)
                 with closing(sqlite3.connect(a.file)) as db,db:db.execute('UPDATE challenge SET expires=0 WHERE nonce=?',(expired,))
                 reject(lambda:a.reconcile(*identity,expired,er,es,[]))
                 check('expired challenge refused',True)
+                # Force a signing failure: no accepted challenge or audit row may leak from rolled-back transaction.
+                retry=a.challenge(*identity);rr,rs=certify(root,retry)
+                a.checkpoint_signer=lambda *args: (_ for _ in ()).throw(ValueError('signer unavailable'))
+                reject(lambda:a.reconcile(*identity,retry,rr,rs,[]))
+                with closing(sqlite3.connect(a.file)) as db:
+                    check('signer failure rolls back challenge and checkpoint audit',db.execute('SELECT used FROM challenge WHERE nonce=?',(retry,)).fetchone()==(0,) and db.execute('SELECT count(*) FROM signed_checkpoint').fetchone()==(3,))
+                a.checkpoint_signer=signer_service
                 with closing(sqlite3.connect(a.file)) as db:
                     check('checkpoint and accepted challenge audit atomic',db.execute('SELECT generation FROM device').fetchone()==(3,) and db.execute('SELECT count(*) FROM audit').fetchone()==(3,) and db.execute('SELECT count(*) FROM challenge WHERE used=1').fetchone()==(3,))
             finally:stop(p)

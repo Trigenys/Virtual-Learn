@@ -79,7 +79,9 @@ def run(f):
         for resource in resources(f):
             recover_operation_lock(resource,cache,'parent-child-crash',audit)
             assert not resource.with_name(resource.name+'.pack-operation-lock').exists()
-        assert 'authorized-verifier-orphan-removal-intent' in audit.read_text()
+        records=[json.loads(line) for line in audit.read_text().splitlines()]
+        assert len(records)==4 and all(r['incident']=='parent-child-crash' for r in records)
+        assert records[0]['action']=='authorized-verifier-orphan-removal-intent'
         print('PASS: parent killed, live orphan verifier refused, both guards released after child death, audited recovery')
     finally:
         if p.poll() is None:

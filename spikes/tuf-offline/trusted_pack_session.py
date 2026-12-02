@@ -83,7 +83,7 @@ def recover_operation_lock(resource, cache, incident, audit):
     """Privileged maintenance primitive: caller must disable admission and quiesce all child verifiers.
     The kernel guard rejects live cooperative writers; no PID/age based cleanup.
     """
-    require(type(incident) is str and 0<len(incident)<=128 and not any(c in incident for c in '\\r\\n'), 'incident required')
+    require(type(incident) is str and 0<len(incident)<=128 and not any(c in incident for c in '\r\n'), 'incident required')
     p=Path(resource).resolve(); lock=p.with_name(p.name+'.pack-operation-lock')
     with kernel_guard(p):
         require(not os.path.lexists(Path(cache)/'.verify-lock'),'verifier state requires separate recovery')
@@ -91,7 +91,7 @@ def recover_operation_lock(resource, cache, incident, audit):
         require(stat.S_ISDIR(st.st_mode) and not (getattr(st,'st_file_attributes',0)&getattr(stat,'FILE_ATTRIBUTE_REPARSE_POINT',0)) and not any(lock.iterdir()), 'unsafe or nonempty orphan marker')
         # Audit intent before removal. Audit failure must not release the marker.
         with Path(audit).open('a',encoding='utf-8') as out:
-            out.write(json.dumps({'incident':incident,'resource':str(p),'action':'authorized-orphan-removal-intent'})+'\\n');out.flush();os.fsync(out.fileno())
+            out.write(json.dumps({'incident':incident,'resource':str(p),'action':'authorized-orphan-removal-intent'})+'\n');out.flush();os.fsync(out.fileno())
         lock.rmdir()
 
 class TrustedPacks:

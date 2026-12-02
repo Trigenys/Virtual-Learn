@@ -122,10 +122,13 @@ def main():
                 check('invalid submissions did not consume correct challenge',a.reconcile(*identity,fresh,raw2,sig2,[])==(1,anchor.read()))
                 stale=a.challenge(*identity);oldraw,oldsig=certify(root,stale)
                 # Offline advance twice using exact previously TUF-verified metadata.
-                chain=[]
+                checkpoint=j.observe()
                 for i in (1,2):
                     assert j.prepare(bundle(i),snaps[i]['clock'])
-                    j.commit(bundle(i),snaps[i]['clock']);chain.append(read_receipt(j))
+                    j.commit(bundle(i),snaps[i]['clock'])
+                j=Journal(j.file,anchor,'fixture-device','fixture-repo','fixture-epoch')
+                chain=j.export_chain(1,checkpoint)
+                check('durable journal exports exact offline transition chain after restart',len(chain)==2)
                 new=a.challenge(*identity);r3,s3=certify(root,new)
                 reject(lambda:a.reconcile(*identity,new,r3,s3,[]))
                 reject(lambda:a.reconcile(*identity,new,r3,s3,[chain[1]]))

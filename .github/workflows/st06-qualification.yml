@@ -59,6 +59,14 @@ jobs:
           test -d .st06-evidence/node_modules/tuf-js
           export TUF_MODULE="$(node -p "require('node:path').resolve('.st06-evidence/node_modules/tuf-js')")"
           node --test spikes/tuf-offline/offline_tuf.test.cjs spikes/tuf-offline/test_trust_session.cjs
+      - name: Continuity finite model and real process fault injection
+        if: always() && !cancelled()
+        run: |
+          python spikes/tuf-offline/model_continuity.py .st06-evidence/continuity-model.json
+          python spikes/tuf-offline/test_continuity_concurrency.py -v
+      - name: Native Windows TPM capability detection
+        if: matrix.os == 'windows-latest' && !cancelled()
+        run: python spikes/tuf-offline/windows_tbs_probe.py .st06-evidence/windows-tbs.json
       - name: Windows NTFS junction qualification
         if: matrix.os == 'windows-latest' && !cancelled()
         run: python spikes/tuf-offline/test_windows_paths.py
@@ -77,7 +85,7 @@ jobs:
           fi
           python spikes/tuf-offline/lab_preflight.py .st06-evidence/lab-preflight.json
       - name: Isolated virtual TPM protocol laboratory
-        if: matrix.os == 'ubuntu-latest' && !cancelled() && (contains(github.event.head_commit.message || '', 'tpm(st06):') || contains(github.event.head_commit.message || '', 'binding(st06):'))
+        if: matrix.os == 'ubuntu-latest' && !cancelled() && (contains(github.event.head_commit.message || '', 'tpm(st06):') || contains(github.event.head_commit.message || '', 'binding(st06):') || contains(github.event.head_commit.message || '', 'qualify(st06):'))
         run: |
           timeout 90s sudo apt-get install -y --no-install-recommends swtpm tpm2-tools
           python spikes/tuf-offline/test_tpm_lab.py .st06-evidence/tpm-lab.json
@@ -87,7 +95,7 @@ jobs:
           export ST06_NV_CONTINUITY_REPORT="$PWD/.st06-evidence/nv-continuity.json"
           node --test --test-name-pattern='NV (binding journal|continuity pack lifecycle)' spikes/tuf-offline/test_trust_session.cjs
       - name: Isolated NV Certify authority laboratory
-        if: matrix.os == 'ubuntu-latest' && !cancelled() && contains(github.event.head_commit.message || '', 'attest(st06):')
+        if: matrix.os == 'ubuntu-latest' && !cancelled() && (contains(github.event.head_commit.message || '', 'attest(st06):') || contains(github.event.head_commit.message || '', 'qualify(st06):'))
         run: |
           timeout 90s sudo apt-get install -y --no-install-recommends swtpm tpm2-tools
           export TUF_MODULE="$(node -p "require('node:path').resolve('.st06-evidence/node_modules/tuf-js')")"
@@ -120,6 +128,8 @@ jobs:
             .st06-evidence/nv-binding.json
             .st06-evidence/nv-continuity.json
             .st06-evidence/nv-attestation.json
+            .st06-evidence/continuity-model.json
+            .st06-evidence/windows-tbs.json
           include-hidden-files: true
           retention-days: 7
           if-no-files-found: warn

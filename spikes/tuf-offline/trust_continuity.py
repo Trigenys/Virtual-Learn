@@ -85,16 +85,20 @@ class Journal:
             # Simulator's freshly defined, unwritten NV EXTEND index starts at zero on first extend.
             # Caller must ensure fresh index; bootstrap is not a normal runtime operation.
             db.execute('CREATE TABLE states(slot TEXT PRIMARY KEY CHECK(slot IN (\'active\',\'pending\')),receipt BLOB NOT NULL,bundle BLOB NOT NULL,anchor BLOB NOT NULL) STRICT')
+            db.execute('CREATE TABLE history(generation TEXT PRIMARY KEY,receipt BLOB NOT NULL,anchor BLOB NOT NULL) STRICT')
             db.execute("INSERT INTO states VALUES('pending',?,?,?)",row);db.commit()
             self.anchor.extend(sha(DOMAIN+row[0]))
             require(self.observe()==row[2],'bootstrap readback mismatch')
             self.publish(db)
     def publish(self,db):
+        pending=self.row(db,'pending');p=self.validate(pending)
         with db:
+            db.execute('INSERT INTO history VALUES(?,?,?)',(p['generation'],pending[0],pending[2]))
             db.execute("DELETE FROM states WHERE slot='active'")
             db.execute("UPDATE states SET slot='active' WHERE slot='pending'")
     def current(self,db):
         active=self.row(db,'active');r=self.validate(active)
+        require(db.execute('SELECT receipt,anchor FROM history WHERE generation=?',(r['generation'],)).fetchone()==(active[0],active[2]),'active history mismatch')
         return active,r
     def inspect(self,db):
         active,a=self.current(db);pending=self.row(db,'pending');actual=self.observe()
@@ -184,6 +188,30 @@ class Journal:
                 pending=candidate
             self.advance_locked(db,active,pending,inject)
             return verdict
+    def export_chain(self,checkpoint_generation,checkpoint_digest):
+        """Bounded export only, not an authorization. Caller authenticates checkpoint separately.
+        No implicit pruning or migration; a missing prefix requires authorized recovery.
+        """
+        require(type(checkpoint_generation) is int and 1<=checkpoint_generation<=2**64-1 and type(checkpoint_digest) is bytes and len(checkpoint_digest)==32,'checkpoint bounds')
+        with self.locked() as db:
+            require(self.row(db,'pending') is None,'pending transition; recover first')
+            active,r=self.current(db)
+            require(self.observe()==active[2],'anchor mismatch')
+            current=int(r['generation'])
+            require(checkpoint_generation<=current and current-checkpoint_generation<=32,'reconciliation window exceeded')
+            start=db.execute('SELECT anchor FROM history WHERE generation=?',(str(checkpoint_generation),)).fetchone()
+            require(start==(checkpoint_digest,),'checkpoint not in local history')
+            previous=checkpoint_digest;chain=[]
+            for gen in range(checkpoint_generation+1,current+1):
+                row=db.execute('SELECT receipt,anchor FROM history WHERE generation=?',(str(gen),)).fetchone()
+                require(row is not None,'missing history')
+                raw,digest=row
+                require(len(raw)<=4096,'history receipt bounds')
+                v=json.loads(raw)
+                require(canonical(v)==raw and v['generation']==str(gen) and v['previous']==previous.hex() and all(v[k]==val for k,val in self.ids.items()) and expected(previous,raw)==digest,'history continuity mismatch')
+                chain.append(raw);previous=digest
+            require(previous==active[2],'history does not reach anchored state')
+            return chain
     def accepted(self):
         """Return exact anchored bytes only when there is no uncommitted candidate."""
         with self.locked() as db:

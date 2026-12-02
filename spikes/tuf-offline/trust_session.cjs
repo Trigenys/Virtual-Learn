@@ -25,11 +25,11 @@ function syncDir(dir) {
   if(process.platform==='win32') return;
   const fd=fs.openSync(dir,'r'); try {fs.fsyncSync(fd);} finally {fs.closeSync(fd);}
 }
-function atomicJson(file,value) {
+function atomicBytes(file,value) {
   const dir=path.dirname(file), tmp=path.join(dir,'.state-'+randomUUID());
   try {
     const fd=fs.openSync(tmp,'wx',0o600);
-    try {fs.writeFileSync(fd,JSON.stringify(value));fs.fsyncSync(fd);} finally {fs.closeSync(fd);}
+    try {fs.writeFileSync(fd,value);fs.fsyncSync(fd);} finally {fs.closeSync(fd);}
     fs.renameSync(tmp,file);syncDir(dir);
   } finally {fs.rmSync(tmp,{force:true});}
 }
@@ -44,19 +44,72 @@ function metadataState(dir,flush=false) {
   }
   return state;
 }
-function checkReceipt(dir) {
-  const receipt=JSON.parse(readSmall(receiptPath(dir),2048));
-  const observed=metadataState(dir);
-  check(plain(receipt)&&JSON.stringify(receipt)===JSON.stringify(observed),'trust cache differs from last accepted state; operator recovery required');
+function atomicJson(file,value) {atomicBytes(file,JSON.stringify(value));}
+function loadReceipt(dir) {
+  const raw=readSmall(receiptPath(dir),2048), receipt=JSON.parse(raw);
+  check(plain(receipt)&&Object.keys(receipt).sort().join(',')==='lastSeenMs,metadata,v'&&receipt.v===2&&
+    Number.isSafeInteger(receipt.lastSeenMs)&&receipt.lastSeenMs>=0&&plain(receipt.metadata)&&
+    Object.keys(receipt.metadata).every(k=>META_FILES.includes(k)&&/^[0-9a-f]{64}$/.test(receipt.metadata[k]))&&
+    Object.hasOwn(receipt.metadata,'root.json'),'invalid trust receipt');
+  return {raw,receipt};
 }
-function sealReceipt(dir) {
-  const state=metadataState(dir,true);syncDir(dir);atomicJson(receiptPath(dir),state);
+function sameState(a,b) {
+  return META_FILES.every(k=>a[k]===b[k]);
 }
-function persistClock(dir,now) {
-  const file=path.join(dir,'trust-clock.json');
-  const old=JSON.parse(readSmall(file,128));
-  check(plain(old)&&Object.keys(old).length===1&&Number.isSafeInteger(old.lastSeenMs)&&old.lastSeenMs>=0&&now>=old.lastSeenMs,'missing/rolled back trust clock');
-  atomicJson(file,{lastSeenMs:now});
+function checkedDir(dir) {
+  check(path.isAbsolute(dir),'trusted absolute paths required');
+  const d=fs.lstatSync(dir);check(d.isDirectory()&&!d.isSymbolicLink(),'private directory required');
+}
+function beginSession(dir,now) {
+  const {receipt}=loadReceipt(dir);
+  check(sameState(receipt.metadata,metadataState(dir)),'trust cache differs from last accepted state; operator recovery required');
+  check(Number.isSafeInteger(now)&&now>=receipt.lastSeenMs,'rolled back trust clock');
+  // The time floor and metadata hashes are a single atomic record; no separate rollback-able clock file.
+  atomicJson(receiptPath(dir),{v:2,lastSeenMs:now,metadata:receipt.metadata});
+  return now;
+}
+function sealReceipt(dir,now) {
+  const state=metadataState(dir,true);syncDir(dir);
+  atomicJson(receiptPath(dir),{v:2,lastSeenMs:now,metadata:state});
+}
+// Maintenance primitive only. Caller must quiesce ALL pack writers and child verifiers,
+// hold the existing operation locks, and supply a receipt digest from an independent trusted authority.
+// Never restore a different root here; root repair/rotation requires the separate trust-bootstrap procedure.
+function restoreAccepted({cache,backup,expectedReceiptSha256}) {
+  checkedDir(cache);checkedDir(backup);
+  check(fs.realpathSync(cache)!==fs.realpathSync(backup),'separate backup required');
+  check(typeof expectedReceiptSha256==='string'&&/^[0-9a-f]{64}$/.test(expectedReceiptSha256),'external receipt digest required');
+  const lock=path.join(cache,'.verify-lock');fs.mkdirSync(lock,{mode:0o700});
+  try {
+    const {raw,receipt}=loadReceipt(cache);
+    check(sha(raw)===expectedReceiptSha256,'external trust anchor mismatch');
+    check(sha(readSmall(path.join(cache,'root.json'),LIMIT))===receipt.metadata['root.json'],'root recovery requires trusted bootstrap');
+    // Validate and retain the complete bounded backup BEFORE any write.
+    const data=new Map();
+    for(const name of META_FILES) {
+      if(Object.hasOwn(receipt.metadata,name)) {
+        const b=readSmall(path.join(backup,name),LIMIT);
+        check(sha(b)===receipt.metadata[name],'backup differs from accepted receipt');data.set(name,b);
+      } else {
+        try {readSmall(path.join(backup,name),LIMIT);throw Error('unexpected backup metadata');}
+        catch(e){if(e.code!=='ENOENT')throw e;}
+      }
+    }
+    for(const name of META_FILES.slice(1)) {
+      const file=path.join(cache,name);
+      // Refuse special files even in a corrupt cache.
+      try {readSmall(file,LIMIT);}catch(e){if(e.code!=='ENOENT')throw e;}
+    }
+    for(const name of META_FILES.slice(1)) {
+      const file=path.join(cache,name);
+      if(data.has(name)) atomicBytes(file,data.get(name));
+      else fs.rmSync(file,{force:true});
+    }
+    syncDir(cache);
+    check(sameState(receipt.metadata,metadataState(cache)),'recovery incomplete');
+    // Never re-seal or lower the external receipt/time floor.
+    return true;
+  } finally {fs.rmdirSync(lock);}
 }
 async function verifyBatch({entry,cache,metadata,manifests}) {
   check(path.isAbsolute(entry)&&path.isAbsolute(cache),'trusted absolute paths required');
@@ -76,14 +129,13 @@ async function verifyBatch({entry,cache,metadata,manifests}) {
     for (const name of ['timestamp.json','snapshot.json','targets.json']) {
       const p=path.join(cache,name);try {readSmall(p,LIMIT);} catch(e) {if(e.code!=='ENOENT') throw e;}
     }
-    checkReceipt(cache);
-    persistClock(cache,Date.now());
+    const started=beginSession(cache,Date.now());
     class Fetcher extends lib.BaseFetcher {async fetch(url){if(!files.has(url))throw new DownloadHTTPError('offline metadata absent',404);return Readable.toWeb(Readable.from([files.get(url)],{objectMode:false}));}}
     const u=new lib.Updater({metadataDir:cache,metadataBaseUrl:BASE,targetDir:cache,targetBaseUrl:'https://offline.invalid/targets/',fetcher:new Fetcher(),config:{maxRootRotations:8,maxDelegations:0,rootMaxLength:LIMIT,timestampMaxLength:16384,snapshotMaxLength:LIMIT,targetsMaxLength:LIMIT}});
     await u.refresh();
     // Persist the accepted repository state even when the requested target is later rejected.
     // Never re-seal a partially failed refresh or reconstruct a missing receipt automatically.
-    sealReceipt(cache);
+    sealReceipt(cache,started);
     for (const [h,b] of targets) {
       const info=await u.getTargetInfo('manifests/'+h+'.json');check(info,'manifest not authorized in current snapshot');
       await info.verify(Readable.from([b]));
@@ -91,7 +143,7 @@ async function verifyBatch({entry,cache,metadata,manifests}) {
     return [...targets.keys()].sort();
   } finally {fs.rmdirSync(lock);}
 }
-module.exports={verifyBatch};
+module.exports={verifyBatch,restoreAccepted};
 if(require.main===module) {
   (async()=>{
     let chunks=[],n=0;for await(const b of process.stdin){n+=b.length;check(n<=12*1024*1024,'request limit');chunks.push(b);}

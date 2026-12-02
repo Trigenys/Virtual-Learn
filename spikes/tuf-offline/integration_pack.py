@@ -65,6 +65,21 @@ with subprocess.Popen([sys.executable,'-c',child_code,str(HERE),str(CORE),str(ro
     finally:
         child.stdin.close()
         assert child.wait(timeout=5)==0
+# Real abrupt process death leaves an orphan. Never break based on age or PID alone.
+child = subprocess.Popen([sys.executable,'-c',child_code,str(HERE),str(CORE),str(root/'packs.db')],
+                         stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+try:
+    assert child.stdout.readline().strip()=='locked'
+    child.kill()
+    child.wait(timeout=5)
+    rejected(lambda:packs.activate(release,m1,4))
+finally:
+    if child.poll() is None:
+        child.kill();child.wait(timeout=5)
+    child.stdin.close();child.stdout.close()
+# Test fixture is exclusively owned by this test and all child processes are confirmed dead.
+# Production recovery is an authorized maintenance procedure, never automatic lock breaking.
+(root/'packs.db.pack-operation-lock').rmdir()
 # Inject failure inside activation; subsequent operation proves cooperative locks released.
 def interrupted(): raise RuntimeError('injected rollback')
 

@@ -6,7 +6,7 @@ const os=require('node:os');
 const path=require('node:path');
 const {createHash,generateKeyPairSync,sign}=require('node:crypto');
 const {createRequire}=require('node:module');
-const {verifyBatch}=require('./trust_session.cjs');
+const {verifyBatch,restoreAccepted}=require('./trust_session.cjs');
 const entry=process.env.TUF_MODULE;
 assert(entry&&path.isAbsolute(entry));
 const r=require('node:module').createRequire(require.resolve(entry));
@@ -23,7 +23,7 @@ function fixture(t){
  const cache=path.join(dir,'cache');fs.mkdirSync(cache);const roots=[key(),key(),key()],timestamp=key(),snapshot=key(),targets=key();
  const role=(ks,n=1)=>({keyids:ks.map(k=>k.id),threshold:n});
  const root=signed('root',1,{consistent_snapshot:true,keys:Object.fromEntries([...roots,timestamp,snapshot,targets].map(k=>[k.id,k.data])),roles:{root:role(roots,2),timestamp:role([timestamp]),snapshot:role([snapshot]),targets:role([targets])}},roots.slice(0,2));
- fs.writeFileSync(path.join(cache,'root.json'),root);fs.writeFileSync(path.join(dir,'cache.trust-state.json'),JSON.stringify({'root.json':sha(root)}));fs.writeFileSync(path.join(cache,'trust-clock.json'),JSON.stringify({lastSeenMs:Date.now()-1000}));
+ fs.writeFileSync(path.join(cache,'root.json'),root);fs.writeFileSync(path.join(dir,'cache.trust-state.json'),JSON.stringify({v:2,lastSeenMs:Date.now()-1000,metadata:{'root.json':sha(root)}}));
  const manifest=(pack,deps=[])=>json({v:1,pack,version:'1',platform:'win-x64',sequence:1,assets:[{sha256:sha(Buffer.from('asset')),size:5,media_type:'application/octet-stream',purpose:'fixture'}],dependencies:deps});
  const base=manifest('base'),mid=manifest('mid',[sha(base)]),top=manifest('pct',[sha(mid)]),all=[base,mid,top];
  const publish=(v=1,authorized=all,expiry=expires())=>{const tt=signed('targets',v,{targets:Object.fromEntries(authorized.map(b=>['manifests/'+sha(b)+'.json',{length:b.length,hashes:{sha256:sha(b)}}]))},[targets]);const sn=signed('snapshot',v,{meta:{'targets.json':{version:v,length:tt.length,hashes:{sha256:sha(tt)}}}},[snapshot]);const ts=signed('timestamp',v,{meta:{'snapshot.json':{version:v,length:sn.length,hashes:{sha256:sha(sn)}}}},[timestamp],expiry);return {'timestamp.json':b64(ts),[v+'.snapshot.json']:b64(sn),[v+'.targets.json']:b64(tt)};};
@@ -35,8 +35,8 @@ test('signed parent cannot authorize missing transitive dependency',async t=>{co
 test('changed bytes not authorized',async t=>{const f=fixture(t);await assert.rejects(f.verify(f.publish(),[...f.all.slice(0,2),Buffer.concat([f.top,Buffer.from(' ')])]));});
 test('rollback metadata refused across sessions',async t=>{const f=fixture(t);await f.verify(f.publish(2));await assert.rejects(f.verify(f.publish(1)));});
 test('expired timestamp refused',async t=>{const f=fixture(t);await assert.rejects(f.verify(f.publish(1,f.all,new Date(Date.now()-10000).toISOString())));});
-test('clock rollback refused',async t=>{const f=fixture(t);fs.writeFileSync(path.join(f.cache,'trust-clock.json'),JSON.stringify({lastSeenMs:Date.now()+60000}));await assert.rejects(f.verify());});
-test('missing trust clock refused',async t=>{const f=fixture(t);fs.unlinkSync(path.join(f.cache,'trust-clock.json'));await assert.rejects(f.verify());});
+test('clock rollback refused',async t=>{const f=fixture(t);const p=path.join(f.dir,'cache.trust-state.json');const r=JSON.parse(fs.readFileSync(p));r.lastSeenMs=Date.now()+60000;fs.writeFileSync(p,JSON.stringify(r));await assert.rejects(f.verify(),/rolled back trust clock/);});
+test('missing trust clock refused',async t=>{const f=fixture(t);const p=path.join(f.dir,'cache.trust-state.json');const r=JSON.parse(fs.readFileSync(p));delete r.lastSeenMs;fs.writeFileSync(p,JSON.stringify(r));await assert.rejects(f.verify(),/invalid trust receipt/);});
 test('missing trust root refused even if supplied as media root',async t=>{const f=fixture(t);const root=fs.readFileSync(path.join(f.cache,'root.json'));fs.unlinkSync(path.join(f.cache,'root.json'));await assert.rejects(f.verify({...f.publish(),'1.root.json':b64(root)}));});
 test('second writer refused',async t=>{const f=fixture(t);fs.mkdirSync(path.join(f.cache,'.verify-lock'));await assert.rejects(f.verify());});
 test('traversal name refused',async t=>{const f=fixture(t);await assert.rejects(f.verify({...f.publish(),'../root.json':'YQ=='}));});
@@ -62,4 +62,47 @@ test('partial cache restore rejected against retained receipt; exact restore rec
 test('missing cached metadata cannot silently reset rollback state',async t=>{
  const f=fixture(t);await f.verify(f.publish(2));fs.unlinkSync(path.join(f.cache,'snapshot.json'));
  await assert.rejects(f.verify(f.publish(1)),/trust cache differs/);
+});
+
+const receiptFile=f=>path.join(f.dir,'cache.trust-state.json');
+function backupCache(f,name) {
+ const backup=path.join(f.dir,name);fs.mkdirSync(backup);
+ for(const n of ['root.json','timestamp.json','snapshot.json','targets.json']){
+   const p=path.join(f.cache,n);if(fs.existsSync(p))fs.copyFileSync(p,path.join(backup,n));
+ }
+ return backup;
+}
+test('operator restores exact accepted metadata without resealing the receipt',async t=>{
+ const f=fixture(t);await f.verify(f.publish(2));const backup=backupCache(f,'backup');
+ const receipt=fs.readFileSync(receiptFile(f)), anchor=sha(receipt);
+ fs.unlinkSync(path.join(f.cache,'snapshot.json'));
+ assert.equal(restoreAccepted({cache:f.cache,backup,expectedReceiptSha256:anchor}),true);
+ assert.deepEqual(fs.readFileSync(receiptFile(f)),receipt);
+ await f.verify(f.publish(2));
+});
+test('stale backup rejected before any writes; current state unchanged',async t=>{
+ const f=fixture(t);await f.verify(f.publish(1));const backup=backupCache(f,'old');
+ await f.verify(f.publish(2));const anchor=sha(fs.readFileSync(receiptFile(f)));
+ const current=fs.readFileSync(path.join(f.cache,'timestamp.json'));
+ assert.throws(()=>restoreAccepted({cache:f.cache,backup,expectedReceiptSha256:anchor}),/backup differs/);
+ assert.deepEqual(fs.readFileSync(path.join(f.cache,'timestamp.json')),current);
+});
+test('coordinated cache and receipt rollback detected during anchored recovery',async t=>{
+ const f=fixture(t);await f.verify(f.publish(1));const backup=backupCache(f,'old');
+ const oldReceipt=fs.readFileSync(receiptFile(f));
+ await f.verify(f.publish(2));const anchor=sha(fs.readFileSync(receiptFile(f)));
+ for(const name of fs.readdirSync(backup))fs.copyFileSync(path.join(backup,name),path.join(f.cache,name));
+ fs.writeFileSync(receiptFile(f),oldReceipt);
+ assert.throws(()=>restoreAccepted({cache:f.cache,backup,expectedReceiptSha256:anchor}),/external trust anchor mismatch/);
+});
+test('normal recovery will not replace a changed root',async t=>{
+ const f=fixture(t);await f.verify();const backup=backupCache(f,'backup');
+ const anchor=sha(fs.readFileSync(receiptFile(f)));fs.writeFileSync(path.join(f.cache,'root.json'),'corrupt');
+ assert.throws(()=>restoreAccepted({cache:f.cache,backup,expectedReceiptSha256:anchor}),/root recovery requires/);
+ assert.equal(fs.readFileSync(path.join(f.cache,'root.json'),'utf8'),'corrupt');
+});
+test('maintenance restore cannot run while verifier lock is held',async t=>{
+ const f=fixture(t);await f.verify();const backup=backupCache(f,'backup');
+ const anchor=sha(fs.readFileSync(receiptFile(f)));fs.mkdirSync(path.join(f.cache,'.verify-lock'));
+ assert.throws(()=>restoreAccepted({cache:f.cache,backup,expectedReceiptSha256:anchor}),/EEXIST/);
 });

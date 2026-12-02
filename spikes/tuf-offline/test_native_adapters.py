@@ -44,6 +44,21 @@ class CodecTests(unittest.TestCase):
             print('TBS_CONTEXT_UNAVAILABLE: '+str(e),flush=True)
             self.skipTest('TPM or TBS unavailable; no native TPM qualification')
 
+def swtpm_submit(request):
+    import socket
+    with socket.create_connection(('127.0.0.1',2321),timeout=5) as sock:
+        sock.sendall(request)
+        def exact(n):
+            parts=[]
+            while n:
+                b=sock.recv(n)
+                if not b:raise ValueError('truncated simulator response')
+                parts.append(b);n-=len(b)
+            return b''.join(parts)
+        h=exact(10);size=int.from_bytes(h[2:6],'big')
+        if not 10<=size<=4096:raise ValueError('simulator response length')
+        return h+exact(size-10)
+
 def swtpm_codec(root,run):
     index=0x150001a;secret=os.urandom(16).hex().encode()
     (root/'codec-auth').write_bytes(secret)

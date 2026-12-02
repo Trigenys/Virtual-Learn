@@ -19,7 +19,7 @@ def require(ok,msg):
 
 def nv_name(index,attributes=0x20020042):
     # Explicit lab template: OWNERWRITE | OWNERREAD | NT_EXTEND | WRITTEN, SHA256, no policy, size 32.
-    require(attributes in (0x20020042,0x20020044),'approved NV template')
+    require(attributes in (0x20020042,0x20020044,0x20040044),'approved NV template')
     public=struct.pack('>IHIHH',index,0x000b,attributes,0,32)
     return b'\x00\x0b'+sha(public)
 

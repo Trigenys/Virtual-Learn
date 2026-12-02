@@ -132,7 +132,7 @@ def check_expirations(bundle,latest):
         dt=datetime.fromisoformat(expiry.replace('Z','+00:00'))
         require(dt.tzinfo is not None and int(dt.timestamp()*1000)>latest,'expired TUF metadata at authenticated upper bound')
 
-def serve(authority,gate,time_signer,cert,key,*,port=0,bind='127.0.0.1'):
+def serve(authority,gate,time_signer,cert,key,*,port=0,bind='127.0.0.1',enrollment_policy=None):
     class Handler(http.server.BaseHTTPRequestHandler):
         def log_message(self,*args):pass
         def do_GET(self):
@@ -144,7 +144,7 @@ def serve(authority,gate,time_signer,cert,key,*,port=0,bind='127.0.0.1'):
             code=400;reply={'error':'invalid_request'}
             try:
                 self.connection.settimeout(20)
-                require(self.path in ('/v1/challenge','/v1/reconcile','/v1/time'),'unknown route')
+                require(self.path in ('/v1/challenge','/v1/reconcile','/v1/time','/v1/enrollment/begin','/v1/enrollment/complete'),'unknown route')
                 require(self.headers.get('Transfer-Encoding') is None and self.headers.get('Content-Type')=='application/json','request content type')
                 n=int(self.headers.get('Content-Length','0'));require(0<n<=14000000,'request length')
                 data=strict_json(self.rfile.read(n))
@@ -153,7 +153,11 @@ def serve(authority,gate,time_signer,cert,key,*,port=0,bind='127.0.0.1'):
                 token=self.headers.get('Authorization','')
                 require(token.startswith('Bearer ') and gate.authorize(token[7:],identity),'authorization')
                 code=400;reply={'error':'invalid_request'}
-                if self.path=='/v1/challenge':
+                if self.path.startswith('/v1/enrollment/'):
+                    require(enrollment_policy is not None,'enrollment disabled')
+                    fn=enrollment_policy.begin if self.path.endswith('/begin') else enrollment_policy.complete
+                    reply=fn(authority,identity,data)
+                elif self.path=='/v1/challenge':
                     require(set(data)=={'identity'},'challenge schema')
                     reply={'nonce':authority.challenge(*identity).hex()}
                 elif self.path=='/v1/time':

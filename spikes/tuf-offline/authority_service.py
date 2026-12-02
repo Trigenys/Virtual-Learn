@@ -67,7 +67,10 @@ def main():
     keys=OIDCKeys(ISSUER);keys.refresh()
     authority=SecureEnrollment(dbfile,signer)
     authority.snapshot_validator=SnapshotValidator('node',args.tuf_module)
-    server=serve(authority,ReloadingGate(keys,args.config),TimeSigner(args.keys/'time.key'),args.keys/'tls.crt',args.keys/'tls.key',port=args.port,bind=args.bind)
+    from enrollment_policy import EnrollmentPolicy
+    approval=args.keys/'enrollment-approval'
+    policy=EnrollmentPolicy(approval) if approval.is_dir() else None
+    server=serve(authority,ReloadingGate(keys,args.config),TimeSigner(args.keys/'time.key'),args.keys/'tls.crt',args.keys/'tls.key',port=args.port,bind=args.bind,enrollment_policy=policy)
     try:server.serve_forever()
     finally:server.server_close()
 if __name__=='__main__':main()

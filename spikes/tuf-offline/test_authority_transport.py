@@ -51,7 +51,7 @@ def exercise(root,authority,j,identity,certify,bundle,next_clock,public,node,man
     check('OIDC refuses cross-origin JWKS discovery',True)
     def token(**overrides):
         now=int(time.time())
-        claims={'iss':issuer,'aud':[audience],'sub':'operator','org':{'id':'school'},'app':'virtual-learn','roles':['trust-operator'],'scope':'openid org roles','iat':now,'exp':now+300,**overrides}
+        claims={'iss':issuer,'aud':[audience],'sub':'operator','org':{'id':'school'},'app':'virtual-learn','client_id':'virtual-learn-trust','roles':['trust-operator'],'scope':'openid org roles','iat':now,'exp':now+300,**overrides}
         msg=b64url(canonical({'alg':'EdDSA','typ':'at+jwt','kid':kid}))+'.'+b64url(canonical(claims))
         return msg+'.'+b64url(sign_ed25519(issuer_key,msg.encode('ascii')))
     tok=token()
@@ -71,6 +71,7 @@ def exercise(root,authority,j,identity,certify,bundle,next_clock,public,node,man
         reject(lambda:request('challenge',{},token(aud=['wrong'])))
         reject(lambda:request('challenge',{},token(org={'id':'other-school'})))
         reject(lambda:request('challenge',{},token(roles=['student'])))
+        reject(lambda:request('challenge',{},token(client_id='other-client')))
         reject(lambda:request('challenge',{},token(exp=int(time.time())-1)))
         reject(lambda:request('challenge',{},tok[:-1]+('A' if tok[-1]!='A' else 'B')))
         check('HTTPS rejects wrong audience, tenant, role, expiry and modified token',True)

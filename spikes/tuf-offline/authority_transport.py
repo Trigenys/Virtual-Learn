@@ -59,7 +59,7 @@ class TokenGate:
         now=int(time.time());aud=claims.get('aud');aud=[aud] if isinstance(aud,str) else aud
         require(claims.get('iss')==self.issuer and type(aud) is list and self.audience in aud and all(isinstance(x,str) for x in aud),'issuer/audience')
         require(type(claims.get('exp')) is int and type(claims.get('iat')) is int and claims['iat']<=now<claims['exp'] and claims['exp']-claims['iat']<=900,'token time')
-        require(claims.get('app')=='virtual-learn' and type(claims.get('scope')) is str and {'org','roles'}<=set(claims['scope'].split()) and type(claims.get('roles')) is list and 'trust-operator' in claims['roles'],'application permission')
+        require(claims.get('app')=='virtual-learn' and claims.get('client_id')=='virtual-learn-trust' and type(claims.get('scope')) is str and {'org','roles'}<=set(claims['scope'].split()) and type(claims.get('roles')) is list and 'trust-operator' in claims['roles'],'application permission')
         org=claims.get('org');require(type(org) is dict and isinstance(org.get('id'),str) and isinstance(claims.get('sub'),str),'identity claims')
         require((claims['sub'],org['id'],identity) in self.assignments,'resource permission')
         return True
@@ -132,9 +132,14 @@ def check_expirations(bundle,latest):
         dt=datetime.fromisoformat(expiry.replace('Z','+00:00'))
         require(dt.tzinfo is not None and int(dt.timestamp()*1000)>latest,'expired TUF metadata at authenticated upper bound')
 
-def serve(authority,gate,time_signer,cert,key):
+def serve(authority,gate,time_signer,cert,key,*,port=0):
     class Handler(http.server.BaseHTTPRequestHandler):
         def log_message(self,*args):pass
+        def do_GET(self):
+            if self.path!='/health':
+                self.send_error(404);return
+            raw=b'{"status":"ok"}'
+            self.send_response(200);self.send_header('Content-Type','application/json');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(raw)));self.end_headers();self.wfile.write(raw)
         def do_POST(self):
             code=400;reply={'error':'invalid_request'}
             try:
@@ -168,9 +173,9 @@ def serve(authority,gate,time_signer,cert,key):
                 code=200
             except (ValueError,TypeError,KeyError,AttributeError,sqlite3.Error,OSError,subprocess.SubprocessError):pass
             raw=canonical(reply)
-            self.send_response(code);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(raw)));self.end_headers();self.wfile.write(raw)
+            self.send_response(code);self.send_header('Content-Type','application/json');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(raw)));self.end_headers();self.wfile.write(raw)
     require(authority.snapshot_validator is not None and authority.checkpoint_signer is not None,'authority verification mandatory')
-    server=http.server.HTTPServer(('127.0.0.1',0),Handler)
+    server=http.server.HTTPServer(('127.0.0.1',port),Handler)
     ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);ctx.minimum_version=ssl.TLSVersion.TLSv1_2;ctx.load_cert_chain(cert,key)
     server.socket=ctx.wrap_socket(server.socket,server_side=True)
     return server

@@ -7,7 +7,7 @@ const path=require('node:path');
 const {createHash,generateKeyPairSync,sign}=require('node:crypto');
 const {createRequire}=require('node:module');
 const {DatabaseSync}=require('node:sqlite');
-const {verifyBatch,restoreAccepted}=require('./trust_session.cjs');
+const {verifyBatch,restoreAccepted,recoverVerifierLock}=require('./trust_session.cjs');
 const entry=process.env.TUF_MODULE;
 assert(entry&&path.isAbsolute(entry));
 const r=require('node:module').createRequire(require.resolve(entry));
@@ -125,4 +125,29 @@ test('interrupted anchor advance fails closed on next operation',async t=>{
  const f=fixture(t);await f.verify();const db=new DatabaseSync(f.anchorPath);
  db.prepare('UPDATE trust_anchor SET digest=?,sequence=sequence+1 WHERE identity=?').run('a'.repeat(64),f.identity);db.close();
  await assert.rejects(f.verify(),/external trust anchor mismatch/);
+});
+
+test('live verifier cannot be recovered; actual killed verifier can be recovered with consistent anchored state',async t=>{
+ const f=fixture(t);await f.verify();
+ const {spawn}=require('node:child_process'),{once}=require('node:events');
+ const script="const fs=require('node:fs'),p=require('node:path');require(process.argv[1]).acquireVerifierSession(process.argv[2]);console.log('locked');setInterval(()=>{},1000);";
+ const child=spawn(process.execPath,['-e',script,path.join(__dirname,'verifier_guard.cjs'),f.cache],{stdio:['ignore','pipe','pipe']});
+ const exited=once(child,'exit');let timeout;
+ try {
+  await Promise.race([new Promise((resolve,reject)=>{child.stdout.once('data',b=>{if(String(b).includes('locked'))resolve();else reject(Error('missing handshake'));});child.once('error',reject);}),new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('verifier handshake timeout')),5000);})]);
+  const opts={cache:f.cache,anchorPath:f.anchorPath,identity:f.identity,incident:'test-killed-verifier',auditPath:path.join(f.dir,'recovery.jsonl')};
+  assert.throws(()=>recoverVerifierLock(opts),/active verifier guard/);
+  child.kill();await exited;
+  assert.throws(()=>recoverVerifierLock({...opts,auditPath:path.join(f.dir,'missing','audit')}),/ENOENT/);
+  assert.equal(fs.existsSync(path.join(f.cache,'.verify-lock')),true);
+  assert.equal(recoverVerifierLock(opts),true);
+  assert.equal(JSON.parse(fs.readFileSync(opts.auditPath,'utf8')).incident,opts.incident);
+  await f.verify();
+ }finally{clearTimeout(timeout);if(child.exitCode===null&&child.signalCode===null){child.kill();await exited;}}
+});
+test('orphan recovery refuses corrupted anchored metadata and retains marker',async t=>{
+ const f=fixture(t);await f.verify();const marker=path.join(f.cache,'.verify-lock');fs.mkdirSync(marker);
+ fs.unlinkSync(path.join(f.cache,'snapshot.json'));
+ assert.throws(()=>recoverVerifierLock({cache:f.cache,anchorPath:f.anchorPath,identity:f.identity,incident:'corrupt-cache',auditPath:path.join(f.dir,'recovery.jsonl')}),/inconsistent trust state/);
+ assert.equal(fs.existsSync(marker),true);
 });

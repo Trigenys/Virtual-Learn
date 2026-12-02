@@ -25,6 +25,18 @@ class TrustSession:
         self.cache=Path(cache).absolute()
         self.command = [str(Path(p).absolute()) for p in (node, script, module, cache, anchor)] + [identity]
 
+    def recover_verifier(self, db_file, cas_root, incident, audit):
+        # Privileged caller must disable admission and quiesce all unrelated writers.
+        resources={Path(p).resolve() for p in (db_file,cas_root,self.cache)}
+        with ExitStack() as stack:
+            for resource in sorted(resources,key=lambda p:os.path.normcase(str(p))):
+                stack.enter_context(kernel_guard(resource))
+            script=Path(self.command[1]).with_name('recover_verifier.cjs')
+            try:
+                subprocess.run([self.command[0],str(script),str(self.cache),self.command[4],self.command[5],incident,str(Path(audit).absolute())],check=True,timeout=30,capture_output=True)
+            except (OSError,subprocess.SubprocessError) as e:
+                raise StorageError('verifier recovery refused') from e
+
     def authorize(self, metadata, raws):
         require(type(metadata) is dict and len(metadata) <= 64 and 1 <= len(raws) <= 257, 'batch bounds')
         values = list(metadata.values()) + list(raws)

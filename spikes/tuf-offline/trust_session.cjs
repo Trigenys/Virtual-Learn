@@ -5,6 +5,7 @@ const path = require('node:path');
 const { Readable } = require('node:stream');
 const { createHash, randomUUID } = require('node:crypto');
 const {openAnchor}=require('./trust_anchor.cjs');
+const {acquireVerifierGuard,acquireVerifierSession}=require('./verifier_guard.cjs');
 const LIMIT = 262144, BUDGET = 8 * 1024 * 1024;
 const BASE = 'https://offline.invalid/metadata/';
 const metaName = /^(?:timestamp\.json|[1-9][0-9]{0,14}\.(?:root|snapshot|targets)\.json|snapshot\.json|targets\.json)$/;
@@ -86,7 +87,7 @@ function restoreAccepted({cache,backup,expectedReceiptSha256}) {
   checkedDir(cache);checkedDir(backup);
   check(fs.realpathSync(cache)!==fs.realpathSync(backup),'separate backup required');
   check(typeof expectedReceiptSha256==='string'&&/^[0-9a-f]{64}$/.test(expectedReceiptSha256),'external receipt digest required');
-  const lock=path.join(cache,'.verify-lock');fs.mkdirSync(lock,{mode:0o700});
+  const release=acquireVerifierSession(cache);
   try {
     const {raw,receipt}=loadReceipt(cache);
     check(sha(raw)===expectedReceiptSha256,'external trust anchor mismatch');
@@ -116,7 +117,25 @@ function restoreAccepted({cache,backup,expectedReceiptSha256}) {
     check(sameState(receipt.metadata,metadataState(cache)),'recovery incomplete');
     // Never re-seal or lower the external receipt/time floor.
     return true;
-  } finally {fs.rmdirSync(lock);}
+  } finally {release();}
+}
+// Privileged maintenance only, called after admission is disabled and parent guards are held.
+function recoverVerifierLock({cache,anchorPath,identity,incident,auditPath}) {
+  checkedDir(cache);
+  check(typeof incident==='string'&&/^[a-zA-Z0-9._-]{1,128}$/.test(incident),'incident required');
+  check(typeof auditPath==='string'&&path.isAbsolute(auditPath),'protected audit path required');
+  const release=acquireVerifierGuard(cache);let anchor;
+  try {
+    const marker=path.join(cache,'.verify-lock'),st=fs.lstatSync(marker);
+    check(st.isDirectory()&&!st.isSymbolicLink()&&fs.readdirSync(marker).length===0,'unsafe orphan marker');
+    anchor=openAnchor(anchorPath,identity,cache);
+    const {raw,receipt}=loadReceipt(cache);anchor.assert(raw);
+    check(sameState(receipt.metadata,metadataState(cache)),'inconsistent trust state requires authority recovery');
+    try{const a=fs.lstatSync(auditPath);check(a.isFile()&&!a.isSymbolicLink()&&a.nlink===1,'unsafe audit path');}catch(e){if(e.code!=='ENOENT')throw e;}
+    const fd=fs.openSync(auditPath,'a',0o600);
+    try{fs.writeFileSync(fd,JSON.stringify({incident,identity,action:'authorized-verifier-orphan-removal-intent',receipt:sha(raw)})+'\n');fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+    fs.rmdirSync(marker);syncDir(cache);return true;
+  }finally{try{if(anchor)anchor.close();}finally{release();}}
 }
 async function verifyBatch({entry,cache,anchorPath,identity,metadata,manifests}) {
   check(path.isAbsolute(entry)&&path.isAbsolute(cache),'trusted absolute paths required');
@@ -129,7 +148,7 @@ async function verifyBatch({entry,cache,anchorPath,identity,metadata,manifests})
   }
   for (const value of manifests) {const b=bytes(value,LIMIT),h=sha(b);total+=b.length;check(total<=BUDGET&&!targets.has(h),'batch bounds or duplicate');targets.set(h,b);}
   const d=fs.lstatSync(cache);check(d.isDirectory()&&!d.isSymbolicLink(),'private cache required');
-  const lock=path.join(cache,'.verify-lock');fs.mkdirSync(lock,{mode:0o700});
+  const release=acquireVerifierSession(cache);
   let anchor;
   try {
     anchor=openAnchor(anchorPath,identity,cache);
@@ -150,9 +169,9 @@ async function verifyBatch({entry,cache,anchorPath,identity,metadata,manifests})
       await info.verify(Readable.from([b]));
     }
     return [...targets.keys()].sort();
-  } finally {try{if(anchor)anchor.close();}finally{fs.rmdirSync(lock);}}
+  } finally {try{if(anchor)anchor.close();}finally{release();}}
 }
-module.exports={verifyBatch,restoreAccepted};
+module.exports={verifyBatch,restoreAccepted,recoverVerifierLock};
 if(require.main===module) {
   (async()=>{
     let chunks=[],n=0;for await(const b of process.stdin){n+=b.length;check(n<=12*1024*1024,'request limit');chunks.push(b);}

@@ -68,7 +68,8 @@ class RealIntegration(unittest.TestCase):
                 with closing(sqlite3.connect(dbpath)) as db:
                     self.assertEqual(db.execute('PRAGMA integrity_check').fetchone(), ('ok',))
                     self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(), [])
-                self.assertEqual(marker.read_bytes(), b'0')
+            # Windows denies reads of the locked byte from a second handle.
+            self.assertEqual(marker.read_bytes(), b'0')
 
     def test_A_wal(self): self.exercise('A', 'wal')
     def test_A_delete(self): self.exercise('A', 'delete')

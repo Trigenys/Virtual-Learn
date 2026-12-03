@@ -61,6 +61,23 @@ class LoadBenchTest(unittest.TestCase):
         self.assertEqual(r['ack']['n'] + r['failed'], 8)
         self.assertEqual(r['stored'], r['ack']['n'])
 
+    def test_held_writer_lock_fails_every_post_and_stores_nothing(self):
+        t = self.teacher('held.db', 5, seats=4)
+        blocker, bundle = lb.connect(str(t.path), 1), t.bundle
+
+        def bundle_then_lock(wk):       # lock taken after the seance rows are committed, before the posts start
+            if not blocker.in_transaction:
+                blocker.execute('BEGIN IMMEDIATE')
+            return bundle(wk)
+
+        t.bundle = bundle_then_lock
+        try:
+            r = lb.burst(t, 4, busy_ms=1, retry=False)
+        finally:
+            blocker.rollback(); blocker.close()
+        self.assertEqual((r['failed'], r['stored'], r['ack']['n'], r['lost']), (4, 0, 0, 0))
+        self.assertEqual(r['failures'], ['busy'])
+
     def test_percentile_is_nearest_rank(self):
         self.assertEqual(lb.pct(list(range(1, 101)), 95), 95)
         self.assertEqual(lb.pct([5.0], 99), 5.0)

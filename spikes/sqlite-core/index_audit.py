@@ -124,21 +124,26 @@ def _covers_prefix(index_cols, cols):
     return tuple(index_cols[:len(cols)]) == tuple(cols)
 
 
+def _candidate(i):
+    return i['origin'] == 'explicit' and not i['unique'] and not i['partial'] and None not in i['columns']
+
+
 def redundant(db):
-    """Explicit, non-unique, non-partial indexes whose columns are a leading prefix of another
-    non-partial index on the same table, and that do not back a foreign-key parent key."""
+    """Explicit, non-unique, non-partial column indexes whose columns are a leading prefix of another
+    non-partial index on the same table. A non-unique index can never back a foreign-key parent key, so
+    no exemption is needed for it. Of identical candidates, the first by name is kept and the others are
+    reported. Expression indexes (a column of NULL in index_info) are never compared."""
     inv = inventory(db)
-    parents = fk_parent_keys(db)
     found = []
     for a in inv:
-        if a['origin'] != 'explicit' or a['unique'] or a['partial']:
-            continue
-        if (a['table'], a['columns']) in parents:
+        if not _candidate(a):
             continue
         for b in inv:
-            if b is a or b['table'] != a['table'] or b['partial']:
+            if b is a or b['table'] != a['table'] or b['partial'] or len(b['columns']) < len(a['columns']):
                 continue
-            if len(b['columns']) >= len(a['columns']) and _covers_prefix(b['columns'], a['columns']):
+            if b['columns'] == a['columns'] and _candidate(b) and b['index'] > a['index']:
+                continue
+            if _covers_prefix(b['columns'], a['columns']):
                 found.append({'index': a['index'], 'table': a['table'], 'columns': a['columns'], 'covered_by': b['index']})
                 break
     return found

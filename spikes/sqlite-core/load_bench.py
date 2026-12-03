@@ -319,7 +319,7 @@ def burst(teacher, clients, busy_ms=5000, retry=True):
             'bundle_kib': statistics.fmean(len(e.raw) for e in envs) / 1024}
 
 
-def reads(teacher, n=200):
+def reads(teacher, n=200, warmup=5):
     db = connect(str(teacher.path))
     one = lambda sql, args=(): db.execute(sql, args).fetchone()  # noqa: E731
     pick = lambda sql: [r[0] for r in db.execute(sql)]  # noqa: E731
@@ -340,8 +340,10 @@ def reads(teacher, n=200):
     }
     out = {}
     for name, (sql, keys) in cases.items():
+        for _ in range(warmup):         # page cache and statement cache, not measured
+            db.execute(sql, (rng.choice(keys),)).fetchall()
         ms = []
-        for _ in range(n if not name.startswith('unindexed') else max(20, n // 10)):
+        for _ in range(n if not name.startswith('unindexed') else max(50, n // 4)):
             k = rng.choice(keys)
             s = time.perf_counter(); db.execute(sql, (k,)).fetchall(); ms.append((time.perf_counter() - s) * 1000)
         out[name] = summary(ms)
@@ -468,7 +470,8 @@ def main(argv=None):
 
     result = {'machine': {'platform': platform.platform(), 'python': platform.python_version(), 'sqlite': sqlite3.sqlite_version,
                           'cpus': os.cpu_count()},
-              'params': vars(a) | {'works_history': works}}
+              # file names only: the result is committed and must not carry the operator's paths
+              'params': vars(a) | {'db': path.name, 'out': Path(a.out).name, 'works_history': works}}
     bursts = [int(c) for c in a.bursts.split(',')]
     t = Teacher(path, a.seed, a.clients, a.evidence, a.body_kib * 1024, seats=max(bursts))
     r0, s = resources(), time.perf_counter()
@@ -476,6 +479,10 @@ def main(argv=None):
     result['history'] = {'works': t.works, 'seconds': time.perf_counter() - s, 'files_mib': files_mib(path), 'resources': delta(r0, resources())}
     print('history', json.dumps(result['history']), flush=True)
     result['reads'] = reads(t)
+    # same data without the 015 lookup indexes, then 015 again (idempotent) before the bursts
+    t.db.executescript('DROP INDEX ix_group_members_student; DROP INDEX ix_individual_results_member;')
+    result['reads_without_015_lookup_indexes'] = reads(t)
+    t.db.executescript((index_audit.ROOT / index_audit.HYGIENE).read_text())
     t.body_bytes = a.burst_body_kib * 1024
     result['bursts'] = [burst(t, c) for c in bursts]
     result['stress_no_retry'] = burst(t, max(bursts), busy_ms=20, retry=False)

@@ -8,6 +8,7 @@ from pathlib import Path
 
 from dc02_connection_factory import Installation, ReferenceFactory
 from dc03_connections import Busy
+from dc03_test_fixtures import prepare_private_fixture
 from dc03_owner import InstallationOwner, MARKER, OwnedConnections, OwnershipError, _windows_fixed_volume
 from dc03_runtime import maintenance
 
@@ -18,6 +19,7 @@ class MaintenanceGuardTests(unittest.TestCase):
         for journal in ('wal', 'delete'):
             with self.subTest(journal=journal), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory).resolve()
+                prepare_private_fixture(root)
                 marker = root / MARKER
                 marker.write_bytes(b'0')
                 marker.chmod(0o600)
@@ -78,6 +80,7 @@ class MaintenanceGuardTests(unittest.TestCase):
         from dc03_windows_security import assert_private_acl
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
+            prepare_private_fixture(root)
             marker = root / MARKER
             marker.write_bytes(b'0')
             assert_private_acl(root)

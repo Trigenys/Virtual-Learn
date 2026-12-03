@@ -12,6 +12,7 @@ from pathlib import Path
 from local_cas import StorageError
 from pack_lifecycle import Packs, manifest
 from pack_archive import Limits, staged_archive
+import archive_quarantine
 
 LIMIT = 262144
 BUDGET = 8 * 1024 * 1024
@@ -181,6 +182,15 @@ class TrustedPacks:
                         self.cas.put(asset, digest, sizes[digest])
                 # CAS files have already been checked; SQL only records verified state.
                 return packs.stage(raw, now, fail=lambda: self._before_commit(fail))
+
+    def inspect_archive_residue(self, name):
+        with self._operation():
+            return archive_quarantine.inspect(self.cas.staging,name)
+
+    def quarantine_archive_residue(self, name, expected, incident):
+        # Authorized maintenance only, after existing lock recovery and quiescence.
+        with self._operation():
+            return archive_quarantine.quarantine(self.cas.staging,name,expected,incident)
 
     def activate(self, release_id, metadata, now, fail=lambda:None):
         with self._operation():

@@ -1,6 +1,6 @@
 # DC-01 — Qualification du driver SQLite natif
 
-Statut : DOC proposé, 2026-12-03. Refs #44. D-015 et D-027 non remplacés. DC-01 ne sera VALIDÉ qu'après choix commun et preuve dans les artefacts cibles. Aucun package, runtime ou service ajouté.
+Statut : PROTO sur diagnostic natif, 2026-12-03. Refs #44. D-015 et D-027 non remplacés. DC-01 ne sera VALIDÉ qu'après choix commun et preuve dans les artefacts cibles. Aucun package, runtime ou service ajouté.
 
 ## 1. Reuse-first / hypothèses
 
@@ -56,4 +56,29 @@ Exécution 2026-12-03 : Python 3.13.5 Linux x86_64 ; SQLite 3.46.1 ; source ID 2
 
 ## 7. Suite
 
-DC-01 DOC (proposé) ; bloqué pour qualification finale par D-015, builds cibles et mesures D-012. Préparer DC-02 agnostique sur branche distincte, utiliser ces gates et #60 sans en modifier les fichiers. Les critères ST-06 et l'ordre canonique restent inchangés ; ce travail indépendant de conception n'autorise ni ST-07 ni backend métier. DT-04/06 reprendront les preuves runtime et terrain. Aucun critère coché.
+DC-01 PROTO sur diagnostic natif ; bloqué pour qualification finale par D-015, builds cibles et mesures D-012. Préparer DC-02 agnostique sur branche distincte, utiliser ces gates et #60 sans en modifier les fichiers. Les critères ST-06 et l'ordre canonique restent inchangés ; ce travail indépendant de conception n'autorise ni ST-07 ni backend métier. DT-04/06 reprendront les preuves runtime et terrain. Aucun critère coché.
+
+## 8. Découplage rendu/persistance — recherche complémentaire
+
+Le moteur de rendu ne détermine pas intrinsèquement le SGBD. Trois architectures à distinguer :
+- Contrat commun + adaptateur natif par stack : mêmes invariants, SQL et fixtures, choix du binding après le POC. Coût de portage à mesurer ; pas deux backends produit permanents.
+- Bibliothèque Rust commune avec ABI C : réutilisation possible, mais ajout d'une frontière FFI, gestion de durée de vie et ownership, build x64/IL2CPP, versionnage ABI et tests cross-language.
+- Bibliothèque C/C++ commune : interop Unity et Rust/JS via bindings, mais gestion mémoire/erreurs et maintenance d'une couche native à assumer. Pas de FFI maison justifié pour accéder seulement à SQLite.
+
+Unity documente les plugins natifs desktop ; Microsoft recommande de séparer core Rust et glue FFI. McCormack, Sunshine, Aldrich (ICSE 2025, https://arxiv.org/abs/2404.11671) ont détecté 46 comportements indéfinis ou indésirables dans 37 bibliothèques, via exécution conjointe Rust/LLVM. Le mémoire TU Delft 2025 (https://repository.tudelft.nl/record/uuid%3Adffbff9e-6bbc-491a-a00e-8754ce0fdd77) étend la détection via tests par propriétés. Pages et résumés consultés, pas reproduction ni lecture intégrale. Une ABI commune n'est donc pas une économie automatique. Si une mesure démontre son intérêt, isoler glue/core, types taille fixe, ownership explicite, aucune exception/panic à travers ABI, buffers bornés, test de mauvais handles/longueurs et fuzzing des frontières. Sources : https://microsoft.github.io/rust-guidelines/guidelines/ffi/ ; https://docs.unity3d.com/Manual/PluginsForDesktop.html ; https://www.sqlite.org/c3ref/open.html ; https://www.sqlite.org/c3ref/libversion.html.
+
+Recommandation non ratifiée : contrat commun et tests réutilisables en premier ; aucune bibliothèque Rust/C++ produit imposée, aucun sidecar. Une sonde native C sans FFI applicative mesure les capacités du SQLite effectivement lié et réutilise directement l'API upstream. Le choix final et le packaging restent à qualifier, pas besoin de suspendre la conception indépendante.
+
+## 9. Sonde native exécutée
+
+`spikes/sqlite-core/dc01_native_probe.c` : source autonome, base mémoire, zéro DB métier, build C11 via compilateur/headers présents sur l'environnement de travail. Commande :
+
+```sh
+cc -std=c11 -Wall -Wextra -Werror spikes/sqlite-core/dc01_native_probe.c $(pkg-config --cflags --libs sqlite3) -o /tmp/dc01_native_probe
+/tmp/dc01_native_probe
+/tmp/dc01_native_probe wrong
+```
+
+2026-12-03 : GCC Debian 14.2.0, SQLite 3.46.1 ; code blob d4701b0ac617602528a52dba5d68fb3662f5ae29 (SHA256 20819e1e7c3900f4370a5f5bc39c619a4817d1a48f17a0e923dab636ae2366e9). Compilation stricte réussie. Huit contrôles PASS : concordance header/runtime, mode natif RW, FK, defensive, trusted_schema OFF, extensions OFF (configuration), JSON/fenêtre/STRICT, liaison int64/BLOB16, fermeture (neuf lignes PASS au total en incluant fermeture). Le seuil 3.54.1 échoue ; source ID absent, puis source ID volontairement erroné refusé ; les deux exécutions retournent 2 / NOT_QUALIFIED. Aucun contournement du seuil. Le numéro de version de référence 3.54.1 est confirmé par https://www.sqlite.org/releaselog/3_54_1.html (16 oct. 2026). Un retour 0 ne couvrirait que les capacités locales et l'identité attendue ; provenance du binaire, scan CVE, ABI de l'application, Windows et durabilité restent nécessaires. Ne pas utiliser cette sonde comme attestation de production. Pas de CI ajoutée, ni dépendance de production.
+
+DC-01 : PROTO sur diagnostic natif ; qualification finale ouverte. Ne pas avancer DC-03 avant consolidation de DC-02. Aucun changement de D-015, D-027 ni des gates.

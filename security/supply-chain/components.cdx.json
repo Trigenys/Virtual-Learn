@@ -1,0 +1,387 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:0c170e38-82f9-5282-8f5b-d764844c4026",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "bom-ref": "scope",
+      "name": "Virtual-Learn PROTO surfaces: st06 CI runners (Ubuntu 24.04, Windows), trust-authority image (Debian 13), CI workflows. Image OS base layer: Trivy (AppFactory scan-container). npm lockfile: OSV-Scanner (AppFactory scan-source). No product stack chosen."
+    }
+  },
+  "components": [
+    {
+      "type": "application",
+      "bom-ref": "actions-checkout",
+      "name": "actions/checkout",
+      "version": "6.1.0",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": ".github/workflows/st06-qualification.yml"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "action"
+        },
+        {
+          "name": "trigenys:pin",
+          "value": "d23441a48e516b6c34aea4fa41551a30e30af803"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "actions-setup-node",
+      "name": "actions/setup-node",
+      "version": "6.5.0",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": ".github/workflows/st06-qualification.yml"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "action"
+        },
+        {
+          "name": "trigenys:pin",
+          "value": "249970729cb0ef3589644e2896645e5dc5ba9c38"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "actions-setup-python",
+      "name": "actions/setup-python",
+      "version": "6.3.0",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": ".github/workflows/st06-qualification.yml"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "action"
+        },
+        {
+          "name": "trigenys:pin",
+          "value": "ece7cb06caefa5fff74198d8649806c4678c61a1"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "actions-upload-artifact",
+      "name": "actions/upload-artifact",
+      "version": "4.6.2",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": ".github/workflows/st06-qualification.yml"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "action"
+        },
+        {
+          "name": "trigenys:pin",
+          "value": "ea165f8d65b6e75b540449e92b4886f43607fa02"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "appfactory-component-watch-workflow",
+      "name": "Trigenys/appfactory",
+      "version": "0b467bcec86648b60380796534e8dda56bee67fb",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": ".github/workflows/sr03-cve-watch.yml"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "action"
+        },
+        {
+          "name": "trigenys:pin",
+          "value": "0b467bcec86648b60380796534e8dda56bee67fb"
+        },
+        {
+          "name": "trigenys:no-advisory-source",
+          "value": "internal reusable workflow (reusable-component-watch.yml), pinned by reviewed SHA; covered by its own repository review"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "cpython-ci-linux",
+      "name": "cpython",
+      "version": "3.13.18",
+      "cpe": "cpe:2.3:a:python:python:3.13.18",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": "st06-qualification.yml and sr03-cve-watch.yml setup-python on Ubuntu 24.04; drift checked in CI"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "runtime"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "cpython-ci-windows",
+      "name": "cpython",
+      "version": "3.13.17",
+      "cpe": "cpe:2.3:a:python:python:3.13.17",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": "st06-qualification.yml and sr03-cve-watch.yml setup-python on Windows (3.13.17 is the newest 3.13 build published for Windows by actions/python-versions); drift checked in CI"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "runtime"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "debian-openssl",
+      "name": "openssl",
+      "version": "3.5.9-1~deb13u1",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": "deploy/trust-authority/Dockerfile apt layer on the digest-pinned base (drift checked by component-watch verify at image packaging)"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "os-package"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "debian-python3.13",
+      "name": "python3.13",
+      "version": "3.13.5-2+deb13u5",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": "deploy/trust-authority/Dockerfile apt layer on the digest-pinned base (drift checked by component-watch verify at image packaging)"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "os-package"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "debian-sqlite3",
+      "name": "sqlite3",
+      "version": "3.46.1-7+deb13u2",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": "libsqlite3-0 used by the image python3; deploy/trust-authority/Dockerfile apt layer on the digest-pinned base (drift checked by component-watch verify at image packaging)"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "os-package"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "debian-tpm2-tools",
+      "name": "tpm2-tools",
+      "version": "5.7-1",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": "deploy/trust-authority/Dockerfile apt layer on the digest-pinned base (drift checked by component-watch verify at image packaging)"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "os-package"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "debian-tpm2-tss",
+      "name": "tpm2-tss",
+      "version": "4.1.3-1.2",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": "libtss2 libraries pulled by tpm2-tools; deploy/trust-authority/Dockerfile apt layer on the digest-pinned base (drift checked by component-watch verify at image packaging)"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "os-package"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "nodejs",
+      "name": "node",
+      "version": "24.23.0",
+      "cpe": "cpe:2.3:a:nodejs:node.js:24.23.0",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": "trust-authority base image node:24.23.0-trixie-slim (digest-pinned) and st06-qualification.yml setup-node; drift checked in CI"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "runtime"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "project-automation-workflow",
+      "name": "EagleFox31/appfactory-project-automation",
+      "version": "7c8675e1f01e8db6fc20c3461f660a13e334672c",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": ".github/workflows/project-automation.yml"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "action"
+        },
+        {
+          "name": "trigenys:pin",
+          "value": "7c8675e1f01e8db6fc20c3461f660a13e334672c"
+        },
+        {
+          "name": "trigenys:no-advisory-source",
+          "value": "internal reusable workflow, pinned by reviewed SHA; covered by its own repository review, not by public advisory databases"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "project-reconciliation-merge",
+      "name": "EagleFox31/appfactory-project-automation",
+      "version": "e8a83cbfd30d8477d210b6cdcb92c46e168fd6d9",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": ".github/workflows/project-automation.yml"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "action"
+        },
+        {
+          "name": "trigenys:pin",
+          "value": "e8a83cbfd30d8477d210b6cdcb92c46e168fd6d9"
+        },
+        {
+          "name": "trigenys:no-advisory-source",
+          "value": "internal reusable workflow, pinned by reviewed SHA; covered by its own repository review, not by public advisory databases"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "project-reconciliation-report",
+      "name": "EagleFox31/appfactory-project-automation",
+      "version": "bccd7a3a89e00133bdee60a983b99e8f5763c4f6",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": ".github/workflows/project-automation.yml"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "action"
+        },
+        {
+          "name": "trigenys:pin",
+          "value": "bccd7a3a89e00133bdee60a983b99e8f5763c4f6"
+        },
+        {
+          "name": "trigenys:no-advisory-source",
+          "value": "internal reusable workflow, pinned by reviewed SHA; covered by its own repository review, not by public advisory databases"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "sqlite-cpython-windows",
+      "name": "sqlite",
+      "version": "3.50.4",
+      "cpe": "cpe:2.3:a:sqlite:sqlite:3.50.4",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": "SQLite bundled in the Windows CPython 3.13.17 build used by st06 (sqlite3.sqlite_version); drift checked in CI"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "native"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "ubuntu-sqlite3",
+      "name": "sqlite3",
+      "version": "3.46.1-9ubuntu0.5",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": "libsqlite3-0 on the Ubuntu 26.04 runner (ubuntu-latest), linked by setup-python CPython on Linux; installed by st06-qualification.yml (apt, unpinned; drift checked by component-watch verify)"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "os-package"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "ubuntu-swtpm",
+      "name": "swtpm",
+      "version": "0.10.1+ds-1ubuntu3",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": "st06-qualification.yml on ubuntu-latest = Ubuntu 26.04 (apt, unpinned; drift checked by component-watch verify)"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "os-package"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "ubuntu-tpm2-tools",
+      "name": "tpm2-tools",
+      "version": "5.7-1build1",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": "st06-qualification.yml on ubuntu-latest = Ubuntu 26.04 (apt, unpinned; drift checked by component-watch verify)"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "os-package"
+        }
+      ]
+    }
+  ]
+}

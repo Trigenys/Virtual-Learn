@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "repository": "Trigenys/Virtual-Learn",
+  "pr": 37,
+  "issue": 62,
+  "issueBodySha256": "15ad05ff66431286aa54a067aa6f38f18b69060288696acb22f6fad6d93d3b65",
+  "issueUpdatedAt": "2026-12-03T18:35:36Z",
+  "evidenceMode": "implementation",
+  "scope": "full",
+  "closeIssue": true,
+  "criteria": [
+    "sr03-node-remediation",
+    "sr03-sqlite-triage",
+    "sr03-inventory-sbom"
+  ]
+}

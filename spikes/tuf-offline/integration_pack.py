@@ -12,11 +12,13 @@ import queue
 import threading
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parent / 'sqlite-core'
 sys.path.insert(0, str(CORE))
 from local_cas import LocalCAS, StorageError
+from content_format import PackFormat
 from trusted_pack_session import TrustSession, TrustedPacks, recover_operation_lock
 
 fixture = json.load(sys.stdin)
@@ -57,6 +59,22 @@ def must_reject(fn):
     try: fn()
     except StorageError: return
     raise AssertionError('expected rejection')
+
+# Authorization must precede parser invocation, not merely publication.
+# Use the actual signed TUF fixture; an assertion from the sentinel is fatal.
+with patch('trusted_pack_session.stage_pack', side_effect=AssertionError('parser reached before authorization')) as parser:
+    must_reject(lambda:packs.import_archive(None,base+b' ',m1,1))
+    parser.assert_not_called()
+assert no_registration() and not list(cas.staging.iterdir()) and not list(cas.objects.rglob(h))
+# A recognized but disabled format must not touch the trust cache or parser.
+with patch.object(trust,'authorize',side_effect=AssertionError('unsupported format reached trust')) as authorizer, \
+     patch('trusted_pack_session.stage_pack',side_effect=AssertionError('unsupported format reached parser')) as parser:
+    for fmt in (PackFormat.THOLOS_V1,'zip32',None):
+        must_reject(lambda:packs.import_archive(None,base,m1,1,archive_format=fmt))
+    authorizer.assert_not_called()
+    parser.assert_not_called()
+assert no_registration() and not list(cas.staging.iterdir()) and not list(cas.objects.rglob(h))
+print('PASS authorization before archive parser and unsupported format refusal',flush=True)
 
 # Neither malformed bytes nor a different exact manifest may reach CAS/SQL.
 must_reject(lambda:import_candidate(base,b'wrong'))

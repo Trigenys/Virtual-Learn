@@ -13,7 +13,7 @@ from pathlib import Path
 from local_cas import StorageError
 from pack_lifecycle import Packs, manifest
 from pack_archive import Limits
-from content_format import PackFormat, stage_pack
+from content_format import PackFormat, stage_pack, supported_formats
 from glb_preflight import preflight as glb_preflight
 import archive_quarantine
 
@@ -213,9 +213,16 @@ class TrustedPacks:
     def import_archive(self, source, raw, metadata, now, limits=Limits(), fail=lambda:None, *, archive_format=PackFormat.ZIP32):
         """Guarded lab ingestion, never activation. Verified orphans may remain after failure."""
         with self._operation():
+            # Refuse unqualified formats before trust-state changes or source reads.
+            require(type(archive_format) is PackFormat, 'explicit pack format required')
+            require(archive_format in supported_formats(), 'pack format not qualified')
+            limits.validate()
+            # Authenticate the exact manifest closure before reading/decompressing
+            # the untrusted transport. TUF state may advance even if the archive
+            # is subsequently rejected; this is intentional anti-rollback behavior.
+            packs = self._verified(raw, metadata)
             with stage_pack(source, raw, self.platform, self.cas.staging, limits,
                             archive_format=archive_format) as staged:
-                packs = self._verified(raw, metadata)
                 parsed = manifest(raw, self.platform)
                 # Resolve authorized dependency closure and verify dependency assets
                 # before publishing any candidate objects.

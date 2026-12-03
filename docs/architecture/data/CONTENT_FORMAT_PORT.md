@@ -54,3 +54,14 @@ and quotas; ST-09: cache and range; ST-10: coordinated references/GC; ST-11:
 repair/restore; DT-06: performance on target. All later execution remains
 subject to sequencing authorization. D-015, D-029, science and terrain gates
 unchanged; no engine choice, no actual Rust integration or final ABI claim.
+
+## Research and admission ordering (ST-07, 2026-12-04)
+
+- Xia et al., [FastCDC, USENIX ATC 2016](https://www.usenix.org/conference/atc16/technical-sessions/presentation/xia), and [IEEE TPDS 2020](https://ieeexplore.ieee.org/abstract/document/9055082/): evaluate content-defined chunking on the same corpus as ZIP; published throughput is not a Virtual Learn measurement (ST-08/DT-06).
+- Fifield, [A better zip bomb, USENIX WOOT 2019](https://www.usenix.org/conference/woot19/presentation/fifield): expansion can be extreme without recursion. Keep actual expanded bytes, input, entry count and time bounded; format-specific attacks do not automatically transfer to Tholos.
+- Samuel et al., [Survivable Key Compromise in Software Update Systems, CCS 2010](https://theupdateframework.io/papers/survivable-key-compromise-ccs2010.pdf): preserve authorization, freshness and consistency separately from internal archive integrity.
+- [RFC 8878](https://www.rfc-editor.org/rfc/rfc8878.html) and [RFC 9659](https://www.rfc-editor.org/rfc/rfc9659.html): bound decoder resources and fuzz malformed input; HTTP-specific window rules are not a local pack profile.
+
+Increment: reuse the existing signed TUF closure and ZIP limits; reject unsupported format and invalid limits, then authenticate before invoking the transport parser. This deliberately permits trusted TUF metadata to advance even if archive staging later fails (existing verifier anti-rollback semantics). No CAS publication/SQL registration on rejected admission. The exact physical archive digest is still not authorized by the current v1 lab; no claim that signed manifests authorize arbitrary container bytes. Tests use actual signed fixture and parser/trust sentinels. New CI pending at commit creation; no new dependencies or infrastructure.
+
+R&D hypothesis (not a novelty claim): resource-bounded admission combining authorized logical closure, physical artifact binding, codec memory limits and resource consumption on school hardware. Compare ZIP/CAS/Tholos on the same bytes and cold/warm runs; report rejection latency, peak RSS, disk high-water mark, CPU and false rejection of legitimate assets. No change to ST-08 sequencing or production baseline.

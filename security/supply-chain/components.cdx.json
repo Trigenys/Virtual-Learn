@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:0c170e38-82f9-5282-8f5b-d764844c4026",
+  "serialNumber": "urn:uuid:9a361d5a-7116-59b3-acd1-1836129ab13d",
   "version": 1,
   "metadata": {
     "component": {
@@ -230,6 +230,23 @@
       ]
     },
     {
+      "type": "library",
+      "bom-ref": "gltf-validator-lab",
+      "name": "gltf-validator",
+      "version": "2.0.0-dev.3.10",
+      "purl": "pkg:npm/gltf-validator@2.0.0-dev.3.10",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": "spikes/glb-reference/package-lock.json (CI-only Khronos reference validator; exact npm SRI and version checked)"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "library"
+        }
+      ]
+    },
+    {
       "type": "application",
       "bom-ref": "nodejs",
       "name": "node",
@@ -311,6 +328,30 @@
         {
           "name": "trigenys:pin",
           "value": "bccd7a3a89e00133bdee60a983b99e8f5763c4f6"
+        },
+        {
+          "name": "trigenys:no-advisory-source",
+          "value": "internal reusable workflow, pinned by reviewed SHA; covered by its own repository review, not by public advisory databases"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "project-roadmap-refresh",
+      "name": "EagleFox31/appfactory-project-automation",
+      "version": "179d0bc174349e5fb8a95a0c2b92257e2930db0a",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": ".github/workflows/roadmap-refresh.yml"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "action"
+        },
+        {
+          "name": "trigenys:pin",
+          "value": "179d0bc174349e5fb8a95a0c2b92257e2930db0a"
         },
         {
           "name": "trigenys:no-advisory-source",

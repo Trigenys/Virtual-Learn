@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 from local_cas import StorageError
 from pack_lifecycle import Packs
+from pack_catalogue import list_candidates
 import test_local_cas as cas_tests
 
 class PackTests(unittest.TestCase):
@@ -54,6 +55,42 @@ class PackTests(unittest.TestCase):
   self.stage();self.reject(lambda:self.stage(seq=2))
  def test_sealed_manifest(self):
   r=self.stage();self.reject(lambda:self.db.execute('UPDATE pack_manifests SET sequence=99'));self.reject(lambda:self.db.execute('UPDATE content_releases SET version=? WHERE release_id=?',('changed',r)));self.reject(lambda:self.db.execute('INSERT INTO pack_asset_references VALUES(?,?,?)',(r,bytes.fromhex(self.c.h),'extra')))
+ def test_catalogue_states_are_not_availability(self):
+  a=self.stage(version='1',seq=1);self.p.activate(a,2)
+  b=self.stage(version='2',seq=2);self.p.activate(b,3)
+  self.stage(version='3',seq=3)
+  page=list_candidates(self.db,'win-x64')
+  self.assertEqual([x.installation_state for x in page.rows],['superseded','active','verified'])
+  self.assertEqual({x.engine_compatibility for x in page.rows},{'UNKNOWN'})
+  self.assertEqual({x.availability for x in page.rows},{'UNVERIFIED'})
+  self.assertIsNone(page.next_cursor)
+ def test_catalogue_keyset_and_platform_scope(self):
+  for pack,seq in [('alpha',1),('alpha',2),('beta',1),('gamma',1)]:
+   self.stage(pack=pack,seq=seq,version=str(seq))
+  page=list_candidates(self.db,'win-x64',limit=2)
+  self.assertEqual([(x.pack_code,x.sequence) for x in page.rows],[('alpha',1),('alpha',2)])
+  self.assertEqual(page.next_cursor,('alpha',2))
+  rest=list_candidates(self.db,'win-x64',limit=2,after=page.next_cursor)
+  self.assertEqual([(x.pack_code,x.sequence) for x in rest.rows],[('beta',1),('gamma',1)])
+  self.assertIsNone(rest.next_cursor)
+  self.assertEqual(list_candidates(self.db,'linux-x64').rows,())
+ def test_catalogue_invalid_bounds(self):
+  for platform,limit,cursor in [('win-x64',0,None),('win-x64',51,None),('win-x64',True,None),
+   ('win-x64',1,('pct',True)),('win-x64',1,('pct',2**53)),
+   ("x' OR 1=1",1,None),('win-x64',1,('pct',)),('win-x64',1,['pct',1])]:
+   self.reject(lambda:list_candidates(self.db,platform,limit,cursor))
+ def test_catalogue_metadata_only(self):
+  self.stage()
+  def guard(action,table,column,db,source):
+   if action==sqlite3.SQLITE_READ and column=='exact_manifest':return sqlite3.SQLITE_DENY
+   if action in (sqlite3.SQLITE_INSERT,sqlite3.SQLITE_UPDATE,sqlite3.SQLITE_DELETE):return sqlite3.SQLITE_DENY
+   return sqlite3.SQLITE_OK
+  self.db.set_authorizer(guard)
+  try:
+   page=list_candidates(self.db,'win-x64')
+   self.assertEqual(len(page.rows),1)
+   self.assertEqual(len(page.rows[0].manifest_sha256),64)
+  finally:self.db.set_authorizer(None)
  def test_integrity(self):
   r=self.stage();self.p.activate(r,2);self.assertEqual(self.db.execute('PRAGMA foreign_key_check').fetchall(),[]);self.assertEqual(self.db.execute('PRAGMA integrity_check').fetchone(),('ok',))
 if __name__=='__main__':unittest.main(verbosity=2)

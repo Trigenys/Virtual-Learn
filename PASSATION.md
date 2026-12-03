@@ -50,3 +50,6 @@ Cadrage rédigé (note v1.3). En attente : relecture de la note par les deux cof
 - Fiches Word : modifier le .docx puis régénérer le PDF avec Word (export PDF), vérifier 1 page A4.
 - Note PDF : modifier `note-de-cadrage.md` ET `note-de-cadrage.html`, puis `msedge --headless=new --no-pdf-header-footer --print-to-pdf=...pdf file:///...html` ; vérifier pagination (aucune page quasi vide).
 - Poste de dev (Ryzen 5 5500 + RX 6600 XT) non représentatif des PC des écoles.
+
+## 2026-12-03 12:04 — Fiche E5 v0.2
+- `docs/experiences/E5-intensite-tension.md` v0.2 : circuit lampe + 10 Ω (avec 100 Ω la lampe restait éteinte), tolérance des lois dérivée de la notice, repli du solveur, tests T13-T17, point 7 au § 9. Toujours brouillon : validation par l'enseignant référent puis la cofondatrice (D-001, D-027).

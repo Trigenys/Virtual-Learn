@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:6d5950a6-2e12-5784-afb1-0f323b5f6e38",
+  "serialNumber": "urn:uuid:6bd527bd-30d4-5be0-93a9-ab00db40ead7",
   "version": 1,
   "metadata": {
     "component": {
@@ -95,7 +95,7 @@
       "type": "application",
       "bom-ref": "appfactory-component-watch-workflow",
       "name": "Trigenys/appfactory",
-      "version": "a7cd9c29decc99c22e0f7eb5f286ca7e23176bb7",
+      "version": "0b467bcec86648b60380796534e8dda56bee67fb",
       "properties": [
         {
           "name": "trigenys:source",
@@ -107,7 +107,7 @@
         },
         {
           "name": "trigenys:pin",
-          "value": "a7cd9c29decc99c22e0f7eb5f286ca7e23176bb7"
+          "value": "0b467bcec86648b60380796534e8dda56bee67fb"
         },
         {
           "name": "trigenys:no-advisory-source",

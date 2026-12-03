@@ -182,9 +182,9 @@
     {
       "id": "appfactory-component-watch-workflow",
       "name": "Trigenys/appfactory",
-      "version": "a7cd9c29decc99c22e0f7eb5f286ca7e23176bb7",
+      "version": "0b467bcec86648b60380796534e8dda56bee67fb",
       "kind": "action",
-      "pin": "a7cd9c29decc99c22e0f7eb5f286ca7e23176bb7",
+      "pin": "0b467bcec86648b60380796534e8dda56bee67fb",
       "noAdvisorySource": "internal reusable workflow (reusable-component-watch.yml), pinned by reviewed SHA; covered by its own repository review",
       "source": ".github/workflows/sr03-cve-watch.yml"
     }

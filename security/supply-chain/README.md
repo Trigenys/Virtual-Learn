@@ -53,4 +53,3 @@ Reproducible from the repository root (`spikes/tuf-offline`, `deploy/trust-autho
 ## Known gaps
 - Distribution backports without a version change are not detected by version matching; Debian and Ubuntu advisories marked "not yet assigned" may later receive a fix: the weekly run and decision expiry force a re-check.
 - The schedule runs only once `sr03-cve-watch.yml` is on the default branch.
-- AppFactory module pinned at the reviewed pull-request head until Trigenys/appfactory#207 is merged, then re-pinned to the merge commit.

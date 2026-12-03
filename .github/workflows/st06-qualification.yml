@@ -49,7 +49,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           repository: Trigenys/appfactory
-          ref: a7cd9c29decc99c22e0f7eb5f286ca7e23176bb7
+          ref: 0b467bcec86648b60380796534e8dda56bee67fb
           persist-credentials: false
           path: .component-watch-engine
       - name: Record toolchain and install experimental exact TUF candidate
@@ -228,7 +228,7 @@ jobs:
       - name: Verify declared component versions (SR-03 drift guard)
         if: always() && !cancelled()
         run: |
-          test "$(git -C .component-watch-engine rev-parse HEAD)" = "a7cd9c29decc99c22e0f7eb5f286ca7e23176bb7"
+          test "$(git -C .component-watch-engine rev-parse HEAD)" = "0b467bcec86648b60380796534e8dda56bee67fb"
           bash security/supply-chain/verify-installed.sh .component-watch-engine host
       - name: Preserve experimental dependency lock and reports
         if: always() && !cancelled()

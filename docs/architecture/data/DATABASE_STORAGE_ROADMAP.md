@@ -59,7 +59,7 @@ Référence de preuve actuelle : [PR #37](https://github.com/Trigenys/Virtual-Le
 
 | ID | Critère | État au 2026-12-01 | Condition de sortie / preuve |
 |---|---|---|---|
-| DC-01 | Driver natif et version SQLite sécurisée | À FAIRE | Choix stack/driver après POC, version native maintenue et corrigée (WAL-reset), source ID/options/CVE vérifiés. |
+| DC-01 | Driver natif et version SQLite sécurisée | DOC | Choix stack/driver après POC, version native maintenue et corrigée (WAL-reset), source ID/options/CVE vérifiés. [Matrice et gates proposés](DC01_DRIVER_QUALIFICATION.md) ; diagnostic local SQLite 3.46.1 sous seuil SR-03, qualification finale bloquée D-015 et matériel cible. |
 | DC-02 | Connection Factory | À FAIRE | Connexions configurées/contrôlées par profil, FK, journal, sync, busy, droits et tests. |
 | DC-03 | Gestion des connexions | À FAIRE | Writer borné, lecteurs, contention, cycle de vie, WAL/checkpoint et fermeture. |
 | DC-04 | Transaction Manager | PARTIEL | Helpers expérimentaux ; contrat native driver, rollback, lock_version, retry borné et tests de concurrence. |
@@ -292,3 +292,7 @@ Preuve finale : 179 SQL/CAS + 44 TUF/intégration + 4 concurrence = 227/227 sur 
 - Prochaine décision : accord conjoint D-027 sur un pilote à EK explicitement approuvée, preuve de possession, révocation applicative, statut constructeur UNKNOWN conservé. Pas de dérogation implicite ni de changement de politique Windows/BitLocker. Rotation TLS réelle terminée ; restent politique d'accès/rétention du stockage et validation périodique. ST-06 reste BLOQUÉ (PARTIEL) ; ST-07 conserve son statut PARTIEL et ses preuves existantes, sans nouvelle validation au titre de ST-06. Les 34 critères et 12 sous-jalons restent inchangés.
 
 - [Rotation TLS réelle](https://github.com/Trigenys/Virtual-Learn/pull/37#issuecomment-7380621513) réussie, nouveau certificat validé depuis [le poste pilote](https://github.com/Trigenys/Virtual-Learn/pull/37#issuecomment-7380656581). Pas de changement de clé de signature ni de données. [Timer préparé](https://github.com/Trigenys/Virtual-Learn/pull/37#issuecomment-7380696684), syntaxe vérifiée, Linger=no, non activé. [État Storage](https://github.com/Trigenys/Virtual-Learn/pull/37#issuecomment-7380745268) : 10 objets prêts / 15 201 octets, 6 verrous supprimés ; autorisation temporaire, déploiement Worker modifié depuis le dernier grant, valeurs secrètes non lisibles. Pilote 30 jours proposé, 64 Mio/256 objets, append-only, aucune suppression automatique ; pas de renouvellement ni activation déclarés sans preuve.
+
+## Suivi DC-01 — 2026-12-03
+
+DC-01 : À FAIRE → DOC proposé dans la PR dédiée (non fusionnée à ce stade). [Matrice et protocole](DC01_DRIVER_QUALIFICATION.md), diagnostic Python 3.13.5 / SQLite 3.46.1 Linux x64 : version/source ID/options collectés, JSON/fenêtre/STRICT fonctionnels, seuil sécurité candidat non satisfait. Aucun driver sélectionné, test de cible ou nouvelle dépendance. D-015/D-027 et D-012 restent ouverts pour qualification. Prochain ID indépendant : DC-02 (contrats Connection Factory), sans modifier ST-06 ni les travaux #37/#60/#64. Issue #44 reste ouverte, case non cochée.

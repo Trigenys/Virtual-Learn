@@ -1,4 +1,5 @@
-"""DT-02: clean install, A/S/T upgrades, older data, interruption, checksum drift, recovery."""
+"""DT-02: clean install, A/S/T upgrades, older data, interruption, checksum drift, recovery,
+WAL, hard kill, torn WAL commit, backup rotation and encryption."""
 from pathlib import Path
 import io
 import os
@@ -323,6 +324,202 @@ class Migrations(unittest.TestCase):
         with self.assertRaises(sqlite3.OperationalError):
             mr.plan(missing, 'S')
         self.assertFalse(os.path.exists(missing))
+
+
+def journal(path):
+    db = sqlite3.connect(path)
+    try:
+        return db.execute('PRAGMA journal_mode').fetchone()[0]
+    finally:
+        db.close()
+
+
+def integrity(path):
+    db = sqlite3.connect(path)
+    try:
+        return db.execute('PRAGMA integrity_check').fetchall() == [('ok',)]
+    finally:
+        db.close()
+
+
+def child(code):
+    return f'import os, sys, time\nsys.path.insert(0, {str(HERE)!r})\nimport migration_runner as mr\n' + code
+
+
+class Durability(unittest.TestCase):
+    """WAL mode, hard kills, torn writes, backup rotation and encryption."""
+
+    setUp = Migrations.setUp
+    path = Migrations.path
+    seed = Migrations.seed
+    rows = Migrations.rows
+
+    def test_wal_install_is_preserved_and_backup_is_self_contained(self):
+        f = self.path('T')
+        mr.migrate(f, 'T', app_version='0.1.0', target=PRE_ASSETS, journal_mode='wal')
+        self.assertEqual(journal(f), 'wal')
+        self.seed(f)
+        self.assertEqual([m.version for m in mr.plan(f, 'T')], [7, 8])
+        before = state(f)
+        with self.assertRaisesRegex(mr.MigrationError, 'does not switch an existing database'):
+            mr.migrate(f, 'T', app_version='0.2.0', backup_dir=self.bk, journal_mode='delete')
+        self.assertEqual(state(f), before)
+        r = mr.migrate(f, 'T', app_version='0.2.0', backup_dir=self.bk, journal_mode='wal')
+        self.assertEqual((r['from'], r['to']), (PRE_ASSETS, LATEST))
+        self.assertEqual(journal(f), 'wal')
+        backup = Path(r['backup'])
+        self.assertEqual(journal(str(backup)), 'delete')
+        self.assertEqual(sorted(x.name for x in self.bk.iterdir()), [backup.name])
+        self.assertEqual(state(str(backup))[0], PRE_ASSETS)
+        self.assertEqual(self.rows(str(backup)), [(WS, INST, 'active')])
+
+    def test_external_kill_mid_migration_rolls_back_in_both_journal_modes(self):
+        for mode in mr.JOURNAL_MODES:
+            with self.subTest(mode=mode):
+                f = self.path(f'T-{mode}')
+                mr.migrate(f, 'T', app_version='0.1.0', target=PRE_ASSETS, journal_mode=mode)
+                self.seed(f)
+                before = state(f)
+                # Pause after a few statements of step 7 have executed, then kill the
+                # process from outside (TerminateProcess / SIGKILL): no rollback, no close.
+                code = child(
+                    'real = mr.ps.statements\n'
+                    'def paused(sql):\n'
+                    '    for i, stmt in enumerate(real(sql)):\n'
+                    '        yield stmt\n'
+                    '        if i == 3:\n'
+                    '            print("READY", flush=True); time.sleep(120)\n'
+                    'mr.ps.statements = paused\n'
+                    f'mr.migrate({f!r}, "T", app_version="0.2.0", backup_dir={str(self.bk / mode)!r})\n')
+                proc = subprocess.Popen([sys.executable, '-I', '-c', code], stdout=subprocess.PIPE, text=True)
+                try:
+                    self.assertEqual(proc.stdout.readline().strip(), 'READY')
+                    proc.kill()
+                    proc.wait(timeout=30)
+                finally:
+                    proc.stdout.close()
+                    if proc.poll() is None:
+                        proc.kill()
+                self.assertTrue(integrity(f))
+                self.assertEqual(state(f), before)
+                self.assertEqual(journal(f), mode)
+                r = mr.migrate(f, 'T', app_version='0.2.0', backup_dir=self.bk / mode)
+                self.assertEqual((r['from'], r['to']), (PRE_ASSETS, LATEST))
+                self.assertEqual(self.rows(f), [(WS, INST, 'active')])
+
+    def test_torn_wal_commit_keeps_the_previous_version(self):
+        """Power-loss model: the commit frame is only partly on disk when the machine stops."""
+        f = self.path('T')
+        mr.migrate(f, 'T', app_version='0.1.0', target=PRE_ASSETS, journal_mode='wal')
+        self.seed(f)
+        before = state(f)
+        # The upgrade commits into the WAL; a second open connection and no
+        # autocheckpoint keep every committed frame in the WAL when the process dies.
+        code = child(
+            'connect = mr._connect\n'
+            'def no_checkpoint(*a, **k):\n'
+            '    db = connect(*a, **k); db.execute("PRAGMA wal_autocheckpoint=0"); return db\n'
+            'mr._connect = no_checkpoint\n'
+            f'holder = mr.sqlite3.connect({f!r}); holder.execute("SELECT count(*) FROM schema_migrations").fetchall()\n'
+            f'mr.migrate({f!r}, "T", app_version="0.2.0", backup_dir={str(self.bk)!r})\n'
+            'os._exit(0)\n')
+        self.assertEqual(subprocess.run([sys.executable, '-I', '-c', code], timeout=60).returncode, 0)
+        wal = Path(f + '-wal')
+        self.assertGreater(wal.stat().st_size, 32 + 24 + 4096)
+        intact, torn = self.dir / 'intact', self.dir / 'torn'
+        for d in (intact, torn):
+            d.mkdir()
+            shutil.copyfile(f, d / 'T.db')
+            shutil.copyfile(wal, d / 'T.db-wal')
+        with open(torn / 'T.db-wal', 'r+b') as w:
+            w.truncate(wal.stat().st_size - 1024)  # the last frame (the commit) is torn
+        self.assertEqual(state(str(intact / 'T.db'))[0], LATEST)
+        self.assertTrue(integrity(str(intact / 'T.db')))
+        self.assertTrue(integrity(str(torn / 'T.db')))
+        self.assertEqual(state(str(torn / 'T.db')), before)
+        r = mr.migrate(str(torn / 'T.db'), 'T', app_version='0.2.0', backup_dir=self.bk / 'torn')
+        self.assertEqual((r['from'], r['to']), (PRE_ASSETS, LATEST))
+        self.assertEqual(state(str(torn / 'T.db'))[2], state(str(intact / 'T.db'))[2])
+
+    def test_kill_while_writing_backup_leaves_no_valid_looking_file(self):
+        f = self.path('S')
+        mr.migrate(f, 'S', app_version='0.1.0', target=PRE_ASSETS)
+        self.seed(f)
+        before = state(f)
+        code = child(
+            'def die(path):\n    os._exit(5)\n'
+            'mr._fsync = die\n'
+            f'mr.migrate({f!r}, "S", app_version="0.2.0", backup_dir={str(self.bk)!r})\n')
+        self.assertEqual(subprocess.run([sys.executable, '-I', '-c', code], timeout=60).returncode, 5)
+        self.assertEqual(state(f), before)
+        leftovers = [x.name for x in self.bk.iterdir()]
+        self.assertEqual(len(leftovers), 1)
+        self.assertTrue(leftovers[0].endswith('.sqlite.partial'))
+        r = mr.migrate(f, 'S', app_version='0.2.0', backup_dir=self.bk)
+        self.assertEqual([x.name for x in self.bk.iterdir()], [Path(r['backup']).name])
+
+    def test_rotation_keeps_newest_and_deletes_only_owned_backups(self):
+        f = self.path('S')
+        mr.migrate(f, 'S', app_version='0.1.0', target=1)
+        self.bk.mkdir()
+        foreign = ['notes.txt', 'Other.v1.20200101T000000000000Z.sqlite', 'S.v1.manual.sqlite',
+                   'S.v1.20200101T000000000000Z.sqlite.bak']
+        for name in foreign:
+            (self.bk / name).write_bytes(b'x')
+        (self.bk / 'S.v1.20200101T000000000000Z.sqlite').write_bytes(b'old')
+        made = []
+        for target in (3, 4, 7, 8):
+            r = mr.migrate(f, 'S', app_version='0.2.0', backup_dir=self.bk, target=target, backup_keep=2)
+            made.append(Path(r['backup']).name)
+        owned = sorted(x.name for x in self.bk.iterdir() if x.name not in foreign)
+        self.assertEqual(owned, sorted(made[-2:]))
+        self.assertEqual(sorted(x.name for x in self.bk.iterdir() if x.name in foreign), sorted(foreign))
+        self.assertEqual(mr.migrate(f, 'S', app_version='0.2.0', backup_dir=self.bk, backup_keep=2)['pruned'], [])
+        with self.assertRaisesRegex(mr.MigrationError, 'at least 1'):
+            mr.migrate(f, 'S', app_version='0.2.0', backup_dir=self.bk, backup_keep=0)
+        err = io.StringIO()
+        with redirect_stderr(err):
+            self.assertEqual(mr.main([f, '--profile', 'S', '--app-version', '0.2.0', '--backup-keep', '0']), 2)
+
+    @unittest.skipUnless(shutil.which('gpg'), 'GnuPG not installed')
+    def test_encrypted_backup_round_trip_with_public_keyring_only(self):
+        f = self.path('A')
+        mr.migrate(f, 'A', app_version='0.1.0', target=PRE_ASSETS)
+        self.seed(f)
+        priv, pub = self.dir / 'gpg-priv', self.dir / 'gpg-pub'
+        for home in (priv, pub):
+            home.mkdir(mode=0o700)
+            self.addCleanup(subprocess.run, ['gpgconf', '--homedir', '.', '--kill', 'all'], cwd=home, capture_output=True)
+
+        def gpg(home, *args, stdin=None, stdout=subprocess.PIPE):
+            # Same portable call shape as the runner: cwd + '--homedir .', data through pipes.
+            return subprocess.run(['gpg', '--homedir', '.', '--batch', '--pinentry-mode', 'loopback', '--passphrase', '', *args],
+                                  cwd=home, stdin=stdin, stdout=stdout, stderr=subprocess.PIPE, check=True, timeout=120).stdout
+        gpg(priv, '--quick-generate-key', 'DB-06 Backup Fixture <fixture@example.invalid>', 'rsa2048', 'encr', '1d')
+        fpr = next(l.split(':')[9] for l in gpg(priv, '--with-colons', '--list-keys').decode().splitlines() if l.startswith('fpr:'))
+        (self.dir / 'pub.asc').write_bytes(gpg(priv, '--armor', '--export', fpr))
+        with open(self.dir / 'pub.asc', 'rb') as key:
+            gpg(pub, '--import', stdin=key)
+        before = state(f)
+        for kwargs, error in (({'backup_recipient': fpr[:16], 'gnupg_home': pub}, 'full uppercase'),
+                              ({'backup_recipient': fpr}, 'requires gnupg_home'),
+                              ({'backup_recipient': fpr, 'gnupg_home': priv}, 'public keys only'),
+                              ({'backup_recipient': 'F' * 40, 'gnupg_home': pub}, 'gpg --with-colons failed|not found')):
+            with self.subTest(error=error), self.assertRaisesRegex(mr.MigrationError, error):
+                mr.migrate(f, 'A', app_version='0.2.0', backup_dir=self.bk, **kwargs)
+            self.assertEqual(state(f), before)
+        self.assertEqual(list(self.bk.iterdir()), [])
+        r = mr.migrate(f, 'A', app_version='0.2.0', backup_dir=self.bk, backup_recipient=fpr, gnupg_home=pub, backup_keep=1)
+        cipher = Path(r['backup'])
+        self.assertTrue(cipher.name.endswith('.sqlite.gpg'))
+        self.assertEqual([x.name for x in self.bk.iterdir()], [cipher.name])  # no plaintext left behind
+        self.assertNotIn(b'SQLite format 3', cipher.read_bytes())
+        clear = self.dir / 'restored.db'
+        with open(cipher, 'rb') as src, open(clear, 'xb') as dst:
+            gpg(priv, '--decrypt', stdin=src, stdout=dst)
+        self.assertTrue(integrity(str(clear)))
+        self.assertEqual(state(str(clear))[0], before[0])  # A has no T-only steps 5 and 6
+        self.assertEqual(self.rows(str(clear)), [(WS, INST, 'active')])
 
 
 if __name__ == '__main__':

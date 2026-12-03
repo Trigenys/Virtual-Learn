@@ -1,0 +1,170 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:e1202a9f-6a53-567d-be50-fcffa746a64f",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "bom-ref": "scope",
+      "name": "Virtual-Learn PROTO surfaces: sqlite-core and tuf-offline spikes, trust-authority image, CI workflows (no product stack chosen)"
+    }
+  },
+  "components": [
+    {
+      "type": "application",
+      "bom-ref": "actions-checkout",
+      "name": "actions/checkout",
+      "version": "6.1.0",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": ".github/workflows/st06-qualification.yml"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "action"
+        },
+        {
+          "name": "trigenys:pin",
+          "value": "d23441a48e516b6c34aea4fa41551a30e30af803"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "actions-setup-node",
+      "name": "actions/setup-node",
+      "version": "6.5.0",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": ".github/workflows/st06-qualification.yml"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "action"
+        },
+        {
+          "name": "trigenys:pin",
+          "value": "249970729cb0ef3589644e2896645e5dc5ba9c38"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "actions-setup-python",
+      "name": "actions/setup-python",
+      "version": "6.3.0",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": ".github/workflows/st06-qualification.yml"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "action"
+        },
+        {
+          "name": "trigenys:pin",
+          "value": "ece7cb06caefa5fff74198d8649806c4678c61a1"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "actions-upload-artifact",
+      "name": "actions/upload-artifact",
+      "version": "4.6.2",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": ".github/workflows/st06-qualification.yml"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "action"
+        },
+        {
+          "name": "trigenys:pin",
+          "value": "ea165f8d65b6e75b540449e92b4886f43607fa02"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "cpython",
+      "name": "cpython",
+      "version": "3.14.7",
+      "cpe": "cpe:2.3:a:python:python:3.14.7",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": "reference workstation runtime for spikes/sqlite-core and spikes/tuf-offline"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "runtime"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "nodejs",
+      "name": "node",
+      "version": "24.15.0",
+      "cpe": "cpe:2.3:a:nodejs:node.js:24.15.0",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": "deploy/trust-authority/Dockerfile base image node:24.15.0-bookworm-slim and st06-qualification.yml setup-node"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "runtime"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "project-automation-workflow",
+      "name": "EagleFox31/appfactory-project-automation",
+      "version": "14d51168311c25f41d89df370c5e2ad2d5f42e83",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": ".github/workflows/project-automation.yml"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "action"
+        },
+        {
+          "name": "trigenys:pin",
+          "value": "14d51168311c25f41d89df370c5e2ad2d5f42e83"
+        },
+        {
+          "name": "trigenys:no-advisory-source",
+          "value": "internal reusable workflow, pinned by reviewed SHA; covered by its own repository review, not by public advisory databases"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "sqlite",
+      "name": "sqlite",
+      "version": "3.50.4",
+      "cpe": "cpe:2.3:a:sqlite:sqlite:3.50.4",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": "sqlite3.sqlite_version of the reference workstation runtime (Python 3.14.7); the desktop stack will bundle and re-declare its own"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "native"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "scope": "Virtual-Learn PROTO surfaces: sqlite-core and tuf-offline spikes, trust-authority image, CI workflows (no product stack chosen)",
+  "components": [
+    {"id": "sqlite", "name": "sqlite", "version": "3.50.4", "kind": "native", "cpe": "cpe:2.3:a:sqlite:sqlite:3.50.4", "source": "sqlite3.sqlite_version of the reference workstation runtime (Python 3.14.7); the desktop stack will bundle and re-declare its own"},
+    {"id": "cpython", "name": "cpython", "version": "3.14.7", "kind": "runtime", "cpe": "cpe:2.3:a:python:python:3.14.7", "source": "reference workstation runtime for spikes/sqlite-core and spikes/tuf-offline"},
+    {"id": "nodejs", "name": "node", "version": "24.15.0", "kind": "runtime", "cpe": "cpe:2.3:a:nodejs:node.js:24.15.0", "source": "deploy/trust-authority/Dockerfile base image node:24.15.0-bookworm-slim and st06-qualification.yml setup-node"},
+    {"id": "actions-checkout", "name": "actions/checkout", "version": "6.1.0", "kind": "action", "pin": "d23441a48e516b6c34aea4fa41551a30e30af803", "osv": {"ecosystem": "GitHub Actions", "name": "actions/checkout"}, "source": ".github/workflows/st06-qualification.yml"},
+    {"id": "actions-setup-node", "name": "actions/setup-node", "version": "6.5.0", "kind": "action", "pin": "249970729cb0ef3589644e2896645e5dc5ba9c38", "osv": {"ecosystem": "GitHub Actions", "name": "actions/setup-node"}, "source": ".github/workflows/st06-qualification.yml"},
+    {"id": "actions-setup-python", "name": "actions/setup-python", "version": "6.3.0", "kind": "action", "pin": "ece7cb06caefa5fff74198d8649806c4678c61a1", "osv": {"ecosystem": "GitHub Actions", "name": "actions/setup-python"}, "source": ".github/workflows/st06-qualification.yml"},
+    {"id": "actions-upload-artifact", "name": "actions/upload-artifact", "version": "4.6.2", "kind": "action", "pin": "ea165f8d65b6e75b540449e92b4886f43607fa02", "osv": {"ecosystem": "GitHub Actions", "name": "actions/upload-artifact"}, "source": ".github/workflows/st06-qualification.yml"},
+    {"id": "project-automation-workflow", "name": "EagleFox31/appfactory-project-automation", "version": "14d51168311c25f41d89df370c5e2ad2d5f42e83", "kind": "action", "pin": "14d51168311c25f41d89df370c5e2ad2d5f42e83", "noAdvisorySource": "internal reusable workflow, pinned by reviewed SHA; covered by its own repository review, not by public advisory databases", "source": ".github/workflows/project-automation.yml"}
+  ]
+}

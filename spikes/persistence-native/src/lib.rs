@@ -6,6 +6,7 @@ use std::ffi::CStr;
 mod admission;
 mod scheduler;
 mod runtime;
+#[cfg(windows)] mod windows_security;
 
 const SOURCE: &str = "2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76";
 

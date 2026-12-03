@@ -25,6 +25,10 @@ WS = bytes(range(1, 17))
 INST = bytes(range(17, 33))
 
 
+def after(profile, version=PRE_ASSETS):
+    return [m.version for m in mr.steps(profile) if m.version > version]
+
+
 def counts(path):
     db = sqlite3.connect(path)
     try:
@@ -114,6 +118,35 @@ class Migrations(unittest.TestCase):
                 mr.migrate(managed, p, app_version='0.1.0', target=1)
                 self.assertEqual(fingerprint(legacy), fingerprint(managed))
 
+    def test_index_hygiene_015_is_placed_per_profile(self):
+        names = {mr._INDEX_NAME.search(sql).group(1) for sql in ps.body('015_index_hygiene.sql')}
+        self.assertEqual(names, set(mr.INDEX_HYGIENE))
+        indexes = {}
+        for p in mr.PROFILES:
+            f = self.path(f'ix{p}')
+            mr.migrate(f, p, app_version='0.1.0')
+            db = sqlite3.connect(f)
+            indexes[p] = {n for n, in db.execute("SELECT name FROM sqlite_schema WHERE type='index'")}
+            plans = {q: ' '.join(r[3] for r in db.execute('EXPLAIN QUERY PLAN ' + q, (b'x',)))
+                     for q in (('SELECT * FROM simulation_runs WHERE attempt_id=?',
+                                'SELECT * FROM execution_epochs WHERE run_id=?') if p in 'AS' else
+                               ('SELECT * FROM vw_official_student_results WHERE student_id=?',))}
+            db.close()
+            for q, plan in plans.items():
+                with self.subTest(profile=p, query=q):
+                    self.assertIn('USING', plan)
+                    self.assertNotRegex(plan, r'SCAN (result_decisions|individual_results|session_group_members)')
+        for p in 'AS':
+            self.assertFalse({'ix_runs_attempt', 'ix_epochs_run', 'ix_group_members_student'} & indexes[p])
+        self.assertLessEqual({'ix_group_members_student', 'ix_individual_results_member'}, indexes['T'])
+        with self.assertRaisesRegex(ValueError, 'without a profile assignment'):
+            orig = ps.body
+            ps.body = lambda name: iter(['CREATE INDEX ix_unplaced ON workstations(status);'])
+            try:
+                mr._index_hygiene('A')
+            finally:
+                ps.body = orig
+
     # upgrades ------------------------------------------------------------------------
 
     def test_upgrade_preserves_older_data_and_equals_clean_install(self):
@@ -123,7 +156,7 @@ class Migrations(unittest.TestCase):
                 mr.migrate(old, p, app_version='0.1.0', target=PRE_ASSETS)
                 self.seed(old)
                 r = mr.migrate(old, p, app_version='0.2.0', backup_dir=self.bk / p)
-                self.assertEqual(r['applied'], [7, 8])
+                self.assertEqual(r['applied'], after(p))
                 self.assertEqual(self.rows(old), [(WS, INST, 'active')])
                 clean = self.path(f'clean{p}')
                 mr.migrate(clean, p, app_version='0.2.0')
@@ -185,7 +218,7 @@ class Migrations(unittest.TestCase):
         self.assertEqual(state(f), before)
         self.assertEqual(self.rows(f), [(WS, INST, 'active')])
         r = mr.migrate(f, 'T', app_version='0.2.0', backup_dir=self.bk)
-        self.assertEqual(r['applied'], [7, 8])
+        self.assertEqual(r['applied'], after('T'))
 
     def test_recovery_after_process_killed_mid_migration(self):
         f = self.path('A')
@@ -198,7 +231,7 @@ class Migrations(unittest.TestCase):
             'import migration_runner as mr\n'
             'def crash(p):\n'
             '    os._exit(3)\n'
-            'm = mr.MANIFEST + (mr.Migration(9, "crash", frozenset(mr.PROFILES), crash),)\n'
+            f'm = mr.MANIFEST + (mr.Migration({LATEST + 1}, "crash", frozenset(mr.PROFILES), crash),)\n'
             f'mr.migrate({f!r}, "A", app_version="0.2.0", backup_dir={str(self.bk)!r}, manifest=m)\n'
         )
         done = subprocess.run([sys.executable, '-I', '-c', child], timeout=60)
@@ -256,7 +289,7 @@ class Migrations(unittest.TestCase):
             holder.execute('ROLLBACK')
             holder.close()
         self.assertFalse(self.bk.exists())
-        self.assertEqual(mr.migrate(f, 'T', app_version='0.2.0', backup_dir=self.bk)['applied'], [7, 8])
+        self.assertEqual(mr.migrate(f, 'T', app_version='0.2.0', backup_dir=self.bk)['applied'], after('T'))
 
     def test_no_downgrade_and_no_unknown_version(self):
         f = self.path('A')
@@ -310,11 +343,11 @@ class Migrations(unittest.TestCase):
         f = self.path('S')
         mr.migrate(f, 'S', app_version='0.1.0', target=1)
         before = Path(f).read_bytes()
-        self.assertEqual([m.version for m in mr.plan(f, 'S')], [3, 4, 7, 8])
+        self.assertEqual([m.version for m in mr.plan(f, 'S')], after('S', 1))
         out = io.StringIO()
         with redirect_stdout(out):
             self.assertEqual(mr.main([f, '--profile', 'S', '--app-version', '0.2.0', '--plan']), 0)
-        self.assertEqual([line.split()[0] for line in out.getvalue().splitlines()], ['0003', '0004', '0007', '0008'])
+        self.assertEqual([line.split()[0] for line in out.getvalue().splitlines()], [f'{v:04d}' for v in after('S', 1)])
         self.assertEqual(Path(f).read_bytes(), before)
         err = io.StringIO()
         with redirect_stderr(err):
@@ -359,7 +392,7 @@ class Durability(unittest.TestCase):
         mr.migrate(f, 'T', app_version='0.1.0', target=PRE_ASSETS, journal_mode='wal')
         self.assertEqual(journal(f), 'wal')
         self.seed(f)
-        self.assertEqual([m.version for m in mr.plan(f, 'T')], [7, 8])
+        self.assertEqual([m.version for m in mr.plan(f, 'T')], after('T'))
         before = state(f)
         with self.assertRaisesRegex(mr.MigrationError, 'does not switch an existing database'):
             mr.migrate(f, 'T', app_version='0.2.0', backup_dir=self.bk, journal_mode='delete')
@@ -468,7 +501,7 @@ class Durability(unittest.TestCase):
             (self.bk / name).write_bytes(b'x')
         (self.bk / 'S.v1.20200101T000000000000Z.sqlite').write_bytes(b'old')
         made = []
-        for target in (3, 4, 7, 8):
+        for target in after('S', 1):
             r = mr.migrate(f, 'S', app_version='0.2.0', backup_dir=self.bk, target=target, backup_keep=2)
             made.append(Path(r['backup']).name)
         owned = sorted(x.name for x in self.bk.iterdir() if x.name not in foreign)

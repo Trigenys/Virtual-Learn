@@ -85,6 +85,25 @@ def _module(name):
     return lambda profile: list(ps.body(name))
 
 
+# 015 (DB-05) tunes indexes that live in different profiles: the two redundant indexes sit on
+# simulation_runs / execution_epochs (A, S); the per-student lookup serves vw_official_student_results,
+# which only T composes (after 008). Each statement must be assigned, so a new one cannot slip in unplaced.
+INDEX_HYGIENE = {'ix_runs_attempt': 'AS', 'ix_epochs_run': 'AS',
+                 'ix_group_members_student': 'T', 'ix_individual_results_member': 'T'}
+_INDEX_NAME = re.compile(r'\bINDEX\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?(\w+)', re.I)
+
+
+def _index_hygiene(profile):
+    out = []
+    for sql in ps.body('015_index_hygiene.sql'):
+        name = _INDEX_NAME.search(sql)
+        if not name or name.group(1) not in INDEX_HYGIENE:
+            raise ValueError(f'015: statement without a profile assignment: {sql[:60]}')
+        if profile in INDEX_HYGIENE[name.group(1)]:
+            out.append(sql)
+    return out
+
+
 MANIFEST = (
     Migration(1, 'profile_core', frozenset(PROFILES), ps.compose),
     Migration(2, 'evaluation', frozenset('T'), _module('008_evaluation.sql')),
@@ -94,6 +113,7 @@ MANIFEST = (
     Migration(6, 'received_evidence', frozenset('T'), _module('012_received_evidence.sql')),
     Migration(7, 'asset_registry', frozenset(PROFILES), _module('013_asset_registry.sql')),
     Migration(8, 'pack_lifecycle', frozenset(PROFILES), _module('014_pack_lifecycle.sql')),
+    Migration(9, 'index_hygiene', frozenset(PROFILES), _index_hygiene),
 )
 
 

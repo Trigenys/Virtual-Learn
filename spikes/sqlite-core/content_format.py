@@ -20,11 +20,12 @@ def supported_formats():
 
 @contextmanager
 def stage_pack(source, raw_manifest, platform, staging_root, limits=Limits(),
-               *, archive_format=PackFormat.ZIP32):
+               *, archive_format=PackFormat.ZIP32, expected_archive=None):
     # Caller selects a trusted format explicitly; never infer or retry.
     if type(archive_format) is not PackFormat:
         raise StorageError('explicit pack format required')
     if archive_format is not PackFormat.ZIP32:
         raise StorageError('pack format not qualified')
-    with staged_archive(source, raw_manifest, platform, staging_root, limits) as staged:
+    with staged_archive(source, raw_manifest, platform, staging_root, limits,
+                        expected_archive=expected_archive) as staged:
         yield staged

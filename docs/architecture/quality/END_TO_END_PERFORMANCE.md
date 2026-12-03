@@ -20,7 +20,7 @@ Toutes les cibles additionnelles sont initiales, non mesurées ; préciser envir
 | Démarrage à froid TP | <15 s (action -> TP utilisable, pas écran de chargement) |
 | Autosave p95 | <=100 ms, capture/queue/commit mesurés ; aucun blocage perceptible |
 | Soumission locale p95 | <=250 ms, attente incluse ; état non sauvegardé explicite si échec |
-| ACK LAN nominal p95 | <=2 s de soumission locale à confirmation distante durable (charge nominale définie) |
+| ACK LAN nominal p95 | <=2 s de soumission locale à confirmation distante durable ; charge nominale = 20 soumissions simultanées au plus, bundles <=324 Kio (D-030) |
 | Rafale 40 postes | <=10 s jusqu'au dernier ACK durable, à valider sur rapports représentatifs |
 | Dashboard p95 | <=500 ms entre donnée acceptée et affichage, sous charge nominale |
 | SQL par frame | 0 |

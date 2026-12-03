@@ -1,6 +1,6 @@
 # Note de cadrage V2.1 — Expertise Labs (nom candidat)
 
-Version 2.1 · 2026-12-01 · Projet porté par Trigenys · **Statut : consolidée pour revue et ratification des deux cofondateurs. Non ratifiée.**
+Version 2.1 · 2026-12-01 · Projet porté par Trigenys · **Statut : baseline documentaire V2.1 approuvée pour intégration, fusionnée dans main le 1er décembre 2026 (PR #30). Ratification détaillée des arbitrages et validations spécifiques selon la section 13.**
 
 Nom de travail du dépôt : Virtual Learn. Expertise Labs est le candidat principal, pas une marque juridiquement validée. Document de travail interne, non destiné à la diffusion commerciale.
 
@@ -51,9 +51,9 @@ Sources : D-011, D-013, D-016, D-021, D-024. La V1 est livrée progressivement :
 
 **Mobile / web, après la V1 (D-014)** : calcul local, pas de streaming ; Android 8+ et 3 Go de RAM ; expériences téléchargées une à une (~20-50 Mo), utilisables hors ligne ; version web pour les PC personnels.
 
-## 5. POC, architecture et qualité (D-015, D-024 ; A-04 proposé)
+## 5. POC, architecture et qualité (D-015, D-024 ; A-04 ratifié, D-029)
 
-- **Socle historique** : comparaison Babylon.js / Unity sur E5 minimal (circuit + multimètre + incertitude), janvier-février 2027. Le calendrier historique demeure la référence tant que l'extension A-04 n'est pas ratifiée.
+- **Socle historique** : comparaison Babylon.js / Unity sur E5 minimal (circuit + multimètre + incertitude), janvier-février 2027. Le calendrier historique demeure la référence jusqu'à la réestimation conjointe de l'extension A-04, ratifiée le 2026-12-03 (D-029).
 - **Extension A-04** : comparer d'abord les deux moteurs sur un E5 minimal identique ; après choix du moteur, réaliser le parcours E5 complet, tester les capacités spécifiques E3 et E8, démontrer la persistance/rapport local et un LAN minimal à deux PC. Android est reporté hors V1 dans la proposition. Pas de duplication de trois TP complets dans deux moteurs. La charge et les dates doivent être réévaluées conjointement.
 - **Critères**, mesurés sur le PC d'école le plus ancien : 30 i/s, chargement < 15 s, installation < 2 Go, aucun plantage en 30 min ; test à l'aveugle « labo ou jeu ? » auprès de 3-5 enseignants ; temps de développement réel.
 - **Règle** : à résultats proches, Babylon.js ; Unity s'il est nettement plus réaliste ou fluide. Godot écarté.
@@ -190,7 +190,7 @@ Attendus du terrain :
 | A-01 | Trigenys Group SARL, produit sans société dédiée | Accord de la cofondatrice ; à ratifier |
 | A-02 | Cinq supports, deux chacun et brochure commune | Accord de la cofondatrice ; à ratifier |
 | A-03 | 15–30 établissements, 60 % par tranche, grille provisoire | Accord de la cofondatrice ; à ratifier |
-| A-04 | POC expérientiel, E5 comparatif puis tranche complète, sondes E3/E8, LAN 2 PC, Android reporté | Accord de la cofondatrice ; à ratifier et chiffrer |
+| A-04 | POC expérientiel, E5 comparatif puis tranche complète, sondes E3/E8, LAN 2 PC, Android reporté | Ratifié (D-029, 2026-12-03) ; à découper et chiffrer |
 | A-05 | Expertise Labs, candidat principal | À ratifier et vérifier juridiquement/numériquement |
 
 ### Dépendances et décisions techniques
@@ -207,6 +207,7 @@ La présente révision consolide le cadrage en un document unique, sans transfor
 
 - [x] Consolidation rédactionnelle des cinq arbitrages et des responsabilités.
 - [x] Consolidation des orientations moteur, données, fluidité, sécurité, licence partagée et coordination SchoolOS.
+- [x] Accord de la cofondatrice pour consolidation et intégration, [revue APPROVED d'Ibrahim](https://github.com/Trigenys/Virtual-Learn/pull/30#pullrequestreview-6135254582) le 1er décembre 2026 à 16:16:29 UTC sur le commit `74029e2208151892f1cca821f26e3be04bc115ec` ; [PR #30](https://github.com/Trigenys/Virtual-Learn/pull/30) fusionnée (`21e71ee8d83d910113b8097604a5c9ebdb45dcb4`). La revue ne détaille pas les arbitrages individuels ; aucune nouvelle décision D ni ratification technique n'est inférée. Les cases ci-dessous restent ouvertes lorsque leurs preuves propres manquent.
 - [ ] Relecture et accord explicite des deux cofondateurs sur A-01 à A-05 et orientations complémentaires ci-dessus, consignés dans le journal.
 - [ ] Arbitrage capacité / coûts / calendrier et conditions de sortie du POC.
 - [ ] Ratification formelle des changements apportés à D-015/D-020/D-023/D-024/D-026/D-028 selon les arbitrages adoptés.

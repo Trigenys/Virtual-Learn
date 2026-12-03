@@ -1,0 +1,24 @@
+name: Roadmap refresh
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.appfactory/roadmap.json'
+      - '.appfactory/project-planning.json'
+      - '.appfactory/project-planning-empirical.json'
+      - '.github/project-config.json'
+      - '.github/workflows/roadmap-refresh.yml'
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+
+concurrency:
+  group: roadmap-refresh-main
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    uses: EagleFox31/appfactory-project-automation/.github/workflows/reusable-roadmap-refresh.yml@179d0bc174349e5fb8a95a0c2b92257e2930db0a

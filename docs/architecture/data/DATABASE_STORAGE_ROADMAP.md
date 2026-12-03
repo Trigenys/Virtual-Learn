@@ -40,8 +40,8 @@ Référence de preuve actuelle : [PR #37](https://github.com/Trigenys/Virtual-Le
 | DB-02 | CTE et fonctions fenêtres initiales | PROTO | 002/read_queries.py ; requêtes bornées, ordre/scopes, tests et mesures. |
 | DB-03 | Vues et catalogue SQL initial | PROTO | 17 vues annoncées ; catalogue DTO/params/autorisation/index/SLO, tests, plans réels. |
 | DB-04 | Inbox / Outbox expérimental | PROTO | 003–005/012 et bundle v2 ; reçu durable, idempotence, transport authentifié, retry, reconciliation après restore. |
-| DB-05 | Stratégie complète d'indexation | PARTIEL | 21 index annoncés, plans ciblés ; audit index redondants, requêtes représentatives, charge et coût des écritures. |
-| DB-06 | Migrations exécutables et versionnées | PROTO | #60 : runner stdlib exclusif, checksums SHA-256 immuables, manifeste A/S/T v1–v8, transaction unique et reprise ; mode de journal (rollback/WAL) fixé à l'installation et préservé ; sauvegarde vérifiée, écrite atomiquement, chiffrable OpenPGP (trousseau public seul) avec rotation ; reste bloqué : portage sur la pile retenue (non choisie). Copie hors poste relevant du déploiement. |
+| DB-05 | Stratégie complète d'indexation | PROTO | Audit outillé ([PR #64](https://github.com/Trigenys/Virtual-Learn/pull/64)) : 0 index redondant, 0 clé parente manquante, 0 SCAN non accepté (258 instructions de triggers, catalogue). Module 015 : −2 index préfixes, +2 index pour la recherche par élève. Reste : surcoût d'écriture des nouveaux index, ajout de 015 au manifeste du runner DB-06 ([PR #60](https://github.com/Trigenys/Virtual-Learn/pull/60)), PC cible. |
+| DB-06 | Migrations exécutables et versionnées | PROTO | #60 : runner stdlib exclusif, checksums SHA-256 immuables, manifeste A/S/T v1–v9 (v9 = 015 de DB-05, réparti par profil), transaction unique et reprise ; mode de journal (rollback/WAL) fixé à l'installation et préservé ; sauvegarde vérifiée, écrite atomiquement, chiffrable OpenPGP (trousseau public seul) avec rotation ; reste bloqué : portage sur la pile retenue (non choisie). Copie hors poste relevant du déploiement. |
 | DB-07 | Transactions et concurrence | PARTIEL | Rollbacks locaux éprouvés ; writer borné, concurrence multi-connexion/processus, crash/fault injection, réconciliation. |
 
 ### Storage Engineering (6)
@@ -84,7 +84,7 @@ Référence de preuve actuelle : [PR #37](https://github.com/Trigenys/Virtual-Le
 | DT-02 | Tests de migration | PROTO | #60 : 23 tests locaux (clean install, upgrades A/S/T avec données, kill externe en rollback et WAL, trame WAL de commit déchirée, kill pendant la sauvegarde, mismatch checksum, downgrade refusé, rotation, chiffrement aller-retour) ; CI ciblée via st06 et jeux de données réels à qualifier. |
 | DT-03 | Tests de concurrence | À FAIRE | Contention réelle, writers, idempotence/race, transfert autorité, crash et restaurations. |
 | DT-04 | Tests d'intégration avec le driver réel | À FAIRE | Driver natif retenu, fichiers réels et paramètres contrôlés, intégration ports/stockage, comportements par OS. |
-| DT-05 | Tests de charge et stress | À FAIRE | Jeux 1/5 ans, 10/20/40/55/60/100 clients, plans, p95/p99, CPU/RAM/I/O, limites et backpressure. |
+| DT-05 | Tests de charge et stress | PROTO | Banc `load_bench.py` ([PR #64](https://github.com/Trigenys/Virtual-Learn/pull/64)) : jeux 1 an et 5 ans (réduit à 20 preuves par travail), rafales 10 à 100 clients, p95/p99, CPU/RSS/I/O, contre-pression sans perte. ACK p95 > 2 s dès 40 postes avec des bundles de 324 Kio. Poste de développement uniquement. |
 | DT-06 | Benchmarks sur matériel cible | À FAIRE | PC écoles modestes et réseau réel, budgets install/ressources/latence, science équivalente, résultats reproductibles. |
 
 ### Couverture des dernières relations métier — sous-tâches de DM-04/DB-04/DB-07/SR-02
@@ -249,3 +249,35 @@ Preuve finale : 179 SQL/CAS + 44 TUF/intégration + 4 concurrence = 227/227 sur 
 **SR-03.** PR [#63](https://github.com/Trigenys/Virtual-Learn/pull/63). #62 remédié : Node.js 24.23.0 (CI et image), image `node:24.23.0-trixie-slim` épinglée par digest (Debian 13, critique SQLite levé), Python CI 3.13.18, `swtpm`/`tpm2-tools` inventoriés et contrôlés. Image durcie (mises à jour de sécurité Debian, npm/corepack retirés) : Trivy 482 findings, 0 critique, 0 corrigeable. Lockfile npm : OSV 0. Triage : 52 HIGH décidés (50 NOT_AFFECTED prouvés, 2 ACCEPTED jusqu'au 2027-01-15) → CLEAR. Veille `sr03-cve-watch.yml` hebdomadaire + PR via le workflow réutilisable AppFactory épinglé ; dérive inventaire ↔ hôtes CI ↔ image contrôlée. Plateforme : Trigenys/appfactory#208 (suppressions gitleaks revues, sélection des scanners).
 
 **SR-03 — correction (2026-12-03).** Python CI épinglé par OS, pas en 3.13.18 partout : 3.13.18 sur Ubuntu, 3.13.17 sur Windows (aucun build Windows de 3.13.18 publié), inventoriés séparément. Hôte Linux de la CI = `ubuntu-latest` = Ubuntu 26.04 ; l'inventaire Ubuntu (SQLite, swtpm, tpm2-tools) est aligné dessus et `libsqlite3-0` est mis à jour avant les tests. Après correction : 18 composants, 76 advisories, CLEAR. CI SR-03 et ST-06 vertes sur la branche de #63.
+
+## Suivi DB-05 / DT-05 — 2026-12-03
+
+- **IDs** : DB-05 (PARTIEL → PROTO), DT-05 (À FAIRE → PROTO). Aucun changement des 34 critères ni des 12 sous-jalons.
+- **Preuve** : [PR #64](https://github.com/Trigenys/Virtual-Learn/pull/64), branche `feat/db-05-dt-05-index-load`, basée sur `feat/mpd-v3-2-persistence-core` @01d748e ; mesures rejouées au commit e4c0137 après relecture. Rapport : `docs/architecture/data/DB05_DT05_INDEX_AND_LOAD.md`. Mesures brutes dans `spikes/sqlite-core/results/`.
+- **Commandes et environnement** :
+  - `python index_audit.py` : rc 0 après 015, rc 1 avec `--before` ;
+  - `python load_bench.py --clients 55 --years 1` et `--years 5 --evidence 20 --body-kib 1 --bursts 40` ;
+  - poste : Windows 11, 16 cœurs, Python 3.14.7, SQLite 3.50.4, WAL, `synchronous=FULL`.
+- **Tests** : 15 nouveaux tests OK. Suite `spikes/sqlite-core` : 194 tests, seule erreur connue `test_local_cas.test_symlink` (WinError 1314).
+- **Résultats** :
+  - DB-05 : 0 index redondant, 0 clé parente manquante, 0 SCAN non accepté. 015 supprime 2 index préfixes et ajoute 2 index pour la recherche par élève.
+  - DT-05 — volumes : 1 an = 4730 travaux, 834 Mio (181 Kio par travail) ; 5 ans = 23 650 travaux, 977 Mio (42 Kio par travail, jeu réduit).
+  - DT-05 — ACK p95 : 3,25 s à 40 postes et 5,23 s à 55 postes, avec des bundles de 324 Kio (1 an).
+  - DT-05 — rafale de 40 postes, dernier ACK : 3,38 s (1 an, 324 Kio), 2,12 s (5 ans, 267 Kio). Aucune perte, et aucun ACK sans écriture.
+  - DT-05 — recherche par élève (p95) : 50 ms à 1 an, puis 1,13 s à 5 ans sans index ; 1,6 ms puis 4,2 ms avec 015, mesurés dans le même run.
+  - DT-05 — poste élève : autosave p95 2,2 ms (1 an) et 1,9 ms (5 ans).
+- **Limites** :
+  - poste de développement, une exécution par mesure ;
+  - jeu 5 ans réduit pour raison de disque ;
+  - mémoire de persistance non isolée du processus Python ;
+  - soumission locale non mesurée ;
+  - surcoût d'écriture des index de 015 non isolé ;
+  - amplification de lecture à la réception (62,7 Gio lus pour 19,4 Gio écrits sur 5 ans) non attribuée.
+- **Écarts à arbitrer** :
+  - cible ACK LAN de 2 s non tenue au pire cas de taille ;
+  - compte rendu P-03 de 500 Kio, alors que le contrat v2 borne `body` à 262 144 caractères ;
+  - FK vers des tables absentes de certains profils (composition DB-06).
+- **Blocages** : qualification sur le PC cible de l'école (matériel non disponible) . À faire sans blocage : ajouter 015 au manifeste du runner DB-06 ([PR #60](https://github.com/Trigenys/Virtual-Learn/pull/60)), ordonné après 008.
+- **Prochain ID** : DB-06 (composition versionnée et runner), puis DT-05 sur le PC cible.
+
+**DB-05 — complément (2026-12-03).** Le blocage « 015 au manifeste » est levé : [PR #60](https://github.com/Trigenys/Virtual-Learn/pull/60), commit 0dfc3ed, applique 015 comme migration v9, après 008. A et S suppriment les deux index préfixes ; T reçoit les index de recherche par élève. Écart : le banc de #64 compose A avec 008, alors que le runner n'applique 008 qu'à T. Tests DB-06 : 24/24.

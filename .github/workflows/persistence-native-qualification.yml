@@ -20,7 +20,12 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: dafec9720350c12e6980da991bbdb7762190db89
+          ref: 5503e2366f809ec34d7185a5f057427d6cb9bbba
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: c9a16a03d26fddfc43736dc021069a18f5ff82cd
+          path: .db06-reference
           persist-credentials: false
       - name: Pin Rust and use committed dependency lock
         run: |
@@ -36,6 +41,14 @@ jobs:
           cargo +1.96.1 build --release --locked
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo +1.96.1 tree --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Cross-check real DB06 profiles using the native driver
+        run: |
+          $env:PYTHONPATH = Join-Path $env:GITHUB_WORKSPACE ".db06-reference/spikes/sqlite-core"
+          $env:VL_DB06_FIXTURES = Join-Path $env:RUNNER_TEMP "vl-native-db06"
+          python -B -P prepare_db06_fixtures.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo +1.96.1 test --locked db06_integration -- --ignored --nocapture
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Foreign ABI calls
         run: |

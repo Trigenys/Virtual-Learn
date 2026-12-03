@@ -1,4 +1,5 @@
 """Encrypted SQLite backup + verified remote copy. Only an approved external remote and public GPG keyring."""
+import sys
 import argparse, datetime, fcntl, hashlib, json, os, re, shutil, sqlite3, stat, subprocess, tarfile, tempfile, time
 from pathlib import Path
 from contextlib import closing
@@ -73,12 +74,51 @@ def upload(out,config,remote):
         received=Path(tmp)/'ciphertext'
         run(*args,'copyto',dest,str(received),timeout=180)
         require(received.stat().st_size==out.stat().st_size and digest(received)==digest(out),'remote ciphertext mismatch')
+# Reviewed shared client from Trigenys/trigenys-storage@0bbd2ab7c1fe3a653eda0265b9cd707186928d87.
+STORAGE_CLIENT_SHA256='2f9d35f7653312cbfeddfd60065c420350d2d0e13fb379e7e91b521fc8aee986'
+
+def upload_storage(out,client,config):
+    private(config)
+    st=client.lstat()
+    require(client.is_absolute() and client.resolve()==client and stat.S_ISREG(st.st_mode) and st.st_uid in (0,os.getuid()) and not st.st_mode&0o022 and digest(client)==STORAGE_CLIENT_SHA256,'reviewed shared Storage client required')
+    cfg=json.loads(config.read_text())
+    require((cfg.get('tenant'),cfg.get('repository'))==('virtual-learn','authority'),'wrong shared Storage repository')
+    output=run(sys.executable,str(client),'--config',str(config),'--backup',str(out),'--tag','virtual-learn-authority','--full-check',timeout=550).decode().splitlines()
+    require(len(output)==2 and output[1]=='TRIGENYS_OFFSITE_BACKUP_VERIFIED','shared client did not verify backup')
+    proof=json.loads(output[0])
+    require(proof.get('byteRoundTrip') is True and proof.get('fullRepositoryCheck') is True and proof.get('sha256')=={str(out):digest(out)} and re.fullmatch(r'[0-9a-f]{8,64}',proof.get('snapshot','')),'shared backup proof mismatch')
+
+def configured_args(path,expected_data=None):
+    private(path)
+    require(path.stat().st_size<=8192,'backup configuration too large')
+    common={'VL_DATA':'--data','VL_BACKUP_OUTPUT':'--output','VL_GPG_HOME':'--gnupg-home','VL_GPG_RECIPIENT':'--recipient'}
+    legacy={'VL_RCLONE_CONFIG':'--rclone-config','VL_BACKUP_REMOTE':'--remote'}
+    shared={'VL_STORAGE_CLIENT':'--storage-client','VL_STORAGE_CONFIG':'--storage-config'}
+    cfg={}
+    for line in path.read_text().splitlines():
+        if not line or line.startswith('#'):continue
+        k,sep,v=line.partition('=')
+        require(sep and k in (common|legacy|shared) and k not in cfg and v and v.strip()==v and not any(c in v for c in map(chr,(39,34,13,10,92))),'invalid literal backup configuration')
+        cfg[k]=v
+    mapping=common|shared if set(cfg)==set(common|shared) else common|legacy
+    require(set(cfg)==set(mapping) and (expected_data is None or cfg['VL_DATA']==str(expected_data)),'backup scope or transport mismatch')
+    return [x for k,flag in mapping.items() for x in (flag,cfg[k])]
+
 def main():
     os.umask(0o077)
     p=argparse.ArgumentParser()
-    for x in ('data','output','gnupg-home','rclone-config'):p.add_argument('--'+x,type=Path,required=True)
-    p.add_argument('--recipient',required=True);p.add_argument('--remote',required=True);a=p.parse_args()
-    for x in (a.data,a.output,a.gnupg_home,a.rclone_config):require(x.is_absolute(),'absolute paths required')
+    for x in ('data','output','gnupg-home'):p.add_argument('--'+x,type=Path,required=True)
+    for x in ('rclone-config','storage-client','storage-config'):p.add_argument('--'+x,type=Path)
+    p.add_argument('--recipient',required=True);p.add_argument('--remote')
+    argv=sys.argv[1:]
+    if argv and argv[0]=='--env-file':
+        require(len(argv) in (2,4) and (len(argv)==2 or argv[2]=='--expected-data'),'invalid env-file arguments')
+        argv=configured_args(Path(argv[1]),Path(argv[3]) if len(argv)==4 else None)
+    a=p.parse_args(argv)
+    shared=bool(a.storage_client and a.storage_config and not a.rclone_config and not a.remote)
+    legacy=bool(a.rclone_config and a.remote and not a.storage_client and not a.storage_config)
+    require(shared or legacy,'select exactly one approved backup transport')
+    for x in (a.data,a.output,a.gnupg_home,*((a.storage_client,a.storage_config) if shared else (a.rclone_config,))):require(x.is_absolute(),'absolute paths required')
     private(a.data,True);private(a.output,True)
     require(a.output!=a.data and a.data not in a.output.parents,'separate backup directory required')
     with (a.data/'.acl-operator.lock').open('a+b') as lock:
@@ -91,6 +131,7 @@ def main():
                 snapshot(a.data,Path(tmp));encrypt(Path(tmp),partial,a.gnupg_home,a.recipient)
             os.replace(partial,out)
         finally:partial.unlink(missing_ok=True)
-    upload(out,a.rclone_config,a.remote)
+    if shared:upload_storage(out,a.storage_client,a.storage_config)
+    else:upload(out,a.rclone_config,a.remote)
     print('ST06_OFFSITE_BACKUP_VERIFIED',out.name,'sha256='+digest(out))
 if __name__=='__main__':main()

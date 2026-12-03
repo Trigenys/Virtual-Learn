@@ -1,0 +1,317 @@
+{
+  "version": 1,
+  "projectId": "virtual-learn",
+  "scope": "V1.0 de rentrée, hors LAN complet et catalogue 10 TP",
+  "status": "proposed",
+  "asOf": "2026-12-02",
+  "sourceRoadmapCommit": "5c286993ffa1b6601f697fa9ba279713370a5536",
+  "targetDate": "2027-09-01",
+  "assumptions": [
+    "Estimations résiduelles exploratoires, non mesurées ni ratifiées par les deux cofondateurs.",
+    "Baseline D-024 préservée; 4–5 TP à la rentrée, LAN complet et 10 TP après lancement.",
+    "Les capacités 4,8 + 4,8 h nettes/semaine sont une hypothèse de simulation à confirmer, pas un engagement ni une révision D-023/D-024.",
+    "A-04 ratifié (D-029); travaux élargis conditionnés au découpage et à la réestimation conjointe; E3/E8 selon fiches validées, pas de développement prématuré.",
+    "Interopérabilité via contrats et fixtures autonomes; aucune dépendance technique de fonctionnement à SchoolOS.",
+    "Les estimations ne certifient ni la validation scientifique ni la performance réelle; le pilote conserve trois semaines calendaires minimales."
+  ],
+  "resources": {
+    "application": 4.8,
+    "simulation": 4.8
+  },
+  "activities": [
+    {
+      "id": "A",
+      "title": "Terrain, matériel cible et validation commerciale",
+      "resource": "application",
+      "optimistic": 8,
+      "mostLikely": 12,
+      "pessimistic": 24,
+      "predecessors": [],
+      "roadmapTaskIds": [
+        "1-deliverable"
+      ]
+    },
+    {
+      "id": "B",
+      "title": "Fiches E5, instruments et cas scientifiques",
+      "resource": "simulation",
+      "optimistic": 8,
+      "mostLikely": 16,
+      "pessimistic": 28,
+      "predecessors": [],
+      "roadmapTaskIds": [
+        "1-deliverable"
+      ]
+    },
+    {
+      "id": "C",
+      "title": "Contrats données/calcul/rendu et critères POC",
+      "resource": "application",
+      "optimistic": 8,
+      "mostLikely": 16,
+      "pessimistic": 28,
+      "predecessors": [
+        "A",
+        "B"
+      ],
+      "roadmapTaskIds": [
+        "1-gate"
+      ]
+    },
+    {
+      "id": "D",
+      "title": "Pipeline assets 3D de référence",
+      "resource": "simulation",
+      "optimistic": 6,
+      "mostLikely": 12,
+      "pessimistic": 24,
+      "predecessors": [
+        "B"
+      ],
+      "roadmapTaskIds": [
+        "1-deliverable"
+      ]
+    },
+    {
+      "id": "E",
+      "title": "Prototype E5 Babylon.js",
+      "resource": "simulation",
+      "optimistic": 12,
+      "mostLikely": 22,
+      "pessimistic": 40,
+      "predecessors": [
+        "C",
+        "D"
+      ],
+      "roadmapTaskIds": [
+        "2-deliverable"
+      ]
+    },
+    {
+      "id": "F",
+      "title": "Prototype E5 Unity comparable",
+      "resource": "simulation",
+      "optimistic": 12,
+      "mostLikely": 22,
+      "pessimistic": 40,
+      "predecessors": [
+        "C",
+        "D"
+      ],
+      "roadmapTaskIds": [
+        "2-deliverable"
+      ]
+    },
+    {
+      "id": "G",
+      "title": "Harness de benchmark, tests et choix moteur",
+      "resource": "application",
+      "optimistic": 8,
+      "mostLikely": 12,
+      "pessimistic": 24,
+      "predecessors": [
+        "E",
+        "F"
+      ],
+      "roadmapTaskIds": [
+        "2-gate"
+      ]
+    },
+    {
+      "id": "H",
+      "title": "Design system, navigation et catalogue",
+      "resource": "application",
+      "optimistic": 8,
+      "mostLikely": 16,
+      "pessimistic": 32,
+      "predecessors": [
+        "C"
+      ],
+      "roadmapTaskIds": [
+        "3-deliverable"
+      ]
+    },
+    {
+      "id": "I",
+      "title": "Persistance locale, packs et intégrité des données",
+      "resource": "application",
+      "optimistic": 12,
+      "mostLikely": 24,
+      "pessimistic": 44,
+      "predecessors": [
+        "C",
+        "G"
+      ],
+      "roadmapTaskIds": [
+        "3-deliverable"
+      ]
+    },
+    {
+      "id": "J",
+      "title": "Noyau scientifique, instruments réutilisables et E5",
+      "resource": "simulation",
+      "optimistic": 16,
+      "mostLikely": 32,
+      "pessimistic": 56,
+      "predecessors": [
+        "G"
+      ],
+      "roadmapTaskIds": [
+        "3-deliverable"
+      ]
+    },
+    {
+      "id": "K",
+      "title": "Séances, compte rendu, export et intégration E5",
+      "resource": "application",
+      "optimistic": 12,
+      "mostLikely": 24,
+      "pessimistic": 44,
+      "predecessors": [
+        "H",
+        "I",
+        "J"
+      ],
+      "roadmapTaskIds": [
+        "3-deliverable",
+        "3-gate"
+      ]
+    },
+    {
+      "id": "L",
+      "title": "E3/E8 : fiches validées et expériences de démonstration",
+      "resource": "simulation",
+      "optimistic": 12,
+      "mostLikely": 24,
+      "pessimistic": 48,
+      "predecessors": [
+        "J"
+      ],
+      "roadmapTaskIds": [
+        "3-deliverable"
+      ]
+    },
+    {
+      "id": "M",
+      "title": "Contrats RosterSnapshot/GradePublication, fixtures autonomes",
+      "resource": "application",
+      "optimistic": 6,
+      "mostLikely": 12,
+      "pessimistic": 24,
+      "predecessors": [
+        "C"
+      ],
+      "roadmapTaskIds": [
+        "3-deliverable"
+      ]
+    },
+    {
+      "id": "N",
+      "title": "Préparer démonstration, formation et supports",
+      "resource": "application",
+      "optimistic": 8,
+      "mostLikely": 12,
+      "pessimistic": 24,
+      "predecessors": [
+        "H",
+        "K"
+      ],
+      "roadmapTaskIds": [
+        "4-deliverable"
+      ]
+    },
+    {
+      "id": "O",
+      "title": "Mesures sur PC cible et pilote scientifique",
+      "resource": "simulation",
+      "optimistic": 8,
+      "mostLikely": 16,
+      "pessimistic": 32,
+      "predecessors": [
+        "K",
+        "L",
+        "N"
+      ],
+      "roadmapTaskIds": [
+        "4-deliverable",
+        "4-gate"
+      ],
+      "minimumWeeks": 3
+    },
+    {
+      "id": "P",
+      "title": "Licence hors ligne, installateur et mises à jour",
+      "resource": "application",
+      "optimistic": 12,
+      "mostLikely": 24,
+      "pessimistic": 44,
+      "predecessors": [
+        "I",
+        "K"
+      ],
+      "roadmapTaskIds": [
+        "5-deliverable"
+      ]
+    },
+    {
+      "id": "Q",
+      "title": "Compléter les quatre à cinq TP de lancement",
+      "resource": "simulation",
+      "optimistic": 16,
+      "mostLikely": 32,
+      "pessimistic": 64,
+      "predecessors": [
+        "O"
+      ],
+      "roadmapTaskIds": [
+        "5-deliverable"
+      ]
+    },
+    {
+      "id": "R",
+      "title": "Intégration, sécurité, résilience, documentation et support",
+      "resource": "application",
+      "optimistic": 12,
+      "mostLikely": 24,
+      "pessimistic": 48,
+      "predecessors": [
+        "O",
+        "P",
+        "Q",
+        "M"
+      ],
+      "roadmapTaskIds": [
+        "5-gate"
+      ]
+    },
+    {
+      "id": "S",
+      "title": "Validation scientifique finale sur matériel cible",
+      "resource": "simulation",
+      "optimistic": 8,
+      "mostLikely": 16,
+      "pessimistic": 32,
+      "predecessors": [
+        "Q",
+        "R"
+      ],
+      "roadmapTaskIds": [
+        "5-gate"
+      ]
+    },
+    {
+      "id": "T",
+      "title": "Go/No-Go Virtual Learn V1.0",
+      "resource": "application",
+      "optimistic": 4,
+      "mostLikely": 8,
+      "pessimistic": 16,
+      "predecessors": [
+        "S"
+      ],
+      "roadmapTaskIds": [
+        "5-gate"
+      ]
+    }
+  ]
+}

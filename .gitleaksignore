@@ -1,0 +1,2 @@
+# Reviewed false positive (2026-12-03): import list identifier "TokenGate", not a credential.
+63157b6529c4f3a0726a64ce9a711e8be2187dda:spikes/tuf-offline/oidc_keys.py:generic-api-key:10

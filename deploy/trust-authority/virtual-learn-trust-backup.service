@@ -3,9 +3,12 @@ Description=Virtual Learn authority encrypted offsite backup
 [Service]
 Type=oneshot
 UMask=0077
-EnvironmentFile=%h/.config/virtual-learn-trust/backup.env
-ExecStart=/usr/bin/python3 %h/.local/lib/virtual-learn-trust/authority_backup.py --data ${VL_DATA} --output ${VL_BACKUP_OUTPUT} --gnupg-home ${VL_GPG_HOME} --recipient ${VL_GPG_RECIPIENT} --rclone-config ${VL_RCLONE_CONFIG} --remote ${VL_BACKUP_REMOTE}
+ExecStart=/usr/bin/python3 %h/.local/lib/virtual-learn-trust/authority_backup.py --env-file %h/.config/virtual-learn-trust/backup.env
 Nice=10
 IOSchedulingClass=idle
 TimeoutStartSec=600
 NoNewPrivileges=true
+MemoryMax=256M
+MemorySwapMax=0
+CPUQuota=50%
+TasksMax=64

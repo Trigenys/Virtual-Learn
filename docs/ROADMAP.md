@@ -17,7 +17,7 @@ Chemin critique : Cadrage → POC → choix moteur → tranche verticale → pil
 Les rôles et la capacité de travail ne sont pas modifiés par cette roadmap. Toute répartition nouvelle doit être approuvée par les cofondateurs ; aucun responsable individuel n'est imposé dans le backlog public. Les détails internes et les engagements commerciaux ne sont pas reproduits ici.
 
 ## Extension proposée à arbitrer
-POC expérientiel : E5 référence de bout en bout, sondes E3 et E8, immersion, rapport local et LAN minimal. Validation comparative sur le même E5 avant extension. Le planning existant n'est pas remplacé ; réévaluer le coût et les dépendances en commun. Voir [benchmark](architecture/RESOURCE_BUDGETS.md).
+POC expérientiel (A-04 ratifié, D-029) : E5 référence de bout en bout, sondes E3 et E8, immersion, rapport local et LAN minimal. Validation comparative sur le même E5 avant extension. Le planning existant n'est pas remplacé ; réévaluer le coût et les dépendances en commun. Voir [benchmark](architecture/RESOURCE_BUDGETS.md).
 
 ## Critères transversaux de performance
 [Standard end-to-end](architecture/quality/END_TO_END_PERFORMANCE.md) et [données V3](architecture/data/DATA_ARCHITECTURE_V3.md). POC : mesures comparables E5, isolation et frame pacing ; parcours complet/2 PC après ratification A-04. MVP : parcours offline complet, contention, endurance et reprise ; V1/mode classe complet : charge nominale, rafales, historique, réseau dégradé, restauration et validation terrain. Mesures sur matériel réel aux jalons, contrôles légers CI entre jalons. Aucun élargissement de calendrier décidé ici.
@@ -27,3 +27,6 @@ POC expérientiel : E5 référence de bout en bout, sondes E3 et E8, immersion, 
 
 ## Baseline de cadrage V2.1
 [Note de cadrage V2.1](note-de-cadrage.md) soumise à ratification commune. Distinguer fusion documentaire et sortie de phase Cadrage : les travaux terrain, scientifiques et de preuve restent requis aux jalons. Coordination commerciale SchoolOS proposée sans dépendance technique ou date nouvelle ; TSES et Entitlement partagé à intégrer après revues et tests. MPD et contrats exécutables dans des PR ciblées ultérieures ; aucune modification implicite de D-024.
+
+## Feuille de route technique canonique
+La [roadmap Database & Storage v1.0](architecture/data/DATABASE_STORAGE_ROADMAP.md) est le référentiel unique de suivi technique demandé par la cofondatrice : 34 critères de sortie, 12 sous-jalons Storage, identifiants stables, ordre des dix phases, preuves et règle de changement. Cette vue détaillée complète la roadmap produit sans modifier ses jalons ni D-024/D-027. Reprendre l'ID suivant ; toute modification de baseline suit une PR de changement approuvée. POC/science peuvent avancer en parallèle.

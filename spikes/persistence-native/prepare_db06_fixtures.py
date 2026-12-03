@@ -13,7 +13,10 @@ root.mkdir(mode=0o700)
 for profile in ("A","S","T"):
     for journal in ("wal","delete"):
         case=root / f"{profile}-{journal}"
-        case.mkdir()
+        case.mkdir(mode=0o700)
+        marker=case/".virtual-learn-owner.lock"
+        marker.write_bytes(b"0")
+        marker.chmod(0o600)
         candidate=case/"candidate.sqlite"
         reference=case/"reference.sqlite"
         runner.migrate(reference,profile,app_version="native-fixture",journal_mode=journal)

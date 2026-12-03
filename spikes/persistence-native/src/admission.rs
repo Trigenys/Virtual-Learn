@@ -212,3 +212,38 @@ pub(crate) mod tests {
         assert!(factory.open(Role::Reader).is_err());
     }
 }
+
+#[cfg(test)]
+mod db06_integration {
+    use super::*;
+    use crate::scheduler::Writer;
+    use std::time::Duration;
+    fn exercise(profile:u8,journal:Journal) {
+        let root=PathBuf::from(std::env::var_os("VL_DB06_FIXTURES").expect("explicit generated fixture root required"))
+            .join(format!("{}-{}",char::from(profile),journal.name()));
+        let reference=Connection::open_with_flags(root.join("reference.sqlite"),OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+        let approved=Evidence::read(&reference).unwrap();
+        drop(reference);
+        let factory=Factory{installation:Installation{root,relative:"candidate.sqlite".into(),
+            application_id:i32::from_be_bytes([b'V',b'L',0,profile]),version:9,journal},approved};
+        let db=factory.open(Role::Reader).unwrap();
+        let settings:String=db.query_row("SELECT settings FROM policy_versions",[],|r|r.get(0)).unwrap();
+        assert_eq!(settings,"{}");drop(db);
+        let mut writer=Writer::new(factory.clone(),2,65536,Duration::from_secs(10)).unwrap();
+        let ticket=writer.submit(32,|db|db.execute("INSERT INTO asset_objects VALUES(?1,12,1)",[&[0xabu8;32][..]])).unwrap();
+        assert_eq!(ticket.wait(Duration::from_secs(10)),Ok(1));assert!(writer.close(Duration::from_secs(10)));
+        let db=factory.open(Role::Reader).unwrap();
+        assert_eq!(db.query_row("SELECT byte_size FROM asset_objects",[],|r|r.get::<_,i64>(0)).unwrap(),12);
+        drop(db);
+        let raw=Connection::open_with_flags(factory.installation.path().unwrap(),OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+        assert_eq!(raw.query_row("PRAGMA integrity_check",[],|r|r.get::<_,String>(0)).unwrap(),"ok");
+        assert!(!raw.prepare("PRAGMA foreign_key_check").unwrap().query([]).unwrap().next().unwrap().is_some());
+    }
+    // Explicitly executed in dedicated CI with DB-06 fixtures; never silently pass missing fixtures.
+    #[test] #[ignore="requires independently generated DB-06 fixtures"] fn a_wal(){exercise(b'A',Journal::Wal);}
+    #[test] #[ignore="requires independently generated DB-06 fixtures"] fn a_delete(){exercise(b'A',Journal::Delete);}
+    #[test] #[ignore="requires independently generated DB-06 fixtures"] fn s_wal(){exercise(b'S',Journal::Wal);}
+    #[test] #[ignore="requires independently generated DB-06 fixtures"] fn s_delete(){exercise(b'S',Journal::Delete);}
+    #[test] #[ignore="requires independently generated DB-06 fixtures"] fn t_wal(){exercise(b'T',Journal::Wal);}
+    #[test] #[ignore="requires independently generated DB-06 fixtures"] fn t_delete(){exercise(b'T',Journal::Delete);}
+}

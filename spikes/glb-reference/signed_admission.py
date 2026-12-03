@@ -1,6 +1,7 @@
 """Synthetic signed GLB admission through the existing guarded archive path."""
 import base64
 import io
+from unittest.mock import patch
 import hashlib
 import json
 import re
@@ -76,8 +77,19 @@ def main():
     except StorageError as e:assert 'reference rejected' in str(e),str(e)
     else:raise AssertionError('direct stage bypass')
     assert db.execute('SELECT count(*) FROM installed_packs').fetchone()==(0,)
+    before=len(calls)
+    with patch('trusted_pack_session.GLB_MAX_CHECKS',1):
+        try:import_one(0)
+        except StorageError as e:assert 'operation budget' in str(e),str(e)
+        else:raise AssertionError('GLB aggregate budget bypass')
+    assert db.execute('SELECT count(*) FROM installed_packs').fetchone()==(0,)
+    # The already verified CAS bytes may remain after the rejected SQL stage.
+    assert not list(cas.staging.iterdir())
+    before=len(calls)
     release=import_one(0)
+    assert len(calls)==before+1 # staged and CAS paths reuse only exact bytes
     assert import_one(0)==release
+    assert len(calls)==before+2 # no cross-operation reuse
     assert db.execute('SELECT state FROM installed_packs').fetchall()==[('verified',)]
     # A staged release cannot activate (even on retry) without the validator.
     packs.glb_validator=None
@@ -96,6 +108,29 @@ def main():
     assert db.execute('PRAGMA integrity_check').fetchone()==('ok',)
     assert db.execute('PRAGMA foreign_key_check').fetchall()==[]
     assert cas.verify(hashlib.sha256(assets[0]).hexdigest(),len(assets[0])).read_bytes()==assets[0]
+    # Signed dependent containing no GLB of its own must still validate closure.
+    dependent=base64.b64decode(f['dependent'])
+    probe=b'dependency-probe'
+    ph=hashlib.sha256(probe).hexdigest()
+    archive=root/'dependent.zip'
+    with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_DEFLATED) as z:
+        z.writestr('manifest.json',dependent)
+        z.writestr('assets/'+ph,probe)
+    def import_dependent():
+        with archive.open('rb') as source:
+            return packs.import_archive(source,dependent,metadata,3)
+    try:import_dependent()
+    except StorageError as e:assert 'validator unavailable' in str(e),str(e)
+    else:raise AssertionError('dependency media gate bypass')
+    assert not list(cas.objects.rglob(ph))
+    assert db.execute('SELECT count(*) FROM installed_packs').fetchone()==(1,)
+    packs.glb_validator=validator
+    before=len(calls)
+    dependent_release=import_dependent()
+    assert len(calls)==before+1
+    assert db.execute('SELECT state FROM installed_packs WHERE release_id=?',(dependent_release,)).fetchone()==('verified',)
+    assert db.execute('PRAGMA integrity_check').fetchone()==('ok',)
+    assert db.execute('PRAGMA foreign_key_check').fetchall()==[]
     db.close()
     print('PASS signed GLB admission: missing validator, invalid geometry structure, malformed file rejected; valid signed asset staged once')
 if __name__=='__main__':main()

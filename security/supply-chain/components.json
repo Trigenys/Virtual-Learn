@@ -1,0 +1,192 @@
+{
+  "schemaVersion": 1,
+  "scope": "Virtual-Learn PROTO surfaces: st06 CI runners (Ubuntu 24.04, Windows), trust-authority image (Debian 13), CI workflows. Image OS base layer: Trivy (AppFactory scan-container). npm lockfile: OSV-Scanner (AppFactory scan-source). No product stack chosen.",
+  "components": [
+    {
+      "id": "nodejs",
+      "name": "node",
+      "version": "24.23.0",
+      "kind": "runtime",
+      "cpe": "cpe:2.3:a:nodejs:node.js:24.23.0",
+      "source": "trust-authority base image node:24.23.0-trixie-slim (digest-pinned) and st06-qualification.yml setup-node; drift checked in CI"
+    },
+    {
+      "id": "cpython-ci-linux",
+      "name": "cpython",
+      "version": "3.13.18",
+      "kind": "runtime",
+      "cpe": "cpe:2.3:a:python:python:3.13.18",
+      "source": "st06-qualification.yml and sr03-cve-watch.yml setup-python on Ubuntu 24.04; drift checked in CI"
+    },
+    {
+      "id": "cpython-ci-windows",
+      "name": "cpython",
+      "version": "3.13.17",
+      "kind": "runtime",
+      "cpe": "cpe:2.3:a:python:python:3.13.17",
+      "source": "st06-qualification.yml and sr03-cve-watch.yml setup-python on Windows (3.13.17 is the newest 3.13 build published for Windows by actions/python-versions); drift checked in CI"
+    },
+    {
+      "id": "sqlite-cpython-windows",
+      "name": "sqlite",
+      "version": "3.50.4",
+      "kind": "native",
+      "cpe": "cpe:2.3:a:sqlite:sqlite:3.50.4",
+      "source": "SQLite bundled in the Windows CPython 3.13.17 build used by st06 (sqlite3.sqlite_version); drift checked in CI"
+    },
+    {
+      "id": "ubuntu-sqlite3",
+      "name": "sqlite3",
+      "version": "3.46.1-9ubuntu0.5",
+      "kind": "os-package",
+      "osv": {
+        "ecosystem": "Ubuntu:26.04:LTS",
+        "name": "sqlite3"
+      },
+      "source": "libsqlite3-0 on the Ubuntu 26.04 runner (ubuntu-latest), linked by setup-python CPython on Linux; installed by st06-qualification.yml (apt, unpinned; drift checked by component-watch verify)"
+    },
+    {
+      "id": "ubuntu-swtpm",
+      "name": "swtpm",
+      "version": "0.10.1+ds-1ubuntu3",
+      "kind": "os-package",
+      "osv": {
+        "ecosystem": "Ubuntu:26.04:LTS",
+        "name": "swtpm"
+      },
+      "source": "st06-qualification.yml on ubuntu-latest = Ubuntu 26.04 (apt, unpinned; drift checked by component-watch verify)"
+    },
+    {
+      "id": "ubuntu-tpm2-tools",
+      "name": "tpm2-tools",
+      "version": "5.7-1build1",
+      "kind": "os-package",
+      "osv": {
+        "ecosystem": "Ubuntu:26.04:LTS",
+        "name": "tpm2-tools"
+      },
+      "source": "st06-qualification.yml on ubuntu-latest = Ubuntu 26.04 (apt, unpinned; drift checked by component-watch verify)"
+    },
+    {
+      "id": "debian-python3.13",
+      "name": "python3.13",
+      "version": "3.13.5-2+deb13u5",
+      "kind": "os-package",
+      "osv": {
+        "ecosystem": "Debian:13",
+        "name": "python3.13"
+      },
+      "source": "deploy/trust-authority/Dockerfile apt layer on the digest-pinned base (drift checked by component-watch verify at image packaging)"
+    },
+    {
+      "id": "debian-sqlite3",
+      "name": "sqlite3",
+      "version": "3.46.1-7+deb13u2",
+      "kind": "os-package",
+      "osv": {
+        "ecosystem": "Debian:13",
+        "name": "sqlite3"
+      },
+      "source": "libsqlite3-0 used by the image python3; deploy/trust-authority/Dockerfile apt layer on the digest-pinned base (drift checked by component-watch verify at image packaging)"
+    },
+    {
+      "id": "debian-openssl",
+      "name": "openssl",
+      "version": "3.5.9-1~deb13u1",
+      "kind": "os-package",
+      "osv": {
+        "ecosystem": "Debian:13",
+        "name": "openssl"
+      },
+      "source": "deploy/trust-authority/Dockerfile apt layer on the digest-pinned base (drift checked by component-watch verify at image packaging)"
+    },
+    {
+      "id": "debian-tpm2-tools",
+      "name": "tpm2-tools",
+      "version": "5.7-1",
+      "kind": "os-package",
+      "osv": {
+        "ecosystem": "Debian:13",
+        "name": "tpm2-tools"
+      },
+      "source": "deploy/trust-authority/Dockerfile apt layer on the digest-pinned base (drift checked by component-watch verify at image packaging)"
+    },
+    {
+      "id": "debian-tpm2-tss",
+      "name": "tpm2-tss",
+      "version": "4.1.3-1.2",
+      "kind": "os-package",
+      "osv": {
+        "ecosystem": "Debian:13",
+        "name": "tpm2-tss"
+      },
+      "source": "libtss2 libraries pulled by tpm2-tools; deploy/trust-authority/Dockerfile apt layer on the digest-pinned base (drift checked by component-watch verify at image packaging)"
+    },
+    {
+      "id": "actions-checkout",
+      "name": "actions/checkout",
+      "version": "6.1.0",
+      "kind": "action",
+      "pin": "d23441a48e516b6c34aea4fa41551a30e30af803",
+      "osv": {
+        "ecosystem": "GitHub Actions",
+        "name": "actions/checkout"
+      },
+      "source": ".github/workflows/st06-qualification.yml"
+    },
+    {
+      "id": "actions-setup-node",
+      "name": "actions/setup-node",
+      "version": "6.5.0",
+      "kind": "action",
+      "pin": "249970729cb0ef3589644e2896645e5dc5ba9c38",
+      "osv": {
+        "ecosystem": "GitHub Actions",
+        "name": "actions/setup-node"
+      },
+      "source": ".github/workflows/st06-qualification.yml"
+    },
+    {
+      "id": "actions-setup-python",
+      "name": "actions/setup-python",
+      "version": "6.3.0",
+      "kind": "action",
+      "pin": "ece7cb06caefa5fff74198d8649806c4678c61a1",
+      "osv": {
+        "ecosystem": "GitHub Actions",
+        "name": "actions/setup-python"
+      },
+      "source": ".github/workflows/st06-qualification.yml"
+    },
+    {
+      "id": "actions-upload-artifact",
+      "name": "actions/upload-artifact",
+      "version": "4.6.2",
+      "kind": "action",
+      "pin": "ea165f8d65b6e75b540449e92b4886f43607fa02",
+      "osv": {
+        "ecosystem": "GitHub Actions",
+        "name": "actions/upload-artifact"
+      },
+      "source": ".github/workflows/st06-qualification.yml"
+    },
+    {
+      "id": "project-automation-workflow",
+      "name": "EagleFox31/appfactory-project-automation",
+      "version": "14d51168311c25f41d89df370c5e2ad2d5f42e83",
+      "kind": "action",
+      "pin": "14d51168311c25f41d89df370c5e2ad2d5f42e83",
+      "noAdvisorySource": "internal reusable workflow, pinned by reviewed SHA; covered by its own repository review, not by public advisory databases",
+      "source": ".github/workflows/project-automation.yml"
+    },
+    {
+      "id": "appfactory-component-watch-workflow",
+      "name": "Trigenys/appfactory",
+      "version": "0b467bcec86648b60380796534e8dda56bee67fb",
+      "kind": "action",
+      "pin": "0b467bcec86648b60380796534e8dda56bee67fb",
+      "noAdvisorySource": "internal reusable workflow (reusable-component-watch.yml), pinned by reviewed SHA; covered by its own repository review",
+      "source": ".github/workflows/sr03-cve-watch.yml"
+    }
+  ]
+}

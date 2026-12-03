@@ -3,7 +3,7 @@ name: ST-06 targeted qualification
 on:
   push:
     branches: [feat/mpd-v3-2-persistence-core]
-    paths: ['.github/workflows/st06-qualification.yml', 'spikes/tuf-offline/**', 'spikes/sqlite-core/**', 'deploy/trust-authority/**']
+    paths: ['.github/workflows/st06-qualification.yml', 'spikes/tuf-offline/**', 'spikes/sqlite-core/**', 'deploy/trust-authority/**', 'security/supply-chain/**']
   workflow_dispatch:
     inputs:
       authority_release:
@@ -40,11 +40,24 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
-          node-version: '24.15.0'
+          node-version: '24.23.0'
           package-manager-cache: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
-          python-version: '3.13'
+          python-version: ${{ runner.os == 'Windows' && '3.13.17' || '3.13.18' }}
+      - name: Install declared host packages (SR-03 inventory)
+        if: runner.os == 'Linux'
+        run: |
+          # setup-python links the system SQLite on Linux: bring it to the declared security update.
+          sudo apt-get update -q
+          timeout 90s sudo apt-get install -y --no-install-recommends libsqlite3-0
+      - name: Checkout reviewed component-watch engine (AppFactory)
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: Trigenys/appfactory
+          ref: 0b467bcec86648b60380796534e8dda56bee67fb
+          persist-credentials: false
+          path: .component-watch-engine
       - name: Record toolchain and install experimental exact TUF candidate
         run: |
           node --version
@@ -173,6 +186,8 @@ jobs:
           source_image=$(docker compose --project-name virtual-learn-trust --env-file "$VL_DATA/compose.env" -f deploy/trust-authority/compose.yml config --images)
           tag="virtual-learn-trust-authority:git-$GITHUB_SHA"
           docker tag "$source_image" "$tag"
+          # Declared image components (security/supply-chain/components.json) must match what was built.
+          bash security/supply-chain/verify-installed.sh .component-watch-engine image "$tag"
           docker save "$tag" | gzip -1 > .st06-release/authority.tar.gz
           cp deploy/trust-authority/{compose.prebuilt.yml,vps-ops.sh,authority_backup.py,virtual-learn-trust-backup.service,virtual-learn-trust-backup.timer,tls-rollover.sh} .st06-release/
           python - <<'PY'
@@ -218,6 +233,11 @@ jobs:
         run: |
           export VL_DATA="$HOME/.local/share/virtual-learn-trust" VL_PORT=8797 VL_UID="$(id -u)" VL_GID="$(id -g)"
           if test -f "$VL_DATA/compose.env"; then docker compose --project-name virtual-learn-trust --env-file "$VL_DATA/compose.env" -f deploy/trust-authority/compose.yml down; fi
+      - name: Verify declared component versions (SR-03 drift guard)
+        if: always() && !cancelled()
+        run: |
+          test "$(git -C .component-watch-engine rev-parse HEAD)" = "0b467bcec86648b60380796534e8dda56bee67fb"
+          bash security/supply-chain/verify-installed.sh .component-watch-engine host
       - name: Preserve experimental dependency lock and reports
         if: always() && !cancelled()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

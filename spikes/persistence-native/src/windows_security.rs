@@ -53,7 +53,7 @@ fn user_buffer()->Result<Vec<usize>>{
     let mut size=0;
     unsafe{GetTokenInformation(token.0,1,ptr::null_mut(),0,&mut size);}
     if size==0||size>65536{return Err(RuntimeError::Security)}
-    let mut data=vec![0usize;(size as usize).div_ceil(size_of::<usize>())];
+    let mut data=vec![0usize;(size as usize).div_ceil(std::mem::size_of::<usize>())];
     if unsafe{GetTokenInformation(token.0,1,data.as_mut_ptr().cast(),size,&mut size)}==0{return Err(RuntimeError::Security)}
     Ok(data)
 }
@@ -128,4 +128,56 @@ pub(crate) fn check_marker(root:&File,marker:&File,path:&Path)->Result<()>{
     if current.attributes&REPARSE!=0 || (actual.volume,actual.index_high,actual.index_low)!=(current.volume,current.index_high,current.index_low){return Err(RuntimeError::Security)}
     fixed_ntfs(marker)?;private_acl(marker)?;
     Ok(())
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    use crate::{admission::tests::Fixture,runtime::Owner};
+    use std::{fs,process::Command};
+
+    fn icacls(path:&Path,args:&[&str]){
+        let output=Command::new("icacls").arg(path).args(args).output().unwrap();
+        assert!(output.status.success(),"icacls: {} {}",String::from_utf8_lossy(&output.stdout),String::from_utf8_lossy(&output.stderr));
+    }
+    pub(crate) fn provision_root(root:&Path){
+        let who=Command::new("whoami").args(["/user","/fo","csv","/nh"]).output().unwrap();
+        assert!(who.status.success());
+        let data=String::from_utf8_lossy(&who.stdout);
+        let sid=data.split('"').find(|s|s.starts_with("S-1-")).expect("test user SID");
+        let grant=format!("*{sid}:(OI)(CI)F");
+        icacls(root,&["/reset"]);
+        icacls(root,&["/inheritance:r","/grant:r",&grant,"*S-1-5-18:(OI)(CI)F","*S-1-5-32-544:(OI)(CI)F"]);
+        drop(pin_root(root).unwrap());
+    }
+    #[test]fn broad_root_and_marker_acl_refused(){
+        let f=Fixture::new();provision_root(&f.root);
+        let marker=f.root.join(".virtual-learn-owner.lock");
+        fs::write(&marker,b"0").unwrap();
+        drop(Owner::acquire(&f.root).unwrap());
+        icacls(&marker,&["/grant","*S-1-1-0:(R)"]);
+        assert!(matches!(Owner::acquire(&f.root),Err(RuntimeError::Security)));
+        icacls(&marker,&["/remove:g","*S-1-1-0"]);
+        icacls(&f.root,&["/grant","*S-1-1-0:(R)"]);
+        assert!(matches!(Owner::acquire(&f.root),Err(RuntimeError::Security)));
+        icacls(&f.root,&["/remove:g","*S-1-1-0"]);
+        drop(Owner::acquire(&f.root).unwrap());
+    }
+    #[test]fn hardlink_and_rename_refused(){
+        let f=Fixture::new();provision_root(&f.root);
+        let marker=f.root.join(".virtual-learn-owner.lock");
+        let alias=f.root.join("alias");
+        fs::write(&marker,b"0").unwrap();
+        fs::hard_link(&marker,&alias).unwrap();
+        assert!(matches!(Owner::acquire(&f.root),Err(RuntimeError::Security)));
+        fs::remove_file(&alias).unwrap();
+        let held=Owner::acquire(&f.root).unwrap();
+        assert!(fs::rename(&marker,&alias).is_err());
+        drop(held);
+        assert!(fs::rename(&marker,&alias).is_ok());
+    }
+    #[test]fn unc_and_invalid_volume_refused(){
+        assert_eq!(drive(Path::new(r"\\server\share")),Err(RuntimeError::Security));
+        assert_eq!(drive(Path::new(r"relative")),Err(RuntimeError::Security));
+    }
 }

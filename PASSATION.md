@@ -50,3 +50,12 @@ Cadrage rédigé (note v1.3). En attente : relecture de la note par les deux cof
 - Fiches Word : modifier le .docx puis régénérer le PDF avec Word (export PDF), vérifier 1 page A4.
 - Note PDF : modifier `note-de-cadrage.md` ET `note-de-cadrage.html`, puis `msedge --headless=new --no-pdf-header-footer --print-to-pdf=...pdf file:///...html` ; vérifier pagination (aucune page quasi vide).
 - Poste de dev (Ryzen 5 5500 + RX 6600 XT) non représentatif des PC des écoles.
+
+## 2026-12-03 12:04 — Fiche E5 v0.2
+- `docs/experiences/E5-intensite-tension.md` v0.2 : circuit lampe + 10 Ω (avec 100 Ω la lampe restait éteinte), tolérance des lois dérivée de la notice, repli du solveur, tests T13-T17, point 7 au § 9. Toujours brouillon : validation par l'enseignant référent puis la cofondatrice (D-001, D-027).
+
+## 2026-12-03 12:33 — Fiches E3 et E8 v0.1 (VL-S11, #34)
+- `docs/experiences/E3-masse-volumique.md` et `E8-identification-ions.md` v0.1, structure d'E5 ; § 10 = sonde de capacité D-029 (inclus/exclu) distincte du TP complet ; capacités communes listées (instrument E5, liquides E3, moteur de réactions E8).
+- E8 : les 7 ions sont sourcés (progressions harmonisées PCT 2021-2022, MINESEC, p. 5 et p. 11) ; réactifs, Ks et observations = hypothèses à valider (§ 9). E3 : masse volumique absente de cette source (5e non couverte), place au programme à confirmer par le référent.
+- Valeurs des tests recalculées indépendamment (Ks dérivés des solubilités, Q/Ks, intervalles de ρ) : concordantes.
+- Reste : retour du référent (§ 9 des deux fiches), puis validation cofondatrice (D-027) avant toute sonde (D-029). Note de cadrage l. 198 (« fiches E3/E8 à préparer ») à actualiser à sa prochaine révision (md + html + PDF).

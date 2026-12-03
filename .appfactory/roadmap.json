@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "id": "virtual-learn",
+  "title": "Virtual Learn",
+  "asOf": "2026-12-02",
+  "roadmapPath": "docs/ROADMAP.md",
+  "currentPhase": "01",
+  "nextPhase": "02",
+  "note": "Roadmap V1 proposée ; calendrier détaillé à confirmer. Le cadrage n'est pas ratifié. Les choix de moteur, preuves scientifiques et mesures sur matériel réel restent soumis aux conditions de sortie. Aucun changement de périmètre ni de capacité.",
+  "phases": [
+    {
+      "id": "01",
+      "title": "Cadrage",
+      "tasks": [
+        {
+          "id": "1-deliverable",
+          "title": "Périmètre, fiches pédagogiques, relevé matériel, critères POC",
+          "status": "partial"
+        },
+        {
+          "id": "1-gate",
+          "title": "Condition de sortie : Fiche E5 approuvée ; points ouverts arbitrés ; machine cible connue",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "02",
+      "title": "POC",
+      "tasks": [
+        {
+          "id": "2-deliverable",
+          "title": "Comparaison Babylon.js / Unity sur E5 minimal",
+          "status": "planned"
+        },
+        {
+          "id": "2-gate",
+          "title": "Condition de sortie : Tests scientifiques et mesures de performance documentés ; ADR accepté",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "03",
+      "title": "MVP",
+      "tasks": [
+        {
+          "id": "3-deliverable",
+          "title": "Tranche verticale E5, catalogue, socle, compte rendu",
+          "status": "planned"
+        },
+        {
+          "id": "3-gate",
+          "title": "Condition de sortie : Flux complet hors ligne ; tests et export ; expériences de démonstration validées",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "04",
+      "title": "Pilote",
+      "tasks": [
+        {
+          "id": "4-deliverable",
+          "title": "Démonstration et essai en établissement",
+          "status": "planned"
+        },
+        {
+          "id": "4-gate",
+          "title": "Condition de sortie : Retours enseignants, stabilité et conditions de déploiement documentés",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "05",
+      "title": "V1.0",
+      "tasks": [
+        {
+          "id": "5-deliverable",
+          "title": "4–5 TP, licences, installateur, mises à jour",
+          "status": "planned"
+        },
+        {
+          "id": "5-gate",
+          "title": "Condition de sortie : Installation sur matériel cible, contenu validé, documentation, support et tests",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "06",
+      "title": "V1 complète",
+      "tasks": [
+        {
+          "id": "6-deliverable",
+          "title": "Mode classe LAN complet puis catalogue de 10 TP",
+          "status": "planned"
+        },
+        {
+          "id": "6-gate",
+          "title": "Condition de sortie : Supervision, collecte, secours USB et toutes les fiches scientifiques validées",
+          "status": "planned"
+        }
+      ]
+    }
+  ],
+  "milestones": []
+}

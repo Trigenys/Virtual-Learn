@@ -65,9 +65,7 @@ Référence de preuve actuelle : [PR #37](https://github.com/Trigenys/Virtual-Le
 | DC-04 | Transaction Manager | PARTIEL | Helpers expérimentaux ; contrat native driver, rollback, lock_version, retry borné et tests de concurrence. |
 | DC-05 | Persistence Adapter | À FAIRE | Ports/adaptateurs réutilisables, DTO et scopes, erreurs, intégration driver réelle, aucune logique du domaine dépendante de SQLite. |
 
-## Suivi DC-01 — 2026-12-03
-
-DC-01 : À FAIRE → DOC proposé dans la PR dédiée (non fusionnée à ce stade). [Matrice et protocole](DC01_DRIVER_QUALIFICATION.md), diagnostic Python 3.13.5 / SQLite 3.46.1 Linux x64 : version/source ID/options collectés, JSON/fenêtre/STRICT fonctionnels, seuil sécurité candidat non satisfait. Aucun driver sélectionné, test de cible ou nouvelle dépendance. D-015/D-027 et D-012 restent ouverts pour qualification. Prochain ID indépendant : DC-02 (contrats Connection Factory), sans modifier ST-06 ni les travaux #37/#60/#64. Issue #44 reste ouverte, case non cochée.
+**Suivi DC-01 — 2026-12-03.** DC-01 : À FAIRE → DOC proposé dans la PR dédiée (non fusionnée à ce stade). [Matrice et protocole](DC01_DRIVER_QUALIFICATION.md), diagnostic Python 3.13.5 / SQLite 3.46.1 Linux x64 : version/source ID/options collectés, JSON/fenêtre/STRICT fonctionnels, seuil sécurité candidat non satisfait. Aucun driver sélectionné, test de cible ou nouvelle dépendance. D-015/D-027 et D-012 restent ouverts pour qualification. Prochain ID indépendant : DC-02 (contrats Connection Factory), sans modifier ST-06 ni les travaux #37/#60/#64. Issue #44 reste ouverte, case non cochée.
 
 ### Security & Resilience (6)
 

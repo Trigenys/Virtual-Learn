@@ -11,4 +11,6 @@ Existing gates D-001, D-012, D-015, D-027 and D-029 remain authoritative. Same e
 
 ## Current status
 
-Reference and synthetic geometry corpus implemented, CI pending. Actual E5 science, native loader ABI, comparative rendering and school target are NOT_EXECUTED: no approved E5, no final engine/build, no completed terrain survey evidence. No status VALIDÉ, no ST-08. Next field evidence must be supplied by POC/field owners; no new issue, no expansion of their tasks.
+Reference and synthetic geometry corpus passed on Ubuntu and Windows (CI 47209338978, PR #87 merged 8e38f28). 215 tests per OS; exact reference reports verified. Actual E5 science, native loader ABI, comparative rendering and school target are NOT_EXECUTED: no approved E5, no final engine/build, no completed terrain survey evidence. No status VALIDÉ, no ST-08. Next field evidence must be supplied by POC/field owners; no new issue, no expansion of their tasks.
+
+Signed GLB laboratory admission: preflight and reference adapter required for declared GLB in TrustedPacks.import_archive before CAS publication. Synthetic signed fixtures verify fail-closed missing adapter, malformed header, out-of-range index, valid staging and retry. CI pending. Other legacy prototype entry points, media type authentication, full scientific semantics and engine compatibility remain outside this proof. No runtime engine or production validator chosen.

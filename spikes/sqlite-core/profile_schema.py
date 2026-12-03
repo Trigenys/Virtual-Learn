@@ -61,6 +61,15 @@ def install(db,profile):
     if db.in_transaction or db.execute("SELECT 1 FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' LIMIT 1").fetchone(): raise ValueError('empty database required')
     db.execute('PRAGMA foreign_keys=ON'); db.execute('PRAGMA recursive_triggers=ON')
     if db.execute('PRAGMA foreign_keys').fetchone()!=(1,) or db.execute('PRAGMA recursive_triggers').fetchone()!=(1,): raise RuntimeError('unsafe connection')
+    sql=compose(profile)
+    try:
+        db.executescript('BEGIN IMMEDIATE;\n'+'\n'.join(sql)+'\nCOMMIT;')
+    except BaseException:
+        db.rollback(); raise
+
+def compose(profile):
+    """Ordered base statements of one profile; shared by install() and the migration runner."""
+    if profile not in ('A','S','T'): raise ValueError('unknown profile')
     sql=[]
     if profile=='T': sql.extend(body('006_school_roster.sql'))
     sql.extend(core(profile))
@@ -70,7 +79,4 @@ def install(db,profile):
     sql.extend(body('003_exchange_common.sql'))
     if profile in ('A','S'): sql.extend(body('004_exchange_sender.sql'))
     if profile in ('A','T'): sql.extend(body('005_exchange_receiver.sql'))
-    try:
-        db.executescript('BEGIN IMMEDIATE;\n'+'\n'.join(sql)+'\nCOMMIT;')
-    except BaseException:
-        db.rollback(); raise
+    return sql

@@ -113,7 +113,9 @@ jobs:
         run: python spikes/tuf-offline/probe_live_auth.py .st06-evidence/auth-discovery.json
       - name: Encrypted backup qualification (real GPG, simulated remote)
         if: matrix.os == 'ubuntu-latest' && !cancelled()
-        run: python deploy/trust-authority/test_authority_backup.py -v
+        run: |
+          python deploy/trust-authority/test_authority_backup.py -v
+          python deploy/trust-authority/test_shared_storage_backup.py -v
       - name: Checkout exact deployed authority baseline for upgrade qualification
         if: matrix.os == 'ubuntu-latest' && !cancelled() && contains(github.event.head_commit.message || '', 'ops-full(st06):')
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803

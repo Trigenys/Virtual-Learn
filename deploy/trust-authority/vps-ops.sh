@@ -105,21 +105,7 @@ if [[ "$mode" == --plan ]];then echo 'PLAN_OK (no changes); apply requires revie
 cfg="$HOME/.config/virtual-learn-trust/backup.env"
 [[ -f "$cfg" && ! -L "$cfg" && -O "$cfg" ]] || { echo 'BLOCKED: existing approved offsite backup configuration required' >&2;exit 1; }
 [[ "$(stat -c %a "$cfg")" == 600 ]] || { echo 'Backup config must be 0600' >&2;exit 1; }
-python3 - "$cfg" "$bundle/authority_backup.py" "$data" <<'PY'
-import pathlib,sys,subprocess
-path,script,data=sys.argv[1:]
-keys={"VL_DATA":"--data","VL_BACKUP_OUTPUT":"--output","VL_GPG_HOME":"--gnupg-home","VL_GPG_RECIPIENT":"--recipient","VL_RCLONE_CONFIG":"--rclone-config","VL_BACKUP_REMOTE":"--remote"}
-cfg={}
-for line in pathlib.Path(path).read_text().splitlines():
-    if not line or line.startswith("#"):continue
-    k,sep,v=line.partition("=")
-    if not sep or k not in keys or k in cfg or not v or v.strip()!=v or any(c in v for c in "'\"\r\n"):raise SystemExit("Invalid literal backup configuration")
-    cfg[k]=v
-if set(cfg)!=set(keys) or cfg["VL_DATA"]!=data:raise SystemExit("Backup scope mismatch")
-args=[sys.executable,script]
-for k,flag in keys.items():args.extend([flag,cfg[k]])
-subprocess.run(args,check=True,stdin=subprocess.DEVNULL,timeout=600)
-PY
+python3 "$bundle/authority_backup.py" --env-file "$cfg" --expected-data "$data" </dev/null
 # Backup script takes same lock; acquire only after backup, and recheck preconditions.
 [[ ! -L "$data/.acl-operator.lock" ]] || exit 1
 exec 9>"$data/.acl-operator.lock";flock -n 9

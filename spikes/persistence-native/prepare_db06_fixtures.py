@@ -2,6 +2,8 @@
 Run with exact DB-06 checkout first on PYTHONPATH; never point at an installation.
 """
 import os
+import csv
+import subprocess
 from pathlib import Path
 import sqlite3
 from contextlib import closing
@@ -10,10 +12,20 @@ import migration_runner as runner
 root=Path(os.environ["VL_DB06_FIXTURES"])
 assert root.is_absolute() and not root.exists()
 root.mkdir(mode=0o700)
+def private_fixture(path):
+    if os.name!="nt":
+        return
+    who=subprocess.check_output(["whoami","/user","/fo","csv","/nh"],text=True)
+    sid=next(csv.reader(who.splitlines()))[1]
+    subprocess.run(["icacls",str(path),"/reset"],check=True,capture_output=True)
+    subprocess.run(["icacls",str(path),"/inheritance:r","/grant:r",f"*{sid}:(OI)(CI)F",
+                    "*S-1-5-18:(OI)(CI)F","*S-1-5-32-544:(OI)(CI)F"],check=True,capture_output=True)
+
 for profile in ("A","S","T"):
     for journal in ("wal","delete"):
         case=root / f"{profile}-{journal}"
         case.mkdir(mode=0o700)
+        private_fixture(case)
         marker=case/".virtual-learn-owner.lock"
         marker.write_bytes(b"0")
         marker.chmod(0o600)

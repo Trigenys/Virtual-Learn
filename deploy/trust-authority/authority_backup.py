@@ -74,8 +74,8 @@ def upload(out,config,remote):
         received=Path(tmp)/'ciphertext'
         run(*args,'copyto',dest,str(received),timeout=180)
         require(received.stat().st_size==out.stat().st_size and digest(received)==digest(out),'remote ciphertext mismatch')
-# Reviewed shared client from Trigenys/trigenys-storage@8e7c397878b1921283ddb19d00fbb3d6f41bed7b.
-STORAGE_CLIENT_SHA256='03e2b05db7b267a5b0e6954629bd8a4ad02daefeb811ae7d7f0b9b2d343b424d'
+# Reviewed shared client from Trigenys/trigenys-storage@0bbd2ab7c1fe3a653eda0265b9cd707186928d87.
+STORAGE_CLIENT_SHA256='2f9d35f7653312cbfeddfd60065c420350d2d0e13fb379e7e91b521fc8aee986'
 
 def upload_storage(out,client,config):
     private(config)

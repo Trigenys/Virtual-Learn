@@ -8,3 +8,7 @@ Nice=10
 IOSchedulingClass=idle
 TimeoutStartSec=600
 NoNewPrivileges=true
+MemoryMax=256M
+MemorySwapMax=0
+CPUQuota=50%
+TasksMax=64

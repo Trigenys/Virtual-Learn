@@ -1,0 +1,206 @@
+//! DC-03 Rust candidate: ownership, bounded readers, deadline and passive checkpoint.
+use crate::{admission::{Factory, Role, Journal},scheduler::{Writer, Ticket, WriteError}};
+use rusqlite::Connection;
+use libsqlite3_sys as sys;
+use std::{fs::{self, File, OpenOptions, TryLockError},path::Path,
+    sync::atomic::{AtomicUsize,Ordering},time::{Duration,Instant}};
+
+const MARKER:&str=".virtual-learn-owner.lock";
+#[derive(Debug,PartialEq,Eq)]
+pub(crate) enum RuntimeError { Busy, Closed, Invalid, Path, Lock, Admission, Deadline, Sql, Unfinished, Write(WriteError) }
+type Result<T>=std::result::Result<T,RuntimeError>;
+impl From<WriteError> for RuntimeError { fn from(e:WriteError)->Self{Self::Write(e)} }
+
+fn safe_metadata(path:&Path)->Result<fs::Metadata>{
+    let m=fs::symlink_metadata(path).map_err(|_|RuntimeError::Path)?;
+    if m.file_type().is_symlink(){return Err(RuntimeError::Path)}
+    #[cfg(windows)] {
+        use std::os::windows::fs::MetadataExt;
+        if m.file_attributes()&0x400!=0 {return Err(RuntimeError::Path)}
+    }
+    Ok(m)
+}
+
+/// Trusted, pre-provisioned installation only. Windows ACL and volume admission
+/// are separate unresolved gates; no creation, replacement or deletion of marker.
+pub(crate) struct Owner { _file:File }
+impl Owner {
+    pub(crate) fn acquire(root:&Path)->Result<Self>{
+        if !root.is_absolute(){return Err(RuntimeError::Path)}
+        for p in root.ancestors(){if !p.as_os_str().is_empty(){safe_metadata(p)?;}}
+        let root_meta=safe_metadata(root)?;
+        if !root_meta.is_dir(){return Err(RuntimeError::Path)}
+        let marker=root.join(MARKER);
+        let before=safe_metadata(&marker)?;
+        if !before.is_file() || before.len()!=1 {return Err(RuntimeError::Path)}
+        #[cfg(unix)] {
+            use std::os::unix::fs::MetadataExt;
+            if root_meta.mode()&0o077!=0 || before.mode()&0o077!=0 || before.nlink()!=1
+                || root_meta.uid()!=before.uid(){return Err(RuntimeError::Path)}
+        }
+        let file=OpenOptions::new().read(true).write(true).open(&marker).map_err(|_|RuntimeError::Lock)?;
+        match file.try_lock(){
+            Ok(())=>{},
+            Err(TryLockError::WouldBlock)=>return Err(RuntimeError::Busy),
+            Err(TryLockError::Error(_))=>return Err(RuntimeError::Lock),
+        }
+        let after=safe_metadata(&marker)?;
+        let held=file.metadata().map_err(|_|RuntimeError::Lock)?;
+        if !after.is_file()||after.len()!=1||!held.is_file()||held.len()!=1{return Err(RuntimeError::Path)}
+        #[cfg(unix)] {
+            use std::os::unix::fs::MetadataExt;
+            if before.dev()!=held.dev()||before.ino()!=held.ino()||after.dev()!=held.dev()
+                ||after.ino()!=held.ino()||held.nlink()!=1{return Err(RuntimeError::Path)}
+        }
+        Ok(Self{_file:file})
+    }
+}
+struct ReaderPermit<'a>(&'a AtomicUsize);
+impl Drop for ReaderPermit<'_>{fn drop(&mut self){self.0.fetch_sub(1,Ordering::AcqRel);}}
+struct ReadClock { start:Instant, budget:Duration }
+unsafe extern "C" fn interrupt(ctx:*mut std::ffi::c_void)->i32{
+    // SAFETY: context belongs to a Box<ReadClock> alive until handler cleared.
+    let clock=unsafe{&*(ctx.cast::<ReadClock>())};
+    i32::from(clock.start.elapsed()>=clock.budget)
+}
+struct Progress<'a>{db:&'a Connection,clock:Box<ReadClock>}
+impl<'a> Progress<'a>{
+    fn new(db:&'a Connection,start:Instant,budget:Duration)->Self{
+        let mut clock=Box::new(ReadClock{start,budget});
+        // SAFETY: owned stable box, connection local to reader; Drop uninstalls first.
+        unsafe{sys::sqlite3_progress_handler(db.handle(),100,Some(interrupt),(&mut *clock as *mut ReadClock).cast())};
+        Self{db,clock}
+    }
+    fn expired(&self)->bool{self.clock.start.elapsed()>=self.clock.budget}
+}
+impl Drop for Progress<'_>{fn drop(&mut self){unsafe{sys::sqlite3_progress_handler(self.db.handle(),0,None,std::ptr::null_mut())};}}
+
+#[derive(Debug,PartialEq,Eq)]
+pub(crate) enum Checkpoint { NotWal, Unavailable, Frames{busy:bool,log:i32,copied:i32} }
+pub(crate) struct Runtime {
+    // Drop order matters: writer drains before owner is released.
+    writer:Writer, owner:Option<Owner>, factory:Factory,
+    readers:AtomicUsize, max_readers:usize, read_budget:Duration, accepting:bool,
+}
+impl Runtime{
+    pub(crate) fn new(factory:Factory,max_jobs:usize,max_bytes:usize,max_age:Duration,
+        max_readers:usize,read_budget:Duration)->Result<Self>{
+        if max_readers==0||read_budget.is_zero(){return Err(RuntimeError::Invalid)}
+        let owner=Owner::acquire(&factory.installation.root)?;
+        let writer=Writer::new(factory.clone(),max_jobs,max_bytes,max_age)?;
+        Ok(Self{writer,owner:Some(owner),factory,readers:AtomicUsize::new(0),max_readers,read_budget,accepting:true})
+    }
+    pub(crate) fn submit<T,F>(&self,bytes:usize,op:F)->Result<Ticket<T>>
+    where T:Send+'static,F:FnOnce(&Connection)->rusqlite::Result<T>+Send+'static{
+        if !self.accepting{return Err(RuntimeError::Closed)}
+        Ok(self.writer.submit(bytes,op)?)
+    }
+    pub(crate) fn read<T,F>(&self,op:F)->Result<T> where T:'static,F:FnOnce(&Connection)->rusqlite::Result<T>{
+        if !self.accepting{return Err(RuntimeError::Closed)}
+        self.readers.fetch_update(Ordering::AcqRel,Ordering::Acquire,|n|(n<self.max_readers).then(||n+1)).map_err(|_|RuntimeError::Busy)?;
+        let _permit=ReaderPermit(&self.readers);
+        let start=Instant::now();
+        let db=self.factory.open(Role::Reader).map_err(|_|RuntimeError::Admission)?;
+        if start.elapsed()>=self.read_budget{return Err(RuntimeError::Deadline)}
+        let progress=Progress::new(&db,start,self.read_budget);
+        let result=op(&db);
+        let expired=progress.expired();
+        drop(progress);
+        if !db.is_autocommit(){db.execute_batch("ROLLBACK").map_err(|_|RuntimeError::Sql)?;return Err(RuntimeError::Unfinished)}
+        if expired{return Err(RuntimeError::Deadline)}
+        let value=result.map_err(|_|RuntimeError::Sql)?;
+        db.close().map_err(|_|RuntimeError::Sql)?;
+        Ok(value)
+    }
+    pub(crate) fn checkpoint(&self)->Result<Ticket<Checkpoint>>{
+        if !self.accepting{return Err(RuntimeError::Closed)}
+        let wal=matches!(self.factory.installation.journal,Journal::Wal);
+        Ok(self.writer.submit_idle(move|db|{
+            if !wal{return Ok(Checkpoint::NotWal)}
+            let(mut log,mut copied)=(-1,-1);
+            // Narrow native operation; no general PRAGMA or authorizer bypass exposed.
+            let rc=unsafe{sys::sqlite3_wal_checkpoint_v2(db.handle(),c"main".as_ptr(),sys::SQLITE_CHECKPOINT_PASSIVE,&mut log,&mut copied)};
+            if rc!=sys::SQLITE_OK&&rc!=sys::SQLITE_BUSY{return Err(rusqlite::Error::SqliteFailure(sys::Error::new(rc),None))}
+            if log<0||copied<0{return Ok(Checkpoint::Unavailable)}
+            if copied>log{return Err(rusqlite::Error::InvalidQuery)}
+            Ok(Checkpoint::Frames{busy:rc==sys::SQLITE_BUSY,log,copied})
+        })?)
+    }
+    pub(crate) fn close(&mut self,timeout:Duration)->bool{
+        self.accepting=false;
+        // A live read borrows self, so safe Rust excludes concurrent &mut close.
+        if self.readers.load(Ordering::Acquire)!=0||!self.writer.close(timeout){return false}
+        self.owner.take();true
+    }
+}
+#[cfg(test)]
+mod tests{
+    use super::*;
+    use crate::admission::{tests::Fixture,Journal};
+    use std::{sync::mpsc,thread};
+    const WAIT:Duration=Duration::from_secs(8);
+    fn provision(f:&Fixture){
+        fs::write(f.root.join(MARKER),b"0").unwrap();
+        #[cfg(unix)] {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&f.root,fs::Permissions::from_mode(0o700)).unwrap();
+            fs::set_permissions(f.root.join(MARKER),fs::Permissions::from_mode(0o600)).unwrap();
+        }
+    }
+    fn make(f:&Fixture,j:Journal)->Runtime{
+        let factory=f.factory(j);provision(f);
+        Runtime::new(factory,3,1024,WAIT,1,Duration::from_millis(300)).unwrap()
+    }
+    #[test]fn stable_exclusive_owner_and_drain(){
+        let f=Fixture::new();let mut rt=make(&f,Journal::Wal);
+        assert!(matches!(Owner::acquire(&f.root),Err(RuntimeError::Busy)));
+        let(s,started)=mpsc::channel();let(release,g)=mpsc::channel();
+        let a=rt.submit(1,move|_|{s.send(()).unwrap();g.recv_timeout(WAIT).unwrap();Ok(())}).unwrap();
+        started.recv_timeout(WAIT).unwrap();
+        assert!(!rt.close(Duration::ZERO));
+        assert!(matches!(Owner::acquire(&f.root),Err(RuntimeError::Busy)));
+        release.send(()).unwrap();assert_eq!(a.wait(WAIT),Ok(()));
+        assert!(rt.close(WAIT));let owner=Owner::acquire(&f.root).unwrap();drop(owner);
+        assert_eq!(fs::read(f.root.join(MARKER)).unwrap(),b"0");
+    }
+    #[test]fn readers_bounded_and_deadline(){
+        let f=Fixture::new();let mut rt=make(&f,Journal::Wal);
+        thread::scope(|s|{
+            let(tx,rx)=mpsc::channel();let(release,gate)=mpsc::channel();
+            let r=&rt;
+            let reader=s.spawn(move||r.read(|_|{tx.send(()).unwrap();gate.recv_timeout(WAIT).unwrap();Ok(())}));
+            rx.recv_timeout(WAIT).unwrap();
+            assert!(matches!(rt.read(|_|Ok(())),Err(RuntimeError::Busy)));
+            release.send(()).unwrap();assert!(reader.join().unwrap().is_ok());
+        });
+        let result=rt.read(|db|db.query_row("WITH RECURSIVE seq(x) AS (VALUES(0) UNION ALL SELECT x+1 FROM seq WHERE x<100000000) SELECT sum(x) FROM seq",[],|r|r.get::<_,i64>(0)));
+        assert_eq!(result,Err(RuntimeError::Deadline));
+        assert_eq!(rt.read(|db|db.query_row("SELECT count(*) FROM items",[],|r|r.get::<_,i64>(0))),Ok(0));
+        assert!(rt.close(WAIT));
+    }
+    #[test]fn passive_checkpoint_and_delete_unchanged(){
+        for j in [Journal::Wal,Journal::Delete]{
+            let f=Fixture::new();let mut rt=make(&f,j);
+            // Pin a connection so WAL lifetime spans multiple writer leases.
+            let pin=rt.factory.open(Role::Reader).unwrap();
+            rt.submit(32,|db|db.execute("INSERT INTO items VALUES(1,zeroblob(4096))",[])).unwrap().wait(WAIT).unwrap();
+            let report=rt.checkpoint().unwrap().wait(WAIT).unwrap();
+            match j{Journal::Delete=>assert_eq!(report,Checkpoint::NotWal),Journal::Wal=>assert!(matches!(report,Checkpoint::Frames{log,copied,..} if log>=copied&&copied>=0))}
+            drop(pin);assert!(rt.close(WAIT));
+        }
+    }
+    #[test]fn missing_marker_refused(){
+        let f=Fixture::new();assert!(matches!(Owner::acquire(&f.root),Err(RuntimeError::Path)));
+        provision(&f);fs::write(f.root.join(MARKER),b"").unwrap();
+        assert!(matches!(Owner::acquire(&f.root),Err(RuntimeError::Path)));
+    }
+    #[test]fn timeout_does_not_discard_ticket(){
+        let f=Fixture::new();let mut rt=make(&f,Journal::Delete);
+        let(s,started)=mpsc::channel();let(release,g)=mpsc::channel();
+        let a=rt.submit(1,move|db|{s.send(()).unwrap();g.recv_timeout(WAIT).unwrap();db.execute("INSERT INTO items VALUES(1,X'01')",[])}).unwrap();
+        started.recv_timeout(WAIT).unwrap();
+        assert_eq!(a.wait(Duration::ZERO),Err(WriteError::WaitTimeout));
+        assert!(matches!(rt.checkpoint(),Err(RuntimeError::Write(WriteError::Busy))));
+        release.send(()).unwrap();assert_eq!(a.wait(WAIT),Ok(1));assert!(rt.close(WAIT));
+    }
+}

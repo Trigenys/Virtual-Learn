@@ -41,7 +41,7 @@ Les dépendances d'Epics sont des dépendances d'intégration, pas un ordre bloq
 Critères d'acceptation couverts ; tests scientifiques et applicatifs pertinents ; performance cible vérifiée lorsque concernée ; revue humaine ; documentation et passation actualisées ; aucun secret ou donnée élève dans GitHub. Les choix importants requièrent accord des cofondateurs. Une issue bloquée ne passe pas en Ready avant résolution de ses dépendances.
 
 ## Extension POC proposée
-Une tranche E5 complète et sondes E3/E8, UX immersive, rapport local et LAN minimal sont proposés ; comparaison moteurs sur le même E5 avant extension. Voir [budgets et benchmark](../architecture/RESOURCE_BUDGETS.md). D-015/D-024 restent en vigueur jusqu'à arbitrage conjoint.
+Une tranche E5 complète et sondes E3/E8, UX immersive, rapport local et LAN minimal sont proposés ; comparaison moteurs sur le même E5 avant extension. Voir [budgets et benchmark](../architecture/RESOURCE_BUDGETS.md). D-015/D-024 restent en vigueur jusqu'à arbitrage conjoint. Proposition de découpage et de charge : [POC D-029](POC_D029_DECOUPAGE.md).
 
 ## Répartition opérationnelle des issues
 

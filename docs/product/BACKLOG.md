@@ -50,7 +50,7 @@ GitHub Assignees est la source de vérité des affectations. L'architecture glob
 - VL-S08 / #31 — Spécifier instruments E5 (Cadrage, P0, simulation).
 - VL-S09 / #32 — Préparer cas de référence et tolérances E5 (Cadrage, P0, simulation).
 - VL-S10 / #33 — Préparer pipeline et assets 3D de référence (Cadrage, P0, simulation).
-- VL-S11 / #34 — Préparer fiches E3/E8 (Cadrage, P0, simulation, extension proposée).
+- VL-S11 / #34 — Préparer fiches E3/E8 (Cadrage, P0, simulation, extension proposée) : v0.1 brouillon proposées (`docs/experiences/E3-masse-volumique.md`, `E8-identification-ions.md`), validation par le référent en attente.
 - VL-S12 / #35 — Architecture des données, MCD/MLD V3 (Cadrage, P0, application).
 - VL-S13 / #36 — Contrats scientifiques et jeux de données partagés (Cadrage, P0, application avec revue scientifique).
 

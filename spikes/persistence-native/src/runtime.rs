@@ -149,7 +149,7 @@ mod tests{
     }
     fn make(f:&Fixture,j:Journal)->Runtime{
         let factory=f.factory(j);provision(f);
-        Runtime::new(factory,3,1024,WAIT,1,Duration::from_millis(300)).unwrap()
+        Runtime::new(factory,3,1024,WAIT,1,Duration::from_secs(1)).unwrap()
     }
     #[test]fn stable_exclusive_owner_and_drain(){
         let f=Fixture::new();let mut rt=make(&f,Journal::Wal);
@@ -202,5 +202,44 @@ mod tests{
         assert_eq!(a.wait(Duration::ZERO),Err(WriteError::WaitTimeout));
         assert!(matches!(rt.checkpoint(),Err(RuntimeError::Write(WriteError::Busy))));
         release.send(()).unwrap();assert_eq!(a.wait(WAIT),Ok(1));assert!(rt.close(WAIT));
+    }
+
+    #[test]fn python_byte_lock_interoperates(){
+        let f=Fixture::new();provision(&f);
+        let script=r#"import os,sys
+with open(sys.argv[1],'r+b') as f:
+    try:
+        if os.name=='nt':
+            import msvcrt
+            msvcrt.locking(f.fileno(),msvcrt.LK_NBLCK,1)
+        else:
+            import fcntl
+            fcntl.flock(f.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
+    except OSError:
+        sys.exit(42)
+"#;
+        let check=||std::process::Command::new("python").args(["-c",script]).arg(f.root.join(MARKER)).status().unwrap().code();
+        let owner=Owner::acquire(&f.root).unwrap();
+        assert_eq!(check(),Some(42));drop(owner);
+        assert_eq!(check(),Some(0));
+    }
+    #[test]fn pinned_wal_snapshot_recovers(){
+        let f=Fixture::new();let mut rt=make(&f,Journal::Wal);
+        let pin=rt.factory.open(Role::Reader).unwrap();
+        let keeper=rt.factory.open(Role::Reader).unwrap();
+        pin.execute_batch("BEGIN").unwrap();
+        assert_eq!(pin.query_row("SELECT count(*) FROM items",[],|r|r.get::<_,i64>(0)).unwrap(),0);
+        for id in 1..=12{
+            rt.submit(32,move|db|db.execute("INSERT INTO items VALUES(?1,zeroblob(4096))",[id])).unwrap().wait(WAIT).unwrap();
+        }
+        let blocked=rt.checkpoint().unwrap().wait(WAIT).unwrap();
+        assert!(matches!(blocked,Checkpoint::Frames{log,copied,..} if log>copied&&copied>=0),"{blocked:?}");
+        assert_eq!(pin.query_row("SELECT count(*) FROM items",[],|r|r.get::<_,i64>(0)).unwrap(),0);
+        pin.execute_batch("ROLLBACK").unwrap();drop(pin);
+        let recovered=rt.checkpoint().unwrap().wait(WAIT).unwrap();
+        assert!(matches!(recovered,Checkpoint::Frames{log,copied,..} if log==copied&&log>0),"{recovered:?}");
+        drop(keeper);
+        assert_eq!(rt.read(|db|db.query_row("SELECT count(*) FROM items",[],|r|r.get::<_,i64>(0))),Ok(12));
+        assert!(rt.close(WAIT));
     }
 }

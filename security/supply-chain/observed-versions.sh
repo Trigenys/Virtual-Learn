@@ -10,12 +10,17 @@ fail() { echo "observed-versions: $*" >&2; exit 1; }
 case "${1:-}" in
   host)
     py="${PYTHON:-python}"
-    out=("nodejs=$(node -p process.versions.node)" "cpython-ci=$("$py" -c 'import platform; print(platform.python_version())')")
-    py_sqlite="$("$py" -c 'import sqlite3; print(sqlite3.sqlite_version)')"
     case "$(uname -s)" in
-      MINGW*|MSYS*|CYGWIN*)
+      MINGW*|MSYS*|CYGWIN*) host_os=windows ;;
+      Linux) host_os=linux ;;
+      *) fail "unsupported host $(uname -s)" ;;
+    esac
+    out=("nodejs=$(node -p process.versions.node)" "cpython-ci-$host_os=$("$py" -c 'import platform; print(platform.python_version())')")
+    py_sqlite="$("$py" -c 'import sqlite3; print(sqlite3.sqlite_version)')"
+    case "$host_os" in
+      windows)
         out+=("sqlite-cpython-windows=$py_sqlite") ;;
-      Linux)
+      linux)
         # shellcheck disable=SC1091
         . /etc/os-release
         [ "$ID:$VERSION_ID" = "ubuntu:24.04" ] || fail "runner is $ID $VERSION_ID; the inventory declares Ubuntu 24.04 packages"
@@ -29,7 +34,6 @@ case "${1:-}" in
           v="$(deb "$pkg")"
           if [ -n "$v" ]; then out+=("ubuntu-$pkg=$v"); fi
         done ;;
-      *) fail "unsupported host $(uname -s)" ;;
     esac ;;
   image)
     image="${2:?image reference required}"

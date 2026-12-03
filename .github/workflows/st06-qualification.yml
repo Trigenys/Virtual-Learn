@@ -38,7 +38,13 @@ jobs:
           package-manager-cache: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
-          python-version: '3.13.18'
+          python-version: ${{ runner.os == 'Windows' && '3.13.17' || '3.13.18' }}
+      - name: Install declared host packages (SR-03 inventory)
+        if: runner.os == 'Linux'
+        run: |
+          # setup-python links the system SQLite on Linux: bring it to the declared security update.
+          sudo apt-get update -q
+          timeout 90s sudo apt-get install -y --no-install-recommends libsqlite3-0
       - name: Checkout reviewed component-watch engine (AppFactory)
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:

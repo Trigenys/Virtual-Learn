@@ -11,12 +11,20 @@
       "source": "trust-authority base image node:24.23.0-trixie-slim (digest-pinned) and st06-qualification.yml setup-node; drift checked in CI"
     },
     {
-      "id": "cpython-ci",
+      "id": "cpython-ci-linux",
       "name": "cpython",
       "version": "3.13.18",
       "kind": "runtime",
       "cpe": "cpe:2.3:a:python:python:3.13.18",
-      "source": "st06-qualification.yml setup-python (Linux and Windows); drift checked in CI"
+      "source": "st06-qualification.yml and sr03-cve-watch.yml setup-python on Ubuntu 24.04; drift checked in CI"
+    },
+    {
+      "id": "cpython-ci-windows",
+      "name": "cpython",
+      "version": "3.13.17",
+      "kind": "runtime",
+      "cpe": "cpe:2.3:a:python:python:3.13.17",
+      "source": "st06-qualification.yml and sr03-cve-watch.yml setup-python on Windows (3.13.17 is the newest 3.13 build published for Windows by actions/python-versions); drift checked in CI"
     },
     {
       "id": "sqlite-cpython-windows",
@@ -24,7 +32,7 @@
       "version": "3.50.4",
       "kind": "native",
       "cpe": "cpe:2.3:a:sqlite:sqlite:3.50.4",
-      "source": "SQLite bundled in the Windows CPython 3.13.18 build used by st06 (sqlite3.sqlite_version); drift checked in CI"
+      "source": "SQLite bundled in the Windows CPython 3.13.17 build used by st06 (sqlite3.sqlite_version); drift checked in CI"
     },
     {
       "id": "ubuntu-sqlite3",

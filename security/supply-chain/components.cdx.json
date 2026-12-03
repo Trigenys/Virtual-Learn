@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:7850820f-0b5b-5367-a934-7f465091d7ad",
+  "serialNumber": "urn:uuid:ff1df6e8-e619-530b-9c33-34921b17d06a",
   "version": 1,
   "metadata": {
     "component": {
@@ -117,14 +117,31 @@
     },
     {
       "type": "application",
-      "bom-ref": "cpython-ci",
+      "bom-ref": "cpython-ci-linux",
       "name": "cpython",
       "version": "3.13.18",
       "cpe": "cpe:2.3:a:python:python:3.13.18",
       "properties": [
         {
           "name": "trigenys:source",
-          "value": "st06-qualification.yml setup-python (Linux and Windows); drift checked in CI"
+          "value": "st06-qualification.yml and sr03-cve-watch.yml setup-python on Ubuntu 24.04; drift checked in CI"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "runtime"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "cpython-ci-windows",
+      "name": "cpython",
+      "version": "3.13.17",
+      "cpe": "cpe:2.3:a:python:python:3.13.17",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": "st06-qualification.yml and sr03-cve-watch.yml setup-python on Windows (3.13.17 is the newest 3.13 build published for Windows by actions/python-versions); drift checked in CI"
         },
         {
           "name": "trigenys:kind",
@@ -262,7 +279,7 @@
       "properties": [
         {
           "name": "trigenys:source",
-          "value": "SQLite bundled in the Windows CPython 3.13.18 build used by st06 (sqlite3.sqlite_version); drift checked in CI"
+          "value": "SQLite bundled in the Windows CPython 3.13.17 build used by st06 (sqlite3.sqlite_version); drift checked in CI"
         },
         {
           "name": "trigenys:kind",

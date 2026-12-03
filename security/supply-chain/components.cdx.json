@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:ff1df6e8-e619-530b-9c33-34921b17d06a",
+  "serialNumber": "urn:uuid:6d5950a6-2e12-5784-afb1-0f323b5f6e38",
   "version": 1,
   "metadata": {
     "component": {
@@ -291,11 +291,11 @@
       "type": "application",
       "bom-ref": "ubuntu-sqlite3",
       "name": "sqlite3",
-      "version": "3.45.1-1ubuntu2.12",
+      "version": "3.46.1-9ubuntu0.5",
       "properties": [
         {
           "name": "trigenys:source",
-          "value": "libsqlite3-0 on the Ubuntu 24.04 runner, linked by setup-python CPython on Linux; st06-qualification.yml on ubuntu-24.04 (apt, unpinned; drift checked by component-watch verify)"
+          "value": "libsqlite3-0 on the Ubuntu 26.04 runner (ubuntu-latest), linked by setup-python CPython on Linux; installed by st06-qualification.yml (apt, unpinned; drift checked by component-watch verify)"
         },
         {
           "name": "trigenys:kind",
@@ -307,11 +307,11 @@
       "type": "application",
       "bom-ref": "ubuntu-swtpm",
       "name": "swtpm",
-      "version": "0.7.3-0ubuntu5.24.04.1",
+      "version": "0.10.1+ds-1ubuntu3",
       "properties": [
         {
           "name": "trigenys:source",
-          "value": "st06-qualification.yml on ubuntu-24.04 (apt, unpinned; drift checked by component-watch verify)"
+          "value": "st06-qualification.yml on ubuntu-latest = Ubuntu 26.04 (apt, unpinned; drift checked by component-watch verify)"
         },
         {
           "name": "trigenys:kind",
@@ -323,11 +323,11 @@
       "type": "application",
       "bom-ref": "ubuntu-tpm2-tools",
       "name": "tpm2-tools",
-      "version": "5.6-1build4",
+      "version": "5.7-1build1",
       "properties": [
         {
           "name": "trigenys:source",
-          "value": "st06-qualification.yml on ubuntu-24.04 (apt, unpinned; drift checked by component-watch verify)"
+          "value": "st06-qualification.yml on ubuntu-latest = Ubuntu 26.04 (apt, unpinned; drift checked by component-watch verify)"
         },
         {
           "name": "trigenys:kind",

@@ -10,7 +10,7 @@ Status: **PROTO**. Declared-component inventory, deterministic CycloneDX SBOM, a
 | `cve-triage.json` | maintainers | Decisions per component + advisory: `NOT_AFFECTED`/`FIXED` need evidence, every non-`FIXED` decision expires. |
 
 ## Tooling (reused, not built here)
-- **Declared components** — AppFactory `security-assurance/component-watch.mjs`: OSV batch API (Ubuntu 24.04, Debian 13, npm), NVD CVE API 2.0 for CPE-only components, triage, SBOM, `verify` drift check.
+- **Declared components** — AppFactory `security-assurance/component-watch.mjs`: OSV batch API (Ubuntu 26.04, Debian 13, npm), NVD CVE API 2.0 for CPE-only components, triage, SBOM, `verify` drift check.
 - **Scheduled watch** — `.github/workflows/sr03-cve-watch.yml`: weekly (Monday 05:17 UTC), on demand, and on pull requests touching the inventory, workflows, the authority Dockerfile or the npm lockfile. Calls AppFactory `reusable-component-watch.yml` pinned by SHA (SBOM freshness, advisory check, undeclared-Action guard) and checks drift on the CI runners (`ubuntu-24.04`, `windows-latest`) and in the built image.
 - **Drift guard** — `verify-installed.sh ENGINE host|image IMAGE` compares installed versions (`observed-versions.sh`) with the inventory; also run by `st06-qualification.yml` before packaging the authority image.
 - **npm lockfile** (`spikes/tuf-offline/package-lock.json`) — AppFactory source scan (`scan-source.mjs`: OSV-Scanner + gitleaks).
@@ -26,9 +26,9 @@ bash security/supply-chain/verify-installed.sh "$AF" image vl-trust-authority:sr
 `check` exits `0` clear, `2` action required or incomplete, `1` invalid input; `verify` exits `2` on drift. Keep reports out of the repository: they list advisories.
 
 ## Current result (2026-12-03)
-- **Declared components**: `CLEAR` — 18 components, 86 advisories (0 critical, 52 high, 32 medium, 2 low), 0 action required, 0 uncovered, 0 undeclared Actions. The 52 high advisories carry a decision: 50 `NOT_AFFECTED` (evidence below), 2 `ACCEPTED` until 2027-01-15. Medium and low advisories stay visible as `OPEN` and do not block.
+- **Declared components**: `CLEAR` — 18 components, 76 advisories (0 critical, 52 high, 22 medium, 2 low), 0 action required, 0 uncovered, 0 undeclared Actions. The 52 high advisories carry a decision: 50 `NOT_AFFECTED` (evidence below), 2 `ACCEPTED` until 2027-01-15. Medium and low advisories stay visible as `OPEN` and do not block.
 - **Remediation (#62)**: Node.js 24.23.0 everywhere (CI `setup-node`, image base digest-pinned) clears the Node.js advisories. The image moved from Debian 12 to Debian 13 (`node:24.23.0-trixie-slim`), which removes the critical SQLite advisory (CVE-2025-7458) and the tpm2-tools/tpm2-tss ones. CI Python is pinned per OS: 3.13.18 on Ubuntu, 3.13.17 on Windows (the newest 3.13 build published for Windows by `actions/python-versions`); each is declared and drift-checked separately. On Ubuntu, CI installs the declared `libsqlite3-0` security update before running.
-- **SQLite >= 3.54.1 is not reachable today**: no Debian 13 package, no Ubuntu 24.04 package and no CPython build (checked through 3.14.10 / 3.13.18) ships it. Covered by the `NOT_AFFECTED` decisions below until then.
+- **SQLite >= 3.54.1 is not reachable today**: no Debian 13 package, no Ubuntu 26.04 package and no CPython build (checked through 3.14.10 / 3.13.18) ships it. Covered by the `NOT_AFFECTED` decisions below until then.
 - **npm lockfile**: OSV-Scanner, 0 known vulnerabilities. gitleaks: 1 finding, reviewed false positive (identifier `TokenGate` in an import list, `spikes/tuf-offline/oidc_keys.py:10`), fingerprint in `.gitleaksignore`. AppFactory `scan-source` deliberately ignores product suppressions, so its secrets status stays `FINDINGS` until the platform supports reviewed suppressions (Trigenys/appfactory#208).
 - **Container image**: 0 critical, 0 fixable; see "Container scan" below.
 

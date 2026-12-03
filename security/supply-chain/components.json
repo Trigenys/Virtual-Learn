@@ -37,35 +37,35 @@
     {
       "id": "ubuntu-sqlite3",
       "name": "sqlite3",
-      "version": "3.45.1-1ubuntu2.12",
+      "version": "3.46.1-9ubuntu0.5",
       "kind": "os-package",
       "osv": {
-        "ecosystem": "Ubuntu:24.04:LTS",
+        "ecosystem": "Ubuntu:26.04:LTS",
         "name": "sqlite3"
       },
-      "source": "libsqlite3-0 on the Ubuntu 24.04 runner, linked by setup-python CPython on Linux; st06-qualification.yml on ubuntu-24.04 (apt, unpinned; drift checked by component-watch verify)"
+      "source": "libsqlite3-0 on the Ubuntu 26.04 runner (ubuntu-latest), linked by setup-python CPython on Linux; installed by st06-qualification.yml (apt, unpinned; drift checked by component-watch verify)"
     },
     {
       "id": "ubuntu-swtpm",
       "name": "swtpm",
-      "version": "0.7.3-0ubuntu5.24.04.1",
+      "version": "0.10.1+ds-1ubuntu3",
       "kind": "os-package",
       "osv": {
-        "ecosystem": "Ubuntu:24.04:LTS",
+        "ecosystem": "Ubuntu:26.04:LTS",
         "name": "swtpm"
       },
-      "source": "st06-qualification.yml on ubuntu-24.04 (apt, unpinned; drift checked by component-watch verify)"
+      "source": "st06-qualification.yml on ubuntu-latest = Ubuntu 26.04 (apt, unpinned; drift checked by component-watch verify)"
     },
     {
       "id": "ubuntu-tpm2-tools",
       "name": "tpm2-tools",
-      "version": "5.6-1build4",
+      "version": "5.7-1build1",
       "kind": "os-package",
       "osv": {
-        "ecosystem": "Ubuntu:24.04:LTS",
+        "ecosystem": "Ubuntu:26.04:LTS",
         "name": "tpm2-tools"
       },
-      "source": "st06-qualification.yml on ubuntu-24.04 (apt, unpinned; drift checked by component-watch verify)"
+      "source": "st06-qualification.yml on ubuntu-latest = Ubuntu 26.04 (apt, unpinned; drift checked by component-watch verify)"
     },
     {
       "id": "debian-python3.13",

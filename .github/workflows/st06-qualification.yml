@@ -185,6 +185,13 @@ jobs:
           cid=$(docker compose --project-name virtual-learn-trust --env-file "$VL_DATA/compose.env" -f deploy/trust-authority/compose.yml ps -q authority)
           bash .st06-release/vps-ops.sh --audit
           bash .st06-release/vps-ops.sh --plan .st06-release
+          # Emulate sudo env_reset while executing real Docker commands.
+          docker_real=$(command -v docker)
+          shim=$(mktemp -d)
+          printf '#!/bin/bash\nexec env -u VL_IMAGE -u VL_UID -u VL_GID -u VL_DATA -u VL_PORT "%s" "$@"\n' "$docker_real" > "$shim/docker"
+          chmod 700 "$shim/docker"
+          PATH="$shim:$PATH" bash .st06-release/vps-ops.sh --plan .st06-release
+          rm -rf "$shim"
           if bash .st06-release/vps-ops.sh --apply .st06-release fixture-review; then echo 'Unexpected apply without backup config' >&2; exit 1; fi
           test "$before" = "$(sha256sum "$VL_DATA/keys/checkpoint.pub" "$VL_DATA/keys/time.pub" "$VL_DATA/acl.json" "$VL_DATA/compose.env")"
           test "$cid" = "$(docker compose --project-name virtual-learn-trust --env-file "$VL_DATA/compose.env" -f deploy/trust-authority/compose.yml ps -q authority)"

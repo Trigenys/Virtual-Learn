@@ -72,7 +72,12 @@ PY
 )
 [[ "${#release[@]}" == 5 ]] || exit 1
 revision="${release[0]}";export VL_IMAGE="${release[1]}";image_id="${release[2]}";unpacked="${release[3]}"
-compose=("${d[@]}" compose --project-name virtual-learn-trust --env-file "$envfile" -f "$bundle/compose.prebuilt.yml")
+# Compose interpolation must not depend on exported variables surviving sudo.
+compose_env=$(mktemp /tmp/vl-compose-env.XXXXXXXX)
+trap 'rm -f -- "$compose_env"' EXIT
+cat "$envfile" > "$compose_env"
+printf 'VL_IMAGE=%s\n' "$VL_IMAGE" >> "$compose_env"
+compose=("${d[@]}" compose --project-name virtual-learn-trust --env-file "$compose_env" -f "$bundle/compose.prebuilt.yml")
 health(){ curl --noproxy '*' --fail --silent --max-time 4 --cacert "$data/keys/tls.crt" "https://127.0.0.1:$port/health" >/dev/null; }
 fingerprints(){ sha256sum "$data/keys/checkpoint.pub" "$data/keys/time.pub" "$data/keys/tls.crt" "$data/acl.json" "$envfile"; }
 cid=$("${compose[@]}" ps -q authority </dev/null)

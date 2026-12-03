@@ -11,6 +11,7 @@ from threading import Event, Thread
 
 from dc02_connection_factory import Installation, ReferenceFactory
 from dc03_connections import Busy
+from dc03_test_fixtures import prepare_private_fixture
 from dc03_owner import InstallationOwner, MARKER, OwnedConnections, OwnershipError
 
 
@@ -29,6 +30,7 @@ class OwnershipTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name).resolve()
+        prepare_private_fixture(self.root)
         self.marker = self.root / MARKER
         self.marker.write_bytes(b'0')
         self.marker.chmod(0o600)

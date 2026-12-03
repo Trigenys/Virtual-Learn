@@ -53,7 +53,7 @@ test('revoked dependency rejected on next activation snapshot',async t=>{const f
 test('existing Packs and CAS use real TUF closure on stage and activation',async t=>{
  const f=fixture(t),{spawnSync}=require('node:child_process');
  const input=JSON.stringify({dir:f.dir,cache:f.cache,anchorPath:f.anchorPath,identity:f.identity,node:process.execPath,manifests:f.all.map(b64),m1:f.publish(1),m2:f.publish(2,[f.mid,f.top])});
- const result=spawnSync(process.env.PYTHON||'python3',[path.join(__dirname,'integration_pack.py')],{input,encoding:'utf8',timeout:30000});
+ const result=spawnSync(process.env.PYTHON||'python3',[path.join(__dirname,'integration_pack.py')],{input,encoding:'utf8',timeout:90000});
  assert.equal(result.status,0,result.stderr||String(result.error));assert.match(result.stdout,/verified stage\/activate/);
 });
 

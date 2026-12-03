@@ -1,0 +1,33 @@
+name: DC-02 isolated DB-06 qualification
+on:
+  push:
+    branches: [qualify/dc02-db06-20261203]
+    paths: ['.github/workflows/dc02-isolated-qualification.yml']
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 4576c3d02792a842000eeb2a59412e85c0424aea
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: c9a16a03d26fddfc43736dc021069a18f5ff82cd
+          path: .db06-reference
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.13.18'
+      - name: Run actual profiles, no deployment
+        shell: bash
+        run: |
+          git rev-parse HEAD
+          git -C .db06-reference rev-parse HEAD
+          python -c 'import sqlite3,sys; print(sys.version); print(sqlite3.sqlite_version)'
+          export PYTHONPATH="$PWD/.db06-reference/spikes/sqlite-core"
+          python -B spikes/sqlite-core/dc02_profile_integration_test.py -v
+          python -B -m unittest discover -s spikes/sqlite-core -p 'test_dc02*.py' -v

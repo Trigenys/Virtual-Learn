@@ -11,6 +11,7 @@ from contextlib import contextmanager, ExitStack
 from pathlib import Path
 from local_cas import StorageError
 from pack_lifecycle import Packs, manifest
+from pack_archive import Limits, staged_archive
 
 LIMIT = 262144
 BUDGET = 8 * 1024 * 1024
@@ -162,6 +163,24 @@ class TrustedPacks:
     def stage(self, raw, metadata, now, fail=lambda:None):
         with self._operation():
             return self._verified(raw,metadata).stage(raw,now,fail=lambda:self._before_commit(fail))
+
+    def import_archive(self, source, raw, metadata, now, limits=Limits(), fail=lambda:None):
+        """Guarded lab ingestion, never activation. Verified orphans may remain after failure."""
+        with self._operation():
+            with staged_archive(source, raw, self.platform, self.cas.staging, limits) as staged:
+                packs = self._verified(raw, metadata)
+                parsed = manifest(raw, self.platform)
+                # Resolve authorized dependency closure and verify dependency assets
+                # before publishing any candidate objects.
+                for _, dep in packs.closure(parsed).values():
+                    packs.verify_files(dep)
+                sizes = {asset['sha256']: asset['size'] for asset in parsed['assets']}
+                for digest, path in sorted(staged.items()):
+                    self._before_commit(lambda: None)
+                    with path.open('rb') as asset:
+                        self.cas.put(asset, digest, sizes[digest])
+                # CAS files have already been checked; SQL only records verified state.
+                return packs.stage(raw, now, fail=lambda: self._before_commit(fail))
 
     def activate(self, release_id, metadata, now, fail=lambda:None):
         with self._operation():

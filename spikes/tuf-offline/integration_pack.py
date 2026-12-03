@@ -8,6 +8,7 @@ import re
 import sqlite3
 import sys
 import subprocess
+import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -31,13 +32,51 @@ cas = LocalCAS(root / 'cas')
 h = hashlib.sha256(b'asset').hexdigest()
 trust = TrustSession(fixture['node'],HERE / 'trust_session.cjs',os.environ['TUF_MODULE'],fixture['cache'],fixture['anchorPath'],fixture['identity'])
 packs = TrustedPacks(db,cas,'win-x64',trust)
-packs.put_asset(io.BytesIO(b'asset'),h,5)
 base,mid,top = map(base64.b64decode,fixture['manifests'])
 metadata = lambda key: {k:base64.b64decode(v) for k,v in fixture[key].items()}
 m1,m2=metadata('m1'),metadata('m2')
-for raw in (base,mid): packs.stage(raw,m1,1)
-release = packs.stage(top,m1,2)
-assert packs.stage(top,m1,3)==release
+# Real signed metadata + archive ingestion, not a fixture authorization callback.
+def write_archive(raw, data=b'asset'):
+    path = root / 'candidate.zip'
+    with zipfile.ZipFile(path, 'w', compression=zipfile.ZIP_DEFLATED) as z:
+        z.writestr('manifest.json', raw)
+        z.writestr('assets/'+h, data)
+    return path
+
+def import_candidate(raw, data=b'asset', fail=lambda:None):
+    path = write_archive(raw, data)
+    with path.open('rb') as source:
+        return packs.import_archive(source, raw, m1, 1, fail=fail)
+
+def no_registration():
+    return db.execute('SELECT count(*) FROM installed_packs').fetchone()==(0,)
+
+def must_reject(fn):
+    try: fn()
+    except StorageError: return
+    raise AssertionError('expected rejection')
+
+# Neither malformed bytes nor a different exact manifest may reach CAS/SQL.
+must_reject(lambda:import_candidate(base,b'wrong'))
+assert no_registration() and not list(cas.objects.rglob(h))
+must_reject(lambda:import_candidate(base+b' '))
+assert no_registration() and not list(cas.objects.rglob(h))
+# Force an actual SQL rollback after CAS publication: verified bytes may remain
+# orphaned, but no release is registered and the same archive can be retried.
+def interrupt_import(): raise RuntimeError('import interrupted')
+try: import_candidate(base,fail=interrupt_import)
+except RuntimeError as e: assert str(e)=='import interrupted'
+else: raise AssertionError('expected import interruption')
+assert no_registration() and db.execute('SELECT count(*) FROM asset_objects').fetchone()==(0,)
+assert cas.verify(h,5).read_bytes()==b'asset'
+assert not list(cas.staging.iterdir())
+base_release=import_candidate(base)
+assert import_candidate(base)==base_release
+assert db.execute('SELECT state FROM installed_packs WHERE release_id=?',(base_release,)).fetchone()==('verified',)
+assert not list(cas.staging.iterdir())
+packs.stage(mid,m1,1)
+release = import_candidate(top)
+assert import_candidate(top)==release
 assert db.execute('SELECT count(*) FROM installed_packs').fetchone()==(3,)
 assert db.execute('SELECT count(*) FROM asset_objects').fetchone()==(1,)
 assert db.execute('SELECT count(*) FROM pack_dependencies').fetchone()==(2,)

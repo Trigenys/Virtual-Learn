@@ -26,7 +26,7 @@ pub(crate) struct Installation {
     pub journal: Journal,
 }
 impl Installation {
-    fn path(&self) -> Result<PathBuf> {
+    pub(crate) fn path(&self) -> Result<PathBuf> {
         if !self.root.is_absolute() || self.relative.as_os_str().is_empty()
             || !self.relative.components().all(|c| matches!(c, Component::Normal(_))) {
             return Err(AdmissionError::Path);

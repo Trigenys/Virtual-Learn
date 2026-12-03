@@ -12,7 +12,8 @@ from contextlib import contextmanager, ExitStack
 from pathlib import Path
 from local_cas import StorageError
 from pack_lifecycle import Packs, manifest
-from pack_archive import Limits, staged_archive
+from pack_archive import Limits
+from content_format import PackFormat, stage_pack
 from glb_preflight import preflight as glb_preflight
 import archive_quarantine
 
@@ -209,10 +210,11 @@ class TrustedPacks:
         with self._operation():
             return self._verified(raw,metadata).stage(raw,now,fail=lambda:self._before_commit(fail))
 
-    def import_archive(self, source, raw, metadata, now, limits=Limits(), fail=lambda:None):
+    def import_archive(self, source, raw, metadata, now, limits=Limits(), fail=lambda:None, *, archive_format=PackFormat.ZIP32):
         """Guarded lab ingestion, never activation. Verified orphans may remain after failure."""
         with self._operation():
-            with staged_archive(source, raw, self.platform, self.cas.staging, limits) as staged:
+            with stage_pack(source, raw, self.platform, self.cas.staging, limits,
+                            archive_format=archive_format) as staged:
                 packs = self._verified(raw, metadata)
                 parsed = manifest(raw, self.platform)
                 # Resolve authorized dependency closure and verify dependency assets

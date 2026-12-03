@@ -60,7 +60,7 @@ Référence de preuve actuelle : [PR #37](https://github.com/Trigenys/Virtual-Le
 | ID | Critère | État au 2026-12-01 | Condition de sortie / preuve |
 |---|---|---|---|
 | DC-01 | Driver natif et version SQLite sécurisée | À FAIRE | Choix stack/driver après POC, version native maintenue et corrigée (WAL-reset), source ID/options/CVE vérifiés. |
-| DC-02 | Connection Factory | PROTO | Connexions configurées/contrôlées par profil, FK, journal, sync, busy, droits et tests. [Contrat et factory de référence](DC02_CONNECTION_FACTORY.md) : 11/11 tests factory, 8 tests historiques et 7/7 tests natifs fichier Linux (fallback RW refusé, NOFOLLOW, journal, rollback). Intégration DB-06 et binding cible, ACL NTFS, provenance DC-01 et gestion writer/pool ouvertes. |
+| DC-02 | Connection Factory | PROTO | Connexions configurées/contrôlées par profil, FK, journal, sync, busy, droits et tests. [Contrat et factory](DC02_CONNECTION_FACTORY.md) : 11 tests factory, 8 historiques, 7 tests natifs, pont DB-06 (7/7 avec double synthétique). Test réel A/S/T #60, binding/provenance, ACL NTFS et exclusion maintenance ouverts. |
 | DC-03 | Gestion des connexions | À FAIRE | Writer borné, lecteurs, contention, cycle de vie, WAL/checkpoint et fermeture. |
 | DC-04 | Transaction Manager | PARTIEL | Helpers expérimentaux ; contrat native driver, rollback, lock_version, retry borné et tests de concurrence. |
 | DC-05 | Persistence Adapter | À FAIRE | Ports/adaptateurs réutilisables, DTO et scopes, erreurs, intégration driver réelle, aucune logique du domaine dépendante de SQLite. |

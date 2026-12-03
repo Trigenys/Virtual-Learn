@@ -7,6 +7,7 @@ import os
 import sqlite3
 import threading
 import stat
+import time
 from contextlib import contextmanager, ExitStack
 from pathlib import Path
 from local_cas import StorageError
@@ -17,6 +18,10 @@ import archive_quarantine
 
 LIMIT = 262144
 BUDGET = 8 * 1024 * 1024
+# Candidate per-operation GLB validation ceilings, not global storage quotas.
+GLB_MAX_CHECKS = 32
+GLB_MAX_BYTES = 128 * 1024 * 1024
+GLB_MAX_SECONDS = 60
 
 def digest(raw): return hashlib.sha256(raw).hexdigest()
 
@@ -128,10 +133,15 @@ class TrustedPacks:
             for resource in sorted(resources,key=lambda p:os.path.normcase(str(p))):
                 stack.enter_context(operation_lock(resource))
             self._owner=threading.get_ident()
+            self._media_checks=0
+            self._media_bytes=0
+            self._media_deadline=time.monotonic()+GLB_MAX_SECONDS
+            self._media_validated=set()
             self.db.set_authorizer(self._authorize_sql) # invalidate prepared authorizations on boundary
             try: yield
             finally:
                 self._owner=None
+                self._media_validated.clear()
                 self.db.set_authorizer(self._authorize_sql)
 
     def put_asset(self, source, digest, size):
@@ -154,7 +164,8 @@ class TrustedPacks:
         require(verified==frozenset(found),'incomplete closure authorization')
         # Existing lifecycle rechecks dependency conflicts and hashes, CAS, SQL and activation.
         # The snapshot authorization is scoped to this call; never persisted as a bypass.
-        return Packs(self.db,self.cas,self.platform,lambda b:digest(b) in verified)
+        return Packs(self.db,self.cas,self.platform,lambda b:digest(b) in verified,
+                     verify_asset=self._validate_media)
 
     def _before_commit(self,fail):
         fail()
@@ -162,6 +173,37 @@ class TrustedPacks:
         if fresh is not None:
             try:fresh()
             except Exception as e:raise StorageError('authorization expired before commit') from e
+
+    def _validate_media(self, descriptor, path):
+        # The signed media type is a claim, not proof of actual bytes.
+        # Reject GLB magic mislabeled as another media type. Other media
+        # formats remain outside this laboratory validation.
+        with path.open('rb') as asset:
+            magic=asset.read(4)
+            declared=descriptor['media_type']=='model/gltf-binary'
+            require(declared or magic!=b'glTF','mislabeled GLB')
+            if not declared:
+                return
+            require(callable(self.glb_validator),'GLB reference validator unavailable')
+            require(time.monotonic()<=self._media_deadline,'GLB operation deadline')
+            glb_preflight(asset)
+            asset.seek(0)
+            raw=asset.read(descriptor['size']+1)
+            require(len(raw)==descriptor['size'] and digest(raw)==descriptor['sha256'],'GLB bytes changed')
+            # Reuse only within this guarded operation, after exact-byte verification.
+            # Count repeated reads against the budget even when reference parsing is reused.
+            self._media_checks+=1
+            self._media_bytes+=len(raw)
+            require(self._media_checks<=GLB_MAX_CHECKS and self._media_bytes<=GLB_MAX_BYTES,'GLB operation budget')
+            if descriptor['sha256'] in self._media_validated:
+                return
+            try:
+                accepted=self.glb_validator(raw)
+            except Exception as e:
+                raise StorageError('GLB reference unavailable or failed') from e
+            require(accepted is True,'GLB reference rejected')
+            require(time.monotonic()<=self._media_deadline,'GLB operation deadline')
+            self._media_validated.add(descriptor['sha256'])
 
     def stage(self, raw, metadata, now, fail=lambda:None):
         with self._operation():
@@ -177,15 +219,10 @@ class TrustedPacks:
                 # before publishing any candidate objects.
                 for _, dep in packs.closure(parsed).values():
                     packs.verify_files(dep)
-                # Lab admission policy, not a claim about a production loader.
-                # All declared GLBs are checked before any CAS publication.
+                # Validate every staged descriptor before any CAS publication.
+                # Packs also revalidates CAS bytes on stage/activation and closure.
                 for descriptor in parsed['assets']:
-                    if descriptor['media_type'] == 'model/gltf-binary':
-                        require(callable(self.glb_validator), 'GLB reference validator unavailable')
-                        with staged[descriptor['sha256']].open('rb') as asset:
-                            glb_preflight(asset)
-                            asset.seek(0)
-                            require(self.glb_validator(asset.read()) is True, 'GLB reference rejected')
+                    self._validate_media(descriptor,staged[descriptor['sha256']])
                 sizes = {asset['sha256']: asset['size'] for asset in parsed['assets']}
                 for digest, path in sorted(staged.items()):
                     self._before_commit(lambda: None)

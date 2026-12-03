@@ -64,8 +64,9 @@ test('signed GLB admission requires reference validation before CAS publication'
  const generated=spawnSync(python,[script,'fixtures'],{encoding:'utf8',timeout:20000});
  assert.equal(generated.status,0,generated.stderr||String(generated.error));
  const assets=JSON.parse(generated.stdout).map(x=>Buffer.from(x,'base64'));
- const manifests=assets.map((asset,i)=>json({v:1,pack:'glb-fixture-'+i,version:'1',platform:'win-x64',sequence:1,assets:[{sha256:sha(asset),size:asset.length,media_type:'model/gltf-binary',purpose:'fixture'}],dependencies:[]}));
- const input=JSON.stringify({dir:f.dir,cache:f.cache,anchorPath:f.anchorPath,identity:f.identity,node:process.execPath,manifests:manifests.map(b64),assets:assets.map(b64),metadata:f.publish(1,manifests)});
+ const manifests=assets.map((asset,i)=>json({v:1,pack:'glb-fixture-'+i,version:'1',platform:'win-x64',sequence:1,assets:[{sha256:sha(asset),size:asset.length,media_type:i===3?'application/octet-stream':'model/gltf-binary',purpose:'fixture'}],dependencies:[]}));
+ const dependent= json({v:1,pack:'glb-dependent',version:'1',platform:'win-x64',sequence:1,assets:[{sha256:sha(Buffer.from('dependency-probe')),size:16,media_type:'application/octet-stream',purpose:'fixture'}],dependencies:[sha(manifests[0])]});
+ const input=JSON.stringify({dir:f.dir,cache:f.cache,anchorPath:f.anchorPath,identity:f.identity,node:process.execPath,manifests:manifests.map(b64),assets:assets.map(b64),dependent:b64(dependent),metadata:f.publish(1,[...manifests,dependent])});
  const result=spawnSync(python,[script,'qualify'],{input,encoding:'utf8',timeout:90000});
  assert.equal(result.status,0,result.stderr||String(result.error));
  assert.match(result.stdout,/PASS signed GLB admission/);

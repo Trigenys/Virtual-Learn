@@ -1,0 +1,62 @@
+name: DT-01 SQL regression
+
+# Change-scoped: the impact map (.github/appfactory-impact.json) decides whether the
+# SQLite suite runs. Unmapped paths fall back to running it (fail-safe).
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dt01-sql-regression-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  impact:
+    uses: EagleFox31/appfactory-project-automation/.github/workflows/reusable-impact-analysis.yml@db234f62338dc44a520e214b5e713573c012895a
+    with:
+      appfactory_ref: db234f62338dc44a520e214b5e713573c012895a
+      config_path: .github/appfactory-impact.json
+      mode: ${{ github.event_name == 'workflow_dispatch' && 'all' || 'auto' }}
+
+  sql-tests:
+    name: SQL regression / ${{ matrix.os }}
+    needs: impact
+    if: ${{ contains(fromJSON(needs.impact.outputs.gates), 'sql-tests') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: ${{ runner.os == 'Windows' && '3.13.17' || '3.13.18' }}
+      - name: Install declared host SQLite (same as ST-06)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          timeout 90s sudo apt-get install -y --no-install-recommends libsqlite3-0
+      - name: Non-regression gate against the versioned baseline
+        run: python spikes/sqlite-core/check_regression.py --report "dt01-report-${{ runner.os }}.json"
+      - name: Keep the run report
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dt01-report-${{ runner.os }}
+          path: dt01-report-${{ runner.os }}.json
+          if-no-files-found: warn
+          retention-days: 14

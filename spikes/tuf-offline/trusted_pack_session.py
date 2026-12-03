@@ -7,6 +7,7 @@ import os
 import sqlite3
 import threading
 import stat
+import time
 from contextlib import contextmanager, ExitStack
 from pathlib import Path
 from local_cas import StorageError
@@ -17,6 +18,10 @@ import archive_quarantine
 
 LIMIT = 262144
 BUDGET = 8 * 1024 * 1024
+# Candidate per-operation GLB validation ceilings, not global storage quotas.
+GLB_MAX_CHECKS = 32
+GLB_MAX_BYTES = 128 * 1024 * 1024
+GLB_MAX_SECONDS = 60
 
 def digest(raw): return hashlib.sha256(raw).hexdigest()
 
@@ -128,10 +133,15 @@ class TrustedPacks:
             for resource in sorted(resources,key=lambda p:os.path.normcase(str(p))):
                 stack.enter_context(operation_lock(resource))
             self._owner=threading.get_ident()
+            self._media_checks=0
+            self._media_bytes=0
+            self._media_deadline=time.monotonic()+GLB_MAX_SECONDS
+            self._media_validated=set()
             self.db.set_authorizer(self._authorize_sql) # invalidate prepared authorizations on boundary
             try: yield
             finally:
                 self._owner=None
+                self._media_validated.clear()
                 self.db.set_authorizer(self._authorize_sql)
 
     def put_asset(self, source, digest, size):
@@ -175,13 +185,25 @@ class TrustedPacks:
             if not declared:
                 return
             require(callable(self.glb_validator),'GLB reference validator unavailable')
+            require(time.monotonic()<=self._media_deadline,'GLB operation deadline')
             glb_preflight(asset)
             asset.seek(0)
+            raw=asset.read(descriptor['size']+1)
+            require(len(raw)==descriptor['size'] and digest(raw)==descriptor['sha256'],'GLB bytes changed')
+            # Reuse only within this guarded operation, after exact-byte verification.
+            # Count repeated reads against the budget even when reference parsing is reused.
+            self._media_checks+=1
+            self._media_bytes+=len(raw)
+            require(self._media_checks<=GLB_MAX_CHECKS and self._media_bytes<=GLB_MAX_BYTES,'GLB operation budget')
+            if descriptor['sha256'] in self._media_validated:
+                return
             try:
-                accepted=self.glb_validator(asset.read())
+                accepted=self.glb_validator(raw)
             except Exception as e:
                 raise StorageError('GLB reference unavailable or failed') from e
             require(accepted is True,'GLB reference rejected')
+            require(time.monotonic()<=self._media_deadline,'GLB operation deadline')
+            self._media_validated.add(descriptor['sha256'])
 
     def stage(self, raw, metadata, now, fail=lambda:None):
         with self._operation():

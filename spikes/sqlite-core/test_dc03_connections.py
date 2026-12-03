@@ -115,3 +115,15 @@ class SchedulerTests(unittest.TestCase):
         with self.assertRaises(Busy):
             self.pool.submit(lambda db: self.pool.submit(self.insert(1), size=1), size=1).result(5)
         self.assertEqual(self.pool.submit(self.insert(2), size=1).result(5), 2)
+
+    def test_completion_callback_cannot_strand_accepted_writer(self):
+        first, release = self.hold()
+        def fail(_):
+            raise SystemExit('fixture callback failure')
+        first.add_done_callback(fail)
+        second = self.pool.submit(self.insert(2), size=1)
+        release.set()
+        self.assertEqual(first.result(5), 0)
+        self.assertEqual(second.result(5), 2)
+        self.assertTrue(self.pool.close(5))
+        self.assertEqual(self.pool.snapshot()['completion_failures'], 1)

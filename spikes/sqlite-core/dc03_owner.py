@@ -7,6 +7,7 @@ from threading import Lock
 
 from dc03_connections import Busy
 from dc03_wal import ManagedConnections
+from dc03_windows_security import WindowsAclError
 
 
 MARKER = '.virtual-learn-owner.lock'
@@ -14,6 +15,28 @@ MARKER = '.virtual-learn-owner.lock'
 
 class OwnershipError(RuntimeError):
     pass
+
+
+def _reject_redirect(path):
+    info = path.lstat()
+    if path.is_symlink() or path.is_junction() or (
+            getattr(info, 'st_file_attributes', 0) & getattr(stat, 'FILE_ATTRIBUTE_REPARSE_POINT', 0x400)):
+        raise OwnershipError('redirected installation path')
+
+
+def _windows_fixed_volume(path):
+    import ctypes
+    from ctypes import wintypes
+    kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+    get_volume = kernel.GetVolumePathNameW
+    get_volume.argtypes = [wintypes.LPCWSTR, wintypes.LPWSTR, wintypes.DWORD]
+    get_volume.restype = wintypes.BOOL
+    get_type = kernel.GetDriveTypeW
+    get_type.argtypes = [wintypes.LPCWSTR]
+    get_type.restype = wintypes.UINT
+    volume = ctypes.create_unicode_buffer(32768)
+    if not get_volume(str(path), volume, len(volume)) or get_type(volume.value) != 3:
+        raise OwnershipError('installation requires a fixed local volume')
 
 
 class InstallationOwner:
@@ -28,8 +51,15 @@ class InstallationOwner:
             raise OwnershipError('invalid installation root')
         if os.name == 'nt' and root.drive.startswith('\\\\'):
             raise OwnershipError('network root refused')
-        if any(p.is_symlink() or p.is_junction() for p in (root, *root.parents)):
-            raise OwnershipError('redirected installation root')
+        try:
+            for p in (root, *root.parents):
+                _reject_redirect(p)
+            if os.name == 'nt':
+                _windows_fixed_volume(root)
+                from dc03_windows_security import assert_private_acl
+                assert_private_acl(root)
+        except (OSError, WindowsAclError) as exc:
+            raise OwnershipError('installation root inaccessible') from exc
         self.path = root / MARKER
         self.fd = None
         self.pid = os.getpid()
@@ -39,8 +69,10 @@ class InstallationOwner:
                 s = root.stat()
                 if s.st_uid != os.getuid() or s.st_mode & 0o077:
                     raise OwnershipError('installation root must be private')
-            if self.path.is_symlink() or self.path.is_junction():
-                raise OwnershipError('redirected owner marker')
+            _reject_redirect(self.path)
+            if os.name == 'nt':
+                from dc03_windows_security import assert_private_acl
+                assert_private_acl(self.path)
             flags = os.O_RDWR | getattr(os, 'O_BINARY', 0) | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_CLOEXEC', 0) | getattr(os, 'O_NONBLOCK', 0)
             fd = os.open(self.path, flags)
             try:
@@ -59,7 +91,7 @@ class InstallationOwner:
             except BaseException:
                 os.close(fd)
                 raise
-        except OSError as exc:
+        except (OSError, WindowsAclError) as exc:
             raise OwnershipError('owner marker inaccessible') from exc
 
     @staticmethod

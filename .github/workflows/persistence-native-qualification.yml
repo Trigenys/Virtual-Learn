@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: fd9210b2db884d6c655e05388534a2b787664cbe
+          ref: d6d4eb03228970dcffbe838b3fff6ee812502049
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:

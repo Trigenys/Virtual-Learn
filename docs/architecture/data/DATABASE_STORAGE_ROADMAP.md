@@ -40,7 +40,7 @@ Référence de preuve actuelle : [PR #37](https://github.com/Trigenys/Virtual-Le
 | DB-02 | CTE et fonctions fenêtres initiales | PROTO | 002/read_queries.py ; requêtes bornées, ordre/scopes, tests et mesures. |
 | DB-03 | Vues et catalogue SQL initial | PROTO | 17 vues annoncées ; catalogue DTO/params/autorisation/index/SLO, tests, plans réels. |
 | DB-04 | Inbox / Outbox expérimental | PROTO | 003–005/012 et bundle v2 ; reçu durable, idempotence, transport authentifié, retry, reconciliation après restore. |
-| DB-05 | Stratégie complète d'indexation | PROTO | Audit outillé ([PR #64](https://github.com/Trigenys/Virtual-Learn/pull/64)) : 0 index redondant, 0 clé parente manquante, 0 SCAN non accepté (258 instructions de triggers, catalogue). Module 015 : −2 index préfixes, +2 index pour la recherche par élève. Reste : surcoût d'écriture des nouveaux index, report dans le runner DB-06, PC cible. |
+| DB-05 | Stratégie complète d'indexation | PROTO | Audit outillé ([PR #64](https://github.com/Trigenys/Virtual-Learn/pull/64)) : 0 index redondant, 0 clé parente manquante, 0 SCAN non accepté (258 instructions de triggers, catalogue). Module 015 : −2 index préfixes, +2 index pour la recherche par élève. Reste : surcoût d'écriture des nouveaux index, ajout de 015 au manifeste du runner DB-06 ([PR #60](https://github.com/Trigenys/Virtual-Learn/pull/60)), PC cible. |
 | DB-06 | Migrations exécutables et versionnées | À FAIRE | Runner exclusif, checksums immuables, composition A/S/T, upgrade, backup/restore et reprise après échec. |
 | DB-07 | Transactions et concurrence | PARTIEL | Rollbacks locaux éprouvés ; writer borné, concurrence multi-connexion/processus, crash/fault injection, réconciliation. |
 
@@ -240,29 +240,29 @@ Preuve finale : 179 SQL/CAS + 44 TUF/intégration + 4 concurrence = 227/227 sur 
 ## Suivi DB-05 / DT-05 — 2026-12-03
 
 - **IDs** : DB-05 (PARTIEL → PROTO), DT-05 (À FAIRE → PROTO). Aucun changement des 34 critères ni des 12 sous-jalons.
-- **Preuve** : [PR #64](https://github.com/Trigenys/Virtual-Learn/pull/64), branche `feat/db-05-dt-05-index-load`, basée sur `feat/mpd-v3-2-persistence-core` @01d748e. Rapport : `docs/architecture/data/DB05_DT05_INDEX_AND_LOAD.md`. Mesures brutes dans `spikes/sqlite-core/results/`.
+- **Preuve** : [PR #64](https://github.com/Trigenys/Virtual-Learn/pull/64), branche `feat/db-05-dt-05-index-load`, basée sur `feat/mpd-v3-2-persistence-core` @01d748e ; mesures rejouées au commit e4c0137 après relecture. Rapport : `docs/architecture/data/DB05_DT05_INDEX_AND_LOAD.md`. Mesures brutes dans `spikes/sqlite-core/results/`.
 - **Commandes et environnement** :
   - `python index_audit.py` : rc 0 après 015, rc 1 avec `--before` ;
   - `python load_bench.py --clients 55 --years 1` et `--years 5 --evidence 20 --body-kib 1 --bursts 40` ;
   - poste : Windows 11, 16 cœurs, Python 3.14.7, SQLite 3.50.4, WAL, `synchronous=FULL`.
-- **Tests** : 11 nouveaux tests OK. Suite `spikes/sqlite-core` : 190 tests, seule erreur connue `test_local_cas.test_symlink` (WinError 1314).
+- **Tests** : 15 nouveaux tests OK. Suite `spikes/sqlite-core` : 194 tests, seule erreur connue `test_local_cas.test_symlink` (WinError 1314).
 - **Résultats** :
   - DB-05 : 0 index redondant, 0 clé parente manquante, 0 SCAN non accepté. 015 supprime 2 index préfixes et ajoute 2 index pour la recherche par élève.
-  - DT-05 — volumes : 1 an = 4730 travaux, 834 Mio ; 5 ans = 23 650 travaux, 974 Mio.
-  - DT-05 — ACK p95 : 3,70 s à 40 postes et 5,50 s à 55 postes, avec des bundles de 324 Kio.
-  - DT-05 — rafale de 40 postes : 3,85 s (1 an), 4,20 s (5 ans). Aucune perte, et aucun ACK sans écriture.
-  - DT-05 — recherche par élève : 79 ms à 1 an, puis 1,17 s à 5 ans sans index ; 9,6 ms avec 015.
-  - DT-05 — poste élève : autosave p95 2,5 ms.
+  - DT-05 — volumes : 1 an = 4730 travaux, 834 Mio (181 Kio par travail) ; 5 ans = 23 650 travaux, 977 Mio (42 Kio par travail, jeu réduit).
+  - DT-05 — ACK p95 : 3,25 s à 40 postes et 5,23 s à 55 postes, avec des bundles de 324 Kio (1 an).
+  - DT-05 — rafale de 40 postes, dernier ACK : 3,38 s (1 an, 324 Kio), 2,12 s (5 ans, 267 Kio). Aucune perte, et aucun ACK sans écriture.
+  - DT-05 — recherche par élève (p95) : 50 ms à 1 an, puis 1,13 s à 5 ans sans index ; 1,6 ms puis 4,2 ms avec 015, mesurés dans le même run.
+  - DT-05 — poste élève : autosave p95 2,2 ms (1 an) et 1,9 ms (5 ans).
 - **Limites** :
   - poste de développement, une exécution par mesure ;
   - jeu 5 ans réduit pour raison de disque ;
   - mémoire de persistance non isolée du processus Python ;
   - soumission locale non mesurée ;
   - surcoût d'écriture des index de 015 non isolé ;
-  - amplification de lecture à la réception (62,7 Gio lus pour 17,7 Gio écrits sur 5 ans) non attribuée.
+  - amplification de lecture à la réception (62,7 Gio lus pour 19,4 Gio écrits sur 5 ans) non attribuée.
 - **Écarts à arbitrer** :
   - cible ACK LAN de 2 s non tenue au pire cas de taille ;
   - compte rendu P-03 de 500 Kio, alors que le contrat v2 borne `body` à 262 144 caractères ;
   - FK vers des tables absentes de certains profils (composition DB-06).
-- **Blocages** : qualification sur le PC cible de l'école (matériel non disponible) ; report de 015 dans le runner DB-06, qui attend le POC D-015.
+- **Blocages** : qualification sur le PC cible de l'école (matériel non disponible) . À faire sans blocage : ajouter 015 au manifeste du runner DB-06 ([PR #60](https://github.com/Trigenys/Virtual-Learn/pull/60)), ordonné après 008.
 - **Prochain ID** : DB-06 (composition versionnée et runner), puis DT-05 sur le PC cible.

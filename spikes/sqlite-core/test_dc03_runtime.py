@@ -9,6 +9,7 @@ from unittest.mock import patch
 from types import SimpleNamespace
 
 from dc02_connection_factory import Installation, ReferenceFactory
+from dc03_test_fixtures import prepare_private_fixture
 from dc03_owner import MARKER
 from dc03_runtime import RuntimeConnections, DiskPressure, QueueExpired
 
@@ -18,6 +19,7 @@ class RuntimeTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         root = Path(temp.name).resolve()
+        prepare_private_fixture(root)
         (root / MARKER).write_bytes(b'0')
         (root / MARKER).chmod(0o600)
         with closing(sqlite3.connect(root / 'db.sqlite', autocommit=True)) as db:

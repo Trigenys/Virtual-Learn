@@ -57,6 +57,19 @@ test('existing Packs and CAS use real TUF closure on stage and activation',async
  assert.equal(result.status,0,result.stderr||String(result.error));assert.match(result.stdout,/verified stage\/activate/);
 });
 
+test('signed GLB admission requires reference validation before CAS publication',async t=>{
+ const f=fixture(t),{spawnSync}=require('node:child_process');
+ const python=process.env.PYTHON||'python3';
+ const script=path.join(__dirname,'..','glb-reference','signed_admission.py');
+ const generated=spawnSync(python,[script,'fixtures'],{encoding:'utf8',timeout:20000});
+ assert.equal(generated.status,0,generated.stderr||String(generated.error));
+ const assets=JSON.parse(generated.stdout).map(x=>Buffer.from(x,'base64'));
+ const manifests=assets.map((asset,i)=>json({v:1,pack:'glb-fixture-'+i,version:'1',platform:'win-x64',sequence:1,assets:[{sha256:sha(asset),size:asset.length,media_type:'model/gltf-binary',purpose:'fixture'}],dependencies:[]}));
+ const input=JSON.stringify({dir:f.dir,cache:f.cache,anchorPath:f.anchorPath,identity:f.identity,node:process.execPath,manifests:manifests.map(b64),assets:assets.map(b64),metadata:f.publish(1,manifests)});
+ const result=spawnSync(python,[script,'qualify'],{input,encoding:'utf8',timeout:90000});
+ assert.equal(result.status,0,result.stderr||String(result.error));
+ assert.match(result.stdout,/PASS signed GLB admission/);
+});
 test('missing separate trust receipt fails closed',async t=>{const f=fixture(t);fs.unlinkSync(path.join(f.dir,'cache.trust-state.json'));await assert.rejects(f.verify(),/ENOENT/);});
 test('partial cache restore rejected against retained receipt; exact restore recovers',async t=>{
  const f=fixture(t);await f.verify(f.publish(1));const old=fs.readFileSync(path.join(f.cache,'timestamp.json'));

@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:b4b2afd0-8381-592b-b68f-7163d7fc41b7",
+  "serialNumber": "urn:uuid:7bbce581-5d08-5593-8a24-c18052291079",
   "version": 1,
   "metadata": {
     "component": {
@@ -226,6 +226,23 @@
         {
           "name": "trigenys:kind",
           "value": "os-package"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "gltf-validator-lab",
+      "name": "gltf-validator",
+      "version": "2.0.0-dev.3.10",
+      "purl": "pkg:npm/gltf-validator@2.0.0-dev.3.10",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": "spikes/glb-reference/package-lock.json (CI-only Khronos reference validator; exact npm SRI and version checked)"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "library"
         }
       ]
     },

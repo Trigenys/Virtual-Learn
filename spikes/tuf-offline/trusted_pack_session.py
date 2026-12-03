@@ -12,6 +12,7 @@ from pathlib import Path
 from local_cas import StorageError
 from pack_lifecycle import Packs, manifest
 from pack_archive import Limits, staged_archive
+from glb_preflight import preflight as glb_preflight
 import archive_quarantine
 
 LIMIT = 262144
@@ -102,8 +103,9 @@ class TrustedPacks:
     Single trusted writer; no concurrent mutation of pack DB/CAS/cache. The
     underlying Packs remains available for legacy fixture tests only.
     """
-    def __init__(self, db, cas, platform, trust):
+    def __init__(self, db, cas, platform, trust, *, glb_validator=None):
         self.db,self.cas,self.platform,self.trust=db,cas,platform,trust
+        self.glb_validator=glb_validator
         self._owner=None
         self.cas.bind_mutation_guard(self._writing)
         self.db.set_authorizer(self._authorize_sql)
@@ -175,6 +177,15 @@ class TrustedPacks:
                 # before publishing any candidate objects.
                 for _, dep in packs.closure(parsed).values():
                     packs.verify_files(dep)
+                # Lab admission policy, not a claim about a production loader.
+                # All declared GLBs are checked before any CAS publication.
+                for descriptor in parsed['assets']:
+                    if descriptor['media_type'] == 'model/gltf-binary':
+                        require(callable(self.glb_validator), 'GLB reference validator unavailable')
+                        with staged[descriptor['sha256']].open('rb') as asset:
+                            glb_preflight(asset)
+                            asset.seek(0)
+                            require(self.glb_validator(asset.read()) is True, 'GLB reference rejected')
                 sizes = {asset['sha256']: asset['size'] for asset in parsed['assets']}
                 for digest, path in sorted(staged.items()):
                     self._before_commit(lambda: None)

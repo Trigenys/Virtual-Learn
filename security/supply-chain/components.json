@@ -223,6 +223,14 @@
       "pin": "179d0bc174349e5fb8a95a0c2b92257e2930db0a",
       "noAdvisorySource": "internal reusable workflow, pinned by reviewed SHA; covered by its own repository review, not by public advisory databases",
       "source": ".github/workflows/roadmap-refresh.yml"
+    },
+    {
+      "id": "gltf-validator-lab",
+      "name": "gltf-validator",
+      "version": "2.0.0-dev.3.10",
+      "kind": "library",
+      "purl": "pkg:npm/gltf-validator@2.0.0-dev.3.10",
+      "source": "spikes/glb-reference/package-lock.json (CI-only Khronos reference validator; exact npm SRI and version checked)"
     }
   ]
 }

@@ -26,7 +26,8 @@ case "${1:-}" in
         # The declared Ubuntu release is the OSV ecosystem of the inventory's ubuntu-sqlite3 entry.
         declared="$(node -p "require(process.argv[1]).components.find(c => c.id === 'ubuntu-sqlite3').osv.ecosystem.split(':')[1]" "$(cd "$(dirname "$0")" && pwd)/components.json")"
         [ "$ID:$VERSION_ID" = "ubuntu:$declared" ] || fail "runner is $ID $VERSION_ID; the inventory declares Ubuntu $declared packages"
-        deb() { dpkg-query -W -f='${Status}|${Version}' "$1" 2>/dev/null | sed -n 's/^install ok installed|//p'; }
+        # Not installed is an empty answer, not a failure (swtpm and tpm2-tools are optional).
+        deb() { { dpkg-query -W -f='${Status}|${Version}' "$1" 2>/dev/null || true; } | sed -n 's/^install ok installed|//p'; }
         sqlite="$(deb libsqlite3-0)"
         [ -n "$sqlite" ] || fail "libsqlite3-0 is not installed"
         # setup-python links the system library on Linux: the declared package is what Python runs.

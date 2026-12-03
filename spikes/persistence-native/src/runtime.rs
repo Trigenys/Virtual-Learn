@@ -5,9 +5,16 @@ use libsqlite3_sys as sys;
 use std::{fs::{self, File, OpenOptions, TryLockError},path::Path,
     sync::atomic::{AtomicUsize,Ordering},time::{Duration,Instant}};
 
+#[cfg(unix)]
+fn effective_uid()->u32 {
+    unsafe extern "C" { fn geteuid()->u32; }
+    // SAFETY: POSIX geteuid takes no parameters and returns the effective UID.
+    unsafe { geteuid() }
+}
+
 const MARKER:&str=".virtual-learn-owner.lock";
 #[derive(Debug,PartialEq,Eq)]
-pub(crate) enum RuntimeError { Busy, Closed, Invalid, Path, Lock, Admission, Deadline, Sql, Unfinished, Write(WriteError) }
+pub(crate) enum RuntimeError { Busy, Closed, Invalid, Path, Lock, Security, Admission, Deadline, Sql, Unfinished, Write(WriteError) }
 type Result<T>=std::result::Result<T,RuntimeError>;
 impl From<WriteError> for RuntimeError { fn from(e:WriteError)->Self{Self::Write(e)} }
 
@@ -23,22 +30,26 @@ fn safe_metadata(path:&Path)->Result<fs::Metadata>{
 
 /// Trusted, pre-provisioned installation only. Windows ACL and volume admission
 /// are separate unresolved gates; no creation, replacement or deletion of marker.
-pub(crate) struct Owner { _file:File }
+pub(crate) struct Owner { _file:File, #[cfg(windows)] _root:File }
 impl Owner {
     pub(crate) fn acquire(root:&Path)->Result<Self>{
         if !root.is_absolute(){return Err(RuntimeError::Path)}
         for p in root.ancestors(){if !p.as_os_str().is_empty(){safe_metadata(p)?;}}
         let root_meta=safe_metadata(root)?;
         if !root_meta.is_dir(){return Err(RuntimeError::Path)}
+        #[cfg(windows)] let root_handle=crate::windows_security::pin_root(root)?;
         let marker=root.join(MARKER);
         let before=safe_metadata(&marker)?;
         if !before.is_file() || before.len()!=1 {return Err(RuntimeError::Path)}
         #[cfg(unix)] {
             use std::os::unix::fs::MetadataExt;
             if root_meta.mode()&0o077!=0 || before.mode()&0o077!=0 || before.nlink()!=1
-                || root_meta.uid()!=before.uid(){return Err(RuntimeError::Path)}
+                || root_meta.uid()!=before.uid() || root_meta.uid()!=effective_uid(){return Err(RuntimeError::Path)}
         }
-        let file=OpenOptions::new().read(true).write(true).open(&marker).map_err(|_|RuntimeError::Lock)?;
+        let mut options=OpenOptions::new();options.read(true).write(true);
+        #[cfg(windows)] crate::windows_security::marker_options(&mut options);
+        #[cfg(all(target_os="linux",target_arch="x86_64"))] {use std::os::unix::fs::OpenOptionsExt; options.custom_flags(0x20000|0x800);}
+        let file=options.open(&marker).map_err(|_|RuntimeError::Lock)?;
         match file.try_lock(){
             Ok(())=>{},
             Err(TryLockError::WouldBlock)=>return Err(RuntimeError::Busy),
@@ -50,9 +61,10 @@ impl Owner {
         #[cfg(unix)] {
             use std::os::unix::fs::MetadataExt;
             if before.dev()!=held.dev()||before.ino()!=held.ino()||after.dev()!=held.dev()
-                ||after.ino()!=held.ino()||held.nlink()!=1{return Err(RuntimeError::Path)}
+                ||after.ino()!=held.ino()||held.nlink()!=1||held.uid()!=effective_uid()||held.mode()&0o077!=0{return Err(RuntimeError::Path)}
         }
-        Ok(Self{_file:file})
+        #[cfg(windows)] crate::windows_security::check_marker(&root_handle,&file,&marker)?;
+        Ok(Self{_file:file,#[cfg(windows)] _root:root_handle})
     }
 }
 struct ReaderPermit<'a>(&'a AtomicUsize);
@@ -140,6 +152,7 @@ mod tests{
     use std::{sync::mpsc,thread};
     const WAIT:Duration=Duration::from_secs(8);
     fn provision(f:&Fixture){
+        #[cfg(windows)] crate::windows_security::tests::provision_root(&f.root);
         fs::write(f.root.join(MARKER),b"0").unwrap();
         #[cfg(unix)] {
             use std::os::unix::fs::PermissionsExt;

@@ -20,13 +20,13 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: 4822b678564e29ff8c2a214fc7b3193ccd859a90
+          ref: dafec9720350c12e6980da991bbdb7762190db89
           persist-credentials: false
-      - name: Pin Rust and resolve laboratory dependencies
+      - name: Pin Rust and use committed dependency lock
         run: |
           rustup toolchain install 1.96.1 --profile minimal
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo +1.96.1 generate-lockfile
+          cargo +1.96.1 fetch --locked
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-Content Cargo.lock
       - name: Rust test and release build

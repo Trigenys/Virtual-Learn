@@ -9,6 +9,7 @@ import migration_runner as runner
 from dc02_connection_factory import Installation, ReferenceFactory
 from dc02_profile_admission import ProfileFactory, schema_evidence
 from dc03_connections import Busy
+from dc03_test_fixtures import prepare_private_fixture
 from dc03_owner import InstallationOwner, MARKER
 from dc03_runtime import RuntimeConnections, migrate_existing, maintenance
 
@@ -17,6 +18,7 @@ class RealIntegration(unittest.TestCase):
     def exercise(self, profile, journal):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
+            prepare_private_fixture(root)
             marker = root / MARKER
             marker.write_bytes(b'0')
             marker.chmod(0o600)

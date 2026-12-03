@@ -285,4 +285,50 @@ with open(sys.argv[1],'r+b') as f:
         assert_eq!(rt.read(|db|db.query_row("SELECT count(*) FROM items",[],|r|r.get::<_,i64>(0))),Ok(12));
         assert!(rt.close(WAIT));
     }
+
+    #[test]fn pressure_refuses_queued_write_and_recovers(){
+        use std::sync::{Arc,atomic::AtomicU64};
+        let f=Fixture::new();let factory=f.factory(Journal::Wal);provision(&f);
+        let free=Arc::new(AtomicU64::new(1000));let value=free.clone();
+        let policy=Policy::new(100,50,Duration::from_secs(60)).unwrap().with_probe(move|_|Ok(value.load(Ordering::Acquire)));
+        let mut rt=Runtime::with_policy(factory,3,1024,WAIT,1,WAIT,policy).unwrap();
+        let(s,started)=mpsc::channel();let(release,g)=mpsc::channel();
+        let first=rt.submit(1,move|_|{s.send(()).unwrap();g.recv_timeout(WAIT).unwrap();Ok(())}).unwrap();
+        started.recv_timeout(WAIT).unwrap();
+        let queued=rt.submit_estimated(1,20,|db|db.execute("INSERT INTO items VALUES(1,X'01')",[])).unwrap();
+        free.store(119,Ordering::Release);release.send(()).unwrap();
+        assert_eq!(first.wait(WAIT),Ok(()));assert_eq!(queued.wait(WAIT),Err(WriteError::DiskPressure));
+        assert_eq!(rt.read(|db|db.query_row("SELECT count(*) FROM items",[],|r|r.get::<_,i64>(0))),Ok(0));
+        free.store(99,Ordering::Release);
+        let maintenance=rt.maintenance_tick().unwrap().expect("low-space maintenance");
+        maintenance.wait(WAIT).unwrap();assert!(rt.maintenance_tick().unwrap().is_none());
+        free.store(1000,Ordering::Release);
+        assert_eq!(rt.submit_estimated(1,20,|db|db.execute("INSERT INTO items VALUES(1,X'01')",[])).unwrap().wait(WAIT),Ok(1));
+        let stats=rt.stats();assert_eq!(stats.completed,4);
+        assert!(stats.samples.iter().any(|s|s.outcome==Some(WriteError::DiskPressure)));
+        assert!(rt.close(WAIT));
+    }
+    #[test]fn sqlite_full_preserved_and_transaction_rolled_back(){
+        let f=Fixture::new();let mut rt=make(&f,Journal::Delete);
+        // Fixture-only page ceiling forces actual SQLITE_FULL without filling host storage.
+        let result=rt.submit(1,|db|{
+            let count:i64=db.query_row("PRAGMA page_count",[],|r|r.get(0)).or_else(|_|{
+                // Read-only authorizer does not expose page_count; fixture may temporarily remove it.
+                unsafe{sys::sqlite3_set_authorizer(db.handle(),None,std::ptr::null_mut());}
+                db.query_row("PRAGMA page_count",[],|r|r.get(0))
+            })?;
+            db.pragma_update(None,"max_page_count",count)?;
+            db.execute_batch("BEGIN IMMEDIATE; INSERT INTO items VALUES(1,zeroblob(1000000)); COMMIT;")
+        }).unwrap().wait(WAIT);
+        assert!(matches!(result,Err(WriteError::NativeSql(code)) if code&255==sys::SQLITE_FULL),"{result:?}");
+        assert_eq!(rt.read(|db|db.query_row("SELECT count(*) FROM items",[],|r|r.get::<_,i64>(0))),Ok(0));
+        assert!(rt.close(WAIT));
+    }
+    #[test]fn samples_stay_bounded(){
+        let f=Fixture::new();let mut rt=make(&f,Journal::Delete);
+        for _ in 0..140 {rt.submit(1,|_|Ok(())).unwrap().wait(WAIT).unwrap();}
+        let stats=rt.stats();assert_eq!(stats.completed,140);assert_eq!(stats.samples.len(),128);
+        assert_eq!(stats.pending,0);assert_eq!(stats.bytes,0);
+        assert!(rt.close(WAIT));
+    }
 }

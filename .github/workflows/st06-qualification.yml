@@ -2,8 +2,8 @@ name: ST-06 targeted qualification
 
 on:
   push:
-    branches: [feat/mpd-v3-2-persistence-core]
-    paths: ['.github/workflows/st06-qualification.yml', 'spikes/tuf-offline/**', 'spikes/sqlite-core/**', 'deploy/trust-authority/**', 'security/supply-chain/**']
+    branches: [main, feat/mpd-v3-2-persistence-core]
+    paths: ['.github/workflows/st06-qualification.yml', 'spikes/tuf-offline/**', 'spikes/sqlite-core/**', 'deploy/trust-authority/**', 'security/supply-chain/**', '.appfactory/reconciliation/**', '.github/issue-reconciliation-policy.json', '.github/workflows/project-automation.yml']
   workflow_dispatch:
     inputs:
       authority_release:

@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:0c170e38-82f9-5282-8f5b-d764844c4026",
+  "serialNumber": "urn:uuid:9b1e52f5-62d3-53e8-ad59-f202f819d196",
   "version": 1,
   "metadata": {
     "component": {
@@ -315,6 +315,30 @@
         {
           "name": "trigenys:no-advisory-source",
           "value": "internal reusable workflow, pinned by reviewed SHA; covered by its own repository review, not by public advisory databases"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "roadmap-refresh-workflow",
+      "name": "EagleFox31/appfactory-project-automation",
+      "version": "179d0bc174349e5fb8a95a0c2b92257e2930db0a",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": ".github/workflows/roadmap-refresh.yml"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "action"
+        },
+        {
+          "name": "trigenys:pin",
+          "value": "179d0bc174349e5fb8a95a0c2b92257e2930db0a"
+        },
+        {
+          "name": "trigenys:no-advisory-source",
+          "value": "internal reusable workflow (reusable-roadmap-refresh.yml), pinned by reviewed SHA; covered by its own repository review, not by public advisory databases"
         }
       ]
     },

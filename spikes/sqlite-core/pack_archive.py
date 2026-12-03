@@ -3,6 +3,7 @@ import hashlib
 import os
 import shutil
 import stat
+import struct
 import tempfile
 import time
 import zipfile
@@ -27,6 +28,57 @@ class Limits:
         check(self.archive <= 16 * 1024 * 1024 and self.total <= 64 * 1024 * 1024
               and self.object <= self.total and self.entries <= 257 and self.seconds <= 30,
               'laboratory ceiling')
+
+def _canonical_layout(snapshot, allowed):
+    """Small ZIP32 candidate profile, not a general-purpose ZIP validator.
+
+    Bound central directory before allocating ZipInfo objects. Validate local
+    and central fields and contiguous coverage, then use stdlib for decoding.
+    """
+    size = snapshot.stat().st_size
+    check(size >= 22, 'short ZIP')
+    with snapshot.open('rb') as src:
+        src.seek(size - 22)
+        end = struct.unpack('<4s4H2IH', src.read(22))
+        sig, disk, cd_disk, on_disk, count, cd_size, cd_offset, comment = end
+        check(sig == b'PK\x05\x06' and disk == cd_disk == comment == 0
+              and on_disk == count == len(allowed), 'ZIP end record')
+        check(cd_offset + cd_size == size - 22
+              and cd_size == sum(46 + len(n) for n in allowed), 'central directory bounds')
+        src.seek(cd_offset)
+        records = []
+        seen = set()
+        for _ in range(count):
+            central = src.read(46)
+            check(len(central) == 46, 'central header truncated')
+            (sig, made, version, flags, method, mtime, mdate, crc, csize,
+             usize, nlen, xlen, clen, volume, internal, external, offset) = struct.unpack(
+                '<4s6H3I5H2I', central)
+            check(sig == b'PK\x01\x02' and 10 <= version <= 20
+                  and flags in (0, 0x800) and method in (0, 8)
+                  and xlen == clen == volume == 0 and 1 <= nlen <= 71,
+                  'unsupported central header')
+            raw_name = src.read(nlen)
+            name = raw_name.decode('ascii', errors='replace')
+            check(name in allowed and name not in seen and usize == allowed[name]
+                  and 0 < csize <= cd_offset and (method != 0 or csize == usize),
+                  'central record mismatch')
+            seen.add(name)
+            records.append((offset, raw_name, version, flags, method, mtime, mdate, crc, csize, usize))
+        check(src.tell() == size - 22 and seen == set(allowed), 'central coverage')
+        next_offset = 0
+        for offset, name, version, flags, method, mtime, mdate, crc, csize, usize in sorted(records):
+            check(offset == next_offset and offset + 30 + len(name) + csize <= cd_offset,
+                  'noncontiguous or overlapping local record')
+            src.seek(offset)
+            header = src.read(30)
+            check(len(header) == 30, 'local header truncated')
+            check(struct.unpack('<4s5H3I2H', header) ==
+                  (b'PK\x03\x04', version, flags, method, mtime, mdate,
+                   crc, csize, usize, len(name), 0), 'local/central mismatch')
+            check(src.read(len(name)) == name, 'local filename mismatch')
+            next_offset = src.tell() + csize
+        check(next_offset == cd_offset, 'unreferenced local bytes')
 
 @contextmanager
 def staged_archive(source, raw_manifest, platform, staging_root, limits=Limits()):
@@ -80,6 +132,7 @@ def staged_archive(source, raw_manifest, platform, staging_root, limits=Limits()
             budget()
             allowed = {'manifest.json': len(raw_manifest)}
             allowed.update({'assets/' + h: n for h, n in expected.items()})
+            _canonical_layout(snapshot, allowed)
             with zipfile.ZipFile(snapshot, 'r') as archive:
                 infos = archive.infolist()
                 check(len(infos) == len(allowed) and len(infos) <= limits.entries, 'entry count')

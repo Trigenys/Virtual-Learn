@@ -2,6 +2,7 @@
 import hashlib
 import json
 import stat
+import struct
 import tempfile
 import unittest
 import warnings
@@ -107,6 +108,47 @@ class ArchiveTests(unittest.TestCase):
     def test_deadline(self):
         with patch('pack_archive.time.monotonic', side_effect=[0, 31]):
             self.reject(self.good)
+
+    def reject_mutated(self, mutate):
+        self.make(self.good)
+        raw = bytearray(self.archive.read_bytes())
+        self.archive.write_bytes(mutate(raw))
+        with self.archive.open('rb') as f, self.assertRaises(StorageError):
+            with staged_archive(f, self.raw, 'win-x64', self.stage):
+                self.fail('unexpected staging')
+        self.assertEqual(list(self.stage.iterdir()), [])
+
+    def test_prefix_and_suffix_rejected(self):
+        for mutate in (lambda raw: b'prefix'+raw, lambda raw: raw+b'suffix'):
+            with self.subTest(mutate=mutate):
+                self.reject_mutated(mutate)
+
+    def test_local_size_disagreement(self):
+        def mutate(raw):
+            struct.pack_into('<I', raw, 22, 1)
+            return raw
+        self.reject_mutated(mutate)
+
+    def test_local_name_disagreement(self):
+        def mutate(raw):
+            raw[30] = ord('X')
+            return raw
+        self.reject_mutated(mutate)
+
+    def test_central_count_disagreement(self):
+        def mutate(raw):
+            struct.pack_into('<H', raw, len(raw)-12, 1)
+            return raw
+        self.reject_mutated(mutate)
+
+    def test_archive_comment_rejected(self):
+        self.make(self.good)
+        with zipfile.ZipFile(self.archive, 'a') as z:
+            z.comment = b'comment'
+        with self.archive.open('rb') as f, self.assertRaises(StorageError):
+            with staged_archive(f, self.raw, 'win-x64', self.stage):
+                self.fail('unexpected staging')
+        self.assertEqual(list(self.stage.iterdir()), [])
 
     def test_truncated_archive(self):
         self.make(self.good)

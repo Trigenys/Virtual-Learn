@@ -4,6 +4,9 @@ on:
   push:
     branches: [main, feat/mpd-v3-2-persistence-core]
     paths: ['.github/workflows/st06-qualification.yml', 'spikes/tuf-offline/**', 'spikes/sqlite-core/**', 'deploy/trust-authority/**', 'security/supply-chain/**', '.appfactory/reconciliation/**', '.github/issue-reconciliation-policy.json', '.github/workflows/project-automation.yml']
+  pull_request:
+    branches: [main]
+    paths: ['spikes/sqlite-core/pack_archive.py', 'spikes/sqlite-core/test_pack_archive.py', '.github/workflows/st06-qualification.yml']
   workflow_dispatch:
     inputs:
       authority_release:

@@ -19,7 +19,7 @@ def fixture(doc=None,bin_data=b'\x00'*12):
 
 class GLBTests(unittest.TestCase):
     def run_raw(self,raw):
-        with tempfile.TemporaryFile('w+b') as f:
+        with tempfile.NamedTemporaryFile('w+b') as f:
             f.write(raw);f.flush()
             return preflight(f)
     def reject(self,raw):

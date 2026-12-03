@@ -61,6 +61,7 @@ def preflight(source):
     """Read from an already opened regular private file; no external I/O."""
     info=os.fstat(source.fileno())
     require(stat.S_ISREG(info.st_mode) and info.st_nlink==1 and
+            not (getattr(info,'st_file_attributes',0)&getattr(stat,'FILE_ATTRIBUTE_REPARSE_POINT',0)) and
             20<=info.st_size<=MAX_FILE,'GLB file bounds')
     source.seek(0)
     header=source.read(12)

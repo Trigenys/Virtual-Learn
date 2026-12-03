@@ -61,7 +61,7 @@ Référence de preuve actuelle : [PR #37](https://github.com/Trigenys/Virtual-Le
 |---|---|---|---|
 | DC-01 | Driver natif et version SQLite sécurisée | À FAIRE | Choix stack/driver après POC, version native maintenue et corrigée (WAL-reset), source ID/options/CVE vérifiés. |
 | DC-02 | Connection Factory | PROTO | Connexions configurées/contrôlées par profil, FK, journal, sync, busy, droits et tests. [Contrat et factory](DC02_CONNECTION_FACTORY.md) : [CI croisée 47202814355](https://github.com/Trigenys/Virtual-Learn/actions/runs/47202814355) 9/9 vrais profils DB-06 + 19/19 régression, Linux SQLite 3.46.1. #60 non intégrée, binding/provenance, ACL NTFS, exclusion maintenance et qualification cible ouverts. |
-| DC-03 | Gestion des connexions | PARTIEL | [Gestionnaire de référence](DC03_CONNECTION_MANAGEMENT.md) : writer FIFO borné en jobs/octets, lecteurs bornés, drain et rollback, 8/8 tests locaux WAL synthétiques. Checkpoints, âge lecteur, maintenance interprocessus, A/S/T/DELETE, CI et mesures cible ouverts. |
+| DC-03 | Gestion des connexions | PARTIEL | [Gestionnaire de référence](DC03_CONNECTION_MANAGEMENT.md) : writer/lecteurs bornés, drain, âge lecteur et deadline SQL coopérative, checkpoint PASSIVE (38 trames libérées après lecture), 14/14 tests locaux. Exclusion interprocessus/maintenance, pression disque, DELETE contention, A/S/T/CI et mesures cible ouverts. |
 | DC-04 | Transaction Manager | PARTIEL | Helpers expérimentaux ; contrat native driver, rollback, lock_version, retry borné et tests de concurrence. |
 | DC-05 | Persistence Adapter | À FAIRE | Ports/adaptateurs réutilisables, DTO et scopes, erreurs, intégration driver réelle, aucune logique du domaine dépendante de SQLite. |
 

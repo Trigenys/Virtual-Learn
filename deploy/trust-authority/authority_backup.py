@@ -98,7 +98,7 @@ def configured_args(path,expected_data=None):
     for line in path.read_text().splitlines():
         if not line or line.startswith('#'):continue
         k,sep,v=line.partition('=')
-        require(sep and k in common|legacy|shared and k not in cfg and v and v.strip()==v and not any(c in v for c in "'\\\"\\r\\n"),'invalid literal backup configuration')
+        require(sep and k in (common|legacy|shared) and k not in cfg and v and v.strip()==v and not any(c in v for c in map(chr,(39,34,13,10,92))),'invalid literal backup configuration')
         cfg[k]=v
     mapping=common|shared if set(cfg)==set(common|shared) else common|legacy
     require(set(cfg)==set(mapping) and (expected_data is None or cfg['VL_DATA']==str(expected_data)),'backup scope or transport mismatch')

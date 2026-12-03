@@ -59,7 +59,7 @@ Référence de preuve actuelle : [PR #37](https://github.com/Trigenys/Virtual-Le
 
 | ID | Critère | État au 2026-12-01 | Condition de sortie / preuve |
 |---|---|---|---|
-| DC-01 | Driver natif et version SQLite sécurisée | PROTO | Choix stack/driver après POC, version native maintenue et corrigée (WAL-reset), source ID/options/CVE vérifiés. [Matrice et sonde C native](DC01_DRIVER_QUALIFICATION.md) ; 8 contrôles natifs PASS sur 3.46.1, seuil refusé, source ID non approuvé ; qualification binaire cible ouverte. |
+| DC-01 | Driver natif et version SQLite sécurisée | PROTO | Choix stack/driver après POC, version native maintenue et corrigée (WAL-reset), source ID/options/CVE vérifiés. [Matrice et sonde C native](DC01_DRIVER_QUALIFICATION.md) ; 9 contrôles natifs PASS sur 3.46.1, seuil refusé, source ID non approuvé ; qualification binaire cible ouverte. |
 | DC-02 | Connection Factory | À FAIRE | Connexions configurées/contrôlées par profil, FK, journal, sync, busy, droits et tests. |
 | DC-03 | Gestion des connexions | À FAIRE | Writer borné, lecteurs, contention, cycle de vie, WAL/checkpoint et fermeture. |
 | DC-04 | Transaction Manager | PARTIEL | Helpers expérimentaux ; contrat native driver, rollback, lock_version, retry borné et tests de concurrence. |

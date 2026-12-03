@@ -105,6 +105,25 @@ fn fixed_ntfs(file:&File)->Result<()>{
         || flags&8==0 || &fs[..5]!=[78,84,70,83,0] {return Err(RuntimeError::Security)}
     Ok(())
 }
+
+pub(crate) fn pin_parents(root:&Path)->Result<Vec<File>>{
+    drive(root)?;
+    // Acquire top-down. A pinned directory denies deletion/rename until all
+    // descendant handles have been dropped. The drive root itself is not renamed.
+    let mut ancestors:Vec<&Path>=root.ancestors().skip(1).filter(|p|p.parent().is_some() && p.has_root()).collect();
+    ancestors.reverse();
+    let mut pins=Vec::with_capacity(ancestors.len());
+    for path in ancestors{
+        let file=OpenOptions::new().access_mode(READ_ATTRIBUTES).share_mode(SHARE_RW)
+            .custom_flags(BACKUP_SEMANTICS|OPEN_REPARSE).open(path).map_err(|_|RuntimeError::Security)?;
+        let actual=info(&file)?;
+        if actual.attributes&REPARSE!=0||actual.attributes&DIRECTORY==0{return Err(RuntimeError::Security)}
+        fixed_ntfs(&file)?;
+        pins.push(file);
+    }
+    Ok(pins)
+}
+
 pub(crate) fn pin_root(root:&Path)->Result<File>{
     drive(root)?;
     let dir=OpenOptions::new().access_mode(READ_CONTROL|READ_ATTRIBUTES).share_mode(SHARE_RW)
@@ -179,5 +198,17 @@ pub(crate) mod tests {
     #[test]fn unc_and_invalid_volume_refused(){
         assert_eq!(drive(Path::new(r"\\server\share")),Err(RuntimeError::Security));
         assert_eq!(drive(Path::new(r"relative")),Err(RuntimeError::Security));
+    }
+
+    #[test]fn ancestor_rename_refused_while_owned(){
+        let f=Fixture::new();
+        let parent=f.root.join("parent");fs::create_dir(&parent).unwrap();
+        let root=parent.join("installation");fs::create_dir(&root).unwrap();
+        provision_root(&root);
+        fs::write(root.join(".virtual-learn-owner.lock"),b"0").unwrap();
+        let owner=Owner::acquire(&root).unwrap();
+        assert!(fs::rename(&parent,f.root.join("renamed")).is_err());
+        drop(owner);
+        fs::rename(&parent,f.root.join("renamed")).unwrap();
     }
 }

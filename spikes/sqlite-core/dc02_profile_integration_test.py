@@ -99,5 +99,64 @@ class ProfileIntegration(unittest.TestCase):
             pass
 
 
+    def test_real_views_and_writes_under_hardened_factory(self):
+        for profile in runner.PROFILES:
+            for journal in runner.JOURNAL_MODES:
+                with self.subTest(profile=profile, journal=journal), tempfile.TemporaryDirectory() as directory:
+                    old_root = self.root
+                    self.root = Path(directory).resolve()
+                    try:
+                        path = self.build(profile, journal)
+                        factory = self.factory(profile, journal, path)
+                        with closing(sqlite3.connect(path)) as reference:
+                            views = reference.execute("SELECT name FROM sqlite_schema WHERE type='view' ORDER BY name").fetchall()
+                        self.assertTrue(views)
+                        policy = (b'p'*16, 1, 'fixture', b's'*16, '{"value":1}', b'd'*32, 1)
+                        asset = (b'a'*32, 12, 1)
+                        with factory.lease('writer') as db:
+                            db.execute('BEGIN IMMEDIATE')
+                            db.execute('INSERT INTO policy_versions VALUES (?,?,?,?,?,?,?)', policy)
+                            db.execute('INSERT INTO asset_objects VALUES (?,?,?)', asset)
+                            with self.assertRaises(sqlite3.IntegrityError):
+                                db.execute('INSERT INTO policy_versions VALUES (?,?,?,?,?,?,?)',
+                                           (b'q'*16, 1, 'fixture', b's'*16, 'invalid JSON', b'd'*32, 1))
+                            with self.assertRaisesRegex(sqlite3.IntegrityError, 'immutable asset'):
+                                db.execute('UPDATE asset_objects SET byte_size=13 WHERE sha256=?', (asset[0],))
+                            with self.assertRaises(sqlite3.IntegrityError):
+                                db.execute('INSERT INTO pack_asset_references VALUES (?,?,?)', (b'r'*16, asset[0], 'fixture'))
+                            db.execute('COMMIT')
+                        with factory.lease('reader') as db:
+                            self.assertEqual(db.execute('SELECT settings FROM policy_versions WHERE policy_id=?', (policy[0],)).fetchone(), (policy[4],))
+                            self.assertEqual(db.execute('SELECT byte_size FROM asset_objects WHERE sha256=?', (asset[0],)).fetchone(), (12,))
+                            with self.assertRaises(sqlite3.DatabaseError):
+                                db.execute('DELETE FROM asset_objects')
+                            for (name,) in views:
+                                # Names are sourced from the trusted schema, not user input.
+                                quoted = '"' + name.replace('"', '""') + '"'
+                                with self.subTest(view=name):
+                                    db.execute('SELECT * FROM ' + quoted + ' LIMIT 1').fetchall()
+                    finally:
+                        self.root = old_root
+
+    def test_upgraded_schema_and_existing_data_admitted(self):
+        for profile in runner.PROFILES:
+            with self.subTest(profile=profile), tempfile.TemporaryDirectory() as directory:
+                old_root = self.root
+                self.root = Path(directory).resolve()
+                try:
+                    path = self.build(profile, target=1)
+                    policy = (b'p'*16, 1, 'fixture', b's'*16, '{}', b'd'*32, 1)
+                    with closing(sqlite3.connect(path, autocommit=True)) as db:
+                        db.execute('INSERT INTO policy_versions VALUES (?,?,?,?,?,?,?)', policy)
+                    runner.migrate(path, profile, app_version='dc02-upgrade', journal_mode='delete',
+                                   backup_dir=self.root / 'backups')
+                    factory = self.factory(profile, 'delete', path)
+                    with factory.lease('reader') as db:
+                        self.assertEqual(db.execute('SELECT settings FROM policy_versions WHERE policy_id=?', (policy[0],)).fetchone(), ('{}',))
+                finally:
+                    self.root = old_root
+
+
+
 if __name__ == '__main__':
     unittest.main()

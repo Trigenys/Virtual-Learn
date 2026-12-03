@@ -39,9 +39,11 @@ def manifest(raw, platform):
     return m
 
 class Packs:
-    def __init__(self, db, cas, platform, verify_target):
+    def __init__(self, db, cas, platform, verify_target, *, verify_asset=None):
         check(callable(verify_target),'trusted target verifier required')
         self.db,self.cas,self.platform,self.verify_target=db,cas,platform,verify_target
+        check(verify_asset is None or callable(verify_asset),'invalid asset verifier')
+        self.verify_asset=verify_asset
 
     def closure(self, m):
         """Resolve exact already installed manifests, reject conflicting pack versions."""
@@ -58,7 +60,9 @@ class Packs:
         return found
 
     def verify_files(self, m):
-        for a in m['assets']: self.cas.verify(a['sha256'],a['size'])
+        for a in m['assets']:
+            path=self.cas.verify(a['sha256'],a['size'])
+            if self.verify_asset is not None: self.verify_asset(a,path)
 
     def stage(self, raw, now, fail=lambda:None):
         # Adapter verifies exact target bytes against separately provisioned trust.

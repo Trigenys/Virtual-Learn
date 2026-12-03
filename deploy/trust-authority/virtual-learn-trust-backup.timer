@@ -1,0 +1,8 @@
+[Unit]
+Description=Daily Virtual Learn authority backup
+[Timer]
+OnCalendar=*-*-* 02:15:00
+RandomizedDelaySec=15min
+Persistent=true
+[Install]
+WantedBy=timers.target

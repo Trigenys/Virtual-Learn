@@ -1,0 +1,14 @@
+[Unit]
+Description=Virtual Learn authority encrypted offsite backup
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/usr/bin/python3 %h/.local/lib/virtual-learn-trust/authority_backup.py --env-file %h/.config/virtual-learn-trust/backup.env
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=600
+NoNewPrivileges=true
+MemoryMax=256M
+MemorySwapMax=0
+CPUQuota=50%
+TasksMax=64

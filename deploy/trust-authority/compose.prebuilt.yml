@@ -1,0 +1,25 @@
+services:
+  authority:
+    image: "${VL_IMAGE:?qualified prebuilt image required}"
+    user: "${VL_UID:?required}:${VL_GID:?required}"
+    ports:
+      - "127.0.0.1:${VL_PORT:-8794}:8794"
+    volumes:
+      - "${VL_DATA:?required}/state:/data/state"
+      - "${VL_DATA:?required}/keys:/data/keys:ro"
+      - "${VL_DATA:?required}/acl.json:/data/acl.json:ro"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 384m
+    cpus: 0.75
+    pids_limit: 64
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD","python3","-c","import ssl,urllib.request; c=ssl.create_default_context(cafile='/data/keys/tls.crt'); assert urllib.request.urlopen('https://127.0.0.1:8794/health',context=c,timeout=3).status==200"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

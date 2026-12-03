@@ -24,6 +24,7 @@ class Connections:
         self.max_jobs, self.max_bytes, self.max_readers = max_jobs, max_bytes, max_readers
         self.cv, self.queue = Condition(), deque()
         self.jobs = self.bytes = self.readers = 0
+        self.completion_failures = 0
         self.accepting = True
         self.worker = Thread(target=self._run, name='sqlite-writer', daemon=False)
         self.worker.start()
@@ -35,8 +36,8 @@ class Connections:
         if not callable(operation) or type(size) is not int or size <= 0:
             raise ValueError('invalid operation or size')
         with self.cv:
-            if not self.accepting:
-                raise Closed('admission closed')
+            if not self.accepting or not self.worker.is_alive():
+                raise Closed('admission closed or writer unavailable')
             if self.jobs >= self.max_jobs or self.bytes + size > self.max_bytes:
                 raise Busy('writer capacity exceeded')
             future = Future()
@@ -70,18 +71,24 @@ class Connections:
                     self.cv.notify_all()
             # Completion outside the lock; callbacks must be nonblocking.
             if running:
-                if error is None:
-                    future.set_result(value)
-                else:
-                    future.set_exception(error)
+                try:
+                    if error is None:
+                        future.set_result(value)
+                    else:
+                        future.set_exception(error)
+                except BaseException:
+                    # Future completes before invoking callbacks. A callback
+                    # must not kill the worker and strand accepted operations.
+                    with self.cv:
+                        self.completion_failures += 1
             del operation, future, value, error
 
     @contextmanager
     def reader(self):
         """Call on a background worker; never hand a lease to another thread."""
         with self.cv:
-            if not self.accepting:
-                raise Closed('admission closed')
+            if not self.accepting or not self.worker.is_alive():
+                raise Closed('admission closed or writer unavailable')
             if self.readers >= self.max_readers:
                 raise Busy('reader capacity exceeded')
             self.readers += 1
@@ -96,7 +103,7 @@ class Connections:
     def snapshot(self):
         with self.cv:
             return dict(jobs=self.jobs, bytes=self.bytes, readers=self.readers,
-                        accepting=self.accepting)
+                        accepting=self.accepting, completion_failures=self.completion_failures)
 
     def close(self, timeout):
         """Stop admission, drain accepted jobs and readers; False means NOT quiescent."""
@@ -110,5 +117,5 @@ class Connections:
             self.cv.notify_all()
         self.worker.join(max(0, deadline - monotonic()))
         with self.cv:
-            return (not self.worker.is_alive() and self.cv.wait_for(
+            return (not self.worker.is_alive() and self.jobs == 0 and not self.queue and self.cv.wait_for(
                 lambda: self.readers == 0, timeout=max(0, deadline - monotonic())))

@@ -1,0 +1,8 @@
+{
+  "repository": "Trigenys/Virtual-Learn",
+  "reviewerIds": [
+    86088743
+  ],
+  "ciWorkflow": ".github/workflows/st06-qualification.yml",
+  "mergeDrivenImplementation": true
+}

@@ -1,5 +1,6 @@
 """Synthetic signed GLB admission through the existing guarded archive path."""
 import base64
+import io
 import hashlib
 import json
 import re
@@ -17,7 +18,7 @@ from local_cas import LocalCAS,StorageError
 from trusted_pack_session import TrustedPacks,TrustSession
 
 def fixtures():
-    return [model(), model(indices=(0,1,3)), b'not a GLB']
+    return [model(), model(indices=(0,1,3)), b'not a GLB', model(change=lambda d:d['asset'].update(generator='mislabel-fixture'))]
 
 def main():
     if sys.argv[1]=='fixtures':
@@ -65,10 +66,33 @@ def main():
     packs.glb_validator=validator
     reject(1,'reference rejected')
     reject(2,'GLB file bounds')
+    reject(3,'mislabeled GLB')
     assert calls==[hashlib.sha256(assets[1]).hexdigest()]
+    # Legacy raw asset ingestion may leave an unregistered CAS object, but
+    # direct signed staging cannot register it without the same media gate.
+    bad=assets[1]; bad_hash=hashlib.sha256(bad).hexdigest()
+    packs.put_asset(io.BytesIO(bad),bad_hash,len(bad))
+    try:packs.stage(manifests[1],metadata,1)
+    except StorageError as e:assert 'reference rejected' in str(e),str(e)
+    else:raise AssertionError('direct stage bypass')
+    assert db.execute('SELECT count(*) FROM installed_packs').fetchone()==(0,)
     release=import_one(0)
     assert import_one(0)==release
     assert db.execute('SELECT state FROM installed_packs').fetchall()==[('verified',)]
+    # A staged release cannot activate (even on retry) without the validator.
+    packs.glb_validator=None
+    try:packs.activate(release,metadata,2)
+    except StorageError as e:assert 'validator unavailable' in str(e),str(e)
+    else:raise AssertionError('activation bypass')
+    assert db.execute('SELECT state FROM installed_packs').fetchall()==[('verified',)]
+    packs.glb_validator=validator
+    packs.activate(release,metadata,2)
+    assert db.execute('SELECT state FROM installed_packs').fetchall()==[('active',)]
+    packs.glb_validator=None
+    try:packs.activate(release,metadata,3)
+    except StorageError as e:assert 'validator unavailable' in str(e),str(e)
+    else:raise AssertionError('active retry bypass')
+    assert db.execute('SELECT state FROM installed_packs').fetchall()==[('active',)]
     assert db.execute('PRAGMA integrity_check').fetchone()==('ok',)
     assert db.execute('PRAGMA foreign_key_check').fetchall()==[]
     assert cas.verify(hashlib.sha256(assets[0]).hexdigest(),len(assets[0])).read_bytes()==assets[0]

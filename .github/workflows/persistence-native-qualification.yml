@@ -1,0 +1,49 @@
+name: Persistence native candidate qualification
+on:
+  push:
+    branches: [qualify/persistence-native-20261203]
+    paths: ['.github/workflows/persistence-native-qualification.yml']
+permissions:
+  contents: read
+jobs:
+  qualify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: spikes/persistence-native
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 4822b678564e29ff8c2a214fc7b3193ccd859a90
+          persist-credentials: false
+      - name: Pin Rust and resolve laboratory dependencies
+        run: |
+          rustup toolchain install 1.96.1 --profile minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo +1.96.1 generate-lockfile
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Content Cargo.lock
+      - name: Rust test and release build
+        run: |
+          cargo +1.96.1 test --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo +1.96.1 build --release --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo +1.96.1 tree --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Foreign ABI calls
+        run: |
+          python abi_probe.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $dir = (Resolve-Path target/release).Path
+          $env:PATH = "$dir$([IO.Path]::PathSeparator)$env:PATH"
+          $env:LD_LIBRARY_PATH = $dir
+          dotnet --list-sdks
+          dotnet run --project interop/Interop.csproj --configuration Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -157,6 +157,33 @@ def kill_import(raw,index,phase):
 kill_import(mid,1,'before-commit')
 release=kill_import(top,2,'after-commit')
 assert len(staged_inventory())==2
+# Quarantine only selected real crash residues, retaining all evidence.
+from unittest.mock import patch
+residues=sorted(staged_inventory())
+before_quarantine=registry_snapshot()
+first,second=residues
+snap=packs.inspect_archive_residue(first)
+must_reject(lambda:packs.quarantine_archive_residue(first,'0'*64,'wrong-digest'))
+must_reject(lambda:packs.inspect_archive_residue('../packs.db'))
+assert first in staged_inventory()
+record=packs.quarantine_archive_residue(first,snap['sha256'],'archive-crash-first')
+assert record['inventory']==snap
+assert not (cas.staging/first).exists()
+assert (cas.staging/record['destination']).is_dir()
+assert json.loads((cas.staging/(record['destination']+'.json')).read_text())==record
+must_reject(lambda:packs.quarantine_archive_residue(first,snap['sha256'],'repeat'))
+snap2=packs.inspect_archive_residue(second)
+# An actual failure before rename must retain the source and durable intent.
+with patch('archive_quarantine.os.rename',side_effect=OSError('injected rename failure')):
+    must_reject(lambda:packs.quarantine_archive_residue(second,snap2['sha256'],'archive-crash-second'))
+assert second in staged_inventory()
+assert (cas.staging/('quarantine-'+second+'.json')).is_file()
+assert not (cas.staging/('quarantine-'+second)).exists()
+must_reject(lambda:packs.quarantine_archive_residue(second,snap2['sha256'],'blind-retry'))
+assert registry_snapshot()==before_quarantine
+assert cas.verify(h,5).read_bytes()==b'asset'
+assert db.execute("SELECT state FROM installed_packs WHERE release_id=?",(base_release,)).fetchone()==('active',)
+print('PASS archive residue quarantine, intent and failed rename',flush=True)
 assert db.execute('SELECT count(*) FROM installed_packs').fetchone()==(3,)
 assert db.execute('SELECT count(*) FROM asset_objects').fetchone()==(1,)
 assert db.execute('SELECT count(*) FROM pack_dependencies').fetchone()==(2,)

@@ -12,6 +12,25 @@ fn effective_uid()->u32 {
     unsafe { geteuid() }
 }
 
+
+#[cfg(unix)]
+fn validate_parents(root:&Path)->Result<()> {
+    use std::os::unix::fs::MetadataExt;
+    let uid=effective_uid();
+    let mut child=root;
+    for parent in root.ancestors().skip(1) {
+        if parent.as_os_str().is_empty(){continue}
+        let p=safe_metadata(parent)?;
+        let c=safe_metadata(child)?;
+        // Trust only root/current UID. Sticky shared directories (e.g. /tmp)
+        // protect entries owned by root/current UID from other unprivileged UIDs.
+        if !p.is_dir()||!(p.uid()==0||p.uid()==uid)||!(c.uid()==0||c.uid()==uid)
+            || (p.mode()&0o022!=0 && p.mode()&0o1000==0) {return Err(RuntimeError::Security)}
+        child=parent;
+    }
+    Ok(())
+}
+
 const MARKER:&str=".virtual-learn-owner.lock";
 #[derive(Debug,PartialEq,Eq)]
 pub(crate) enum RuntimeError { Busy, Closed, Invalid, Path, Lock, Security, Admission, Deadline, Sql, Unfinished, Write(WriteError) }
@@ -29,11 +48,13 @@ fn safe_metadata(path:&Path)->Result<fs::Metadata>{
 }
 
 /// Trusted, pre-provisioned installation only; no creation or deletion of marker.
-pub(crate) struct Owner { _file:File, #[cfg(windows)] _root:File }
+pub(crate) struct Owner { _file:File, #[cfg(windows)] _root:File, #[cfg(windows)] _parents:Vec<File> }
 impl Owner {
     pub(crate) fn acquire(root:&Path)->Result<Self>{
         if !root.is_absolute(){return Err(RuntimeError::Path)}
         for p in root.ancestors(){if !p.as_os_str().is_empty(){safe_metadata(p)?;}}
+        #[cfg(unix)] validate_parents(root)?;
+        #[cfg(windows)] let parents=crate::windows_security::pin_parents(root)?;
         let root_meta=safe_metadata(root)?;
         if !root_meta.is_dir(){return Err(RuntimeError::Path)}
         #[cfg(windows)] let root_handle=crate::windows_security::pin_root(root)?;
@@ -63,7 +84,7 @@ impl Owner {
                 ||after.ino()!=held.ino()||held.nlink()!=1||held.uid()!=effective_uid()||held.mode()&0o077!=0{return Err(RuntimeError::Path)}
         }
         #[cfg(windows)] crate::windows_security::check_marker(&root_handle,&file,&marker)?;
-        Ok(Self{_file:file,#[cfg(windows)] _root:root_handle})
+        Ok(Self{_file:file,#[cfg(windows)] _root:root_handle,#[cfg(windows)] _parents:parents})
     }
 }
 struct ReaderPermit<'a>(&'a AtomicUsize);
@@ -330,5 +351,20 @@ with open(sys.argv[1],'r+b') as f:
         let stats=rt.stats();assert_eq!(stats.completed,140);assert_eq!(stats.samples.len(),128);
         assert_eq!(stats.pending,0);assert_eq!(stats.bytes,0);
         assert!(rt.close(WAIT));
+    }
+
+    #[cfg(unix)]
+    #[test]fn untrusted_writable_parent_refused(){
+        use std::os::unix::fs::PermissionsExt;
+        let f=Fixture::new();
+        let root=f.root.join("installation");
+        fs::create_dir(&root).unwrap();
+        fs::set_permissions(&root,fs::Permissions::from_mode(0o700)).unwrap();
+        let marker=root.join(MARKER);fs::write(&marker,b"0").unwrap();
+        fs::set_permissions(marker,fs::Permissions::from_mode(0o600)).unwrap();
+        fs::set_permissions(&f.root,fs::Permissions::from_mode(0o777)).unwrap();
+        assert!(matches!(Owner::acquire(&root),Err(RuntimeError::Security)));
+        fs::set_permissions(&f.root,fs::Permissions::from_mode(0o1777)).unwrap();
+        drop(Owner::acquire(&root).unwrap());
     }
 }

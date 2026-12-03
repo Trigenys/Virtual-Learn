@@ -5,6 +5,12 @@ on:
     branches: [feat/mpd-v3-2-persistence-core]
     paths: ['.github/workflows/st06-qualification.yml', 'spikes/tuf-offline/**', 'spikes/sqlite-core/**', 'deploy/trust-authority/**']
   workflow_dispatch:
+    inputs:
+      authority_release:
+        description: 'Qualify and package the prebuilt authority image (no production deployment)'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -117,14 +123,14 @@ jobs:
           python deploy/trust-authority/test_authority_backup.py -v
           python deploy/trust-authority/test_shared_storage_backup.py -v
       - name: Checkout exact deployed authority baseline for upgrade qualification
-        if: matrix.os == 'ubuntu-latest' && !cancelled() && contains(github.event.head_commit.message || '', 'ops-full(st06):')
+        if: matrix.os == 'ubuntu-latest' && !cancelled() && (contains(github.event.head_commit.message || '', 'ops-full(st06):') || (github.event_name == 'workflow_dispatch' && inputs.authority_release == true))
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           ref: fa75c4734c46863fec3a470b33bc534b1a373a08
           path: .st06-baseline
           persist-credentials: false
       - name: Private authority deployment configuration smoke
-        if: matrix.os == 'ubuntu-latest' && !cancelled() && (contains(github.event.head_commit.message || '', 'deploy(st06):') || contains(github.event.head_commit.message || '', 'ops-full(st06):'))
+        if: matrix.os == 'ubuntu-latest' && !cancelled() && (contains(github.event.head_commit.message || '', 'deploy(st06):') || (contains(github.event.head_commit.message || '', 'ops-full(st06):') || (github.event_name == 'workflow_dispatch' && inputs.authority_release == true)))
         run: |
           bash -n deploy/trust-authority/apply-private.sh
           export VL_UID="$(id -u)" VL_GID="$(id -g)" VL_DATA="$HOME/.local/share/virtual-learn-trust" VL_PORT=8797
@@ -159,7 +165,7 @@ jobs:
           cat npm-audit.json
           exit "$audit_status"
       - name: Package the qualified prebuilt authority image (no VPS build)
-        if: matrix.os == 'ubuntu-latest' && success() && contains(github.event.head_commit.message || '', 'ops-full(st06):')
+        if: matrix.os == 'ubuntu-latest' && success() && (contains(github.event.head_commit.message || '', 'ops-full(st06):') || (github.event_name == 'workflow_dispatch' && inputs.authority_release == true))
         run: |
           bash -n deploy/trust-authority/vps-ops.sh
           mkdir -p .st06-release
@@ -180,7 +186,7 @@ jobs:
           (p/"release.json").write_text(json.dumps({"schema":1,"revision":rev,"run_id":os.environ["GITHUB_RUN_ID"],"image":image,"image_id":info["Id"],"bytes_unpacked":info["Size"],"files":hashes},sort_keys=True)+"\n")
           PY
       - name: Qualify read-only audit and IaC plan against isolated live authority
-        if: matrix.os == 'ubuntu-latest' && success() && contains(github.event.head_commit.message || '', 'ops-full(st06):')
+        if: matrix.os == 'ubuntu-latest' && success() && (contains(github.event.head_commit.message || '', 'ops-full(st06):') || (github.event_name == 'workflow_dispatch' && inputs.authority_release == true))
         run: |
           export VL_DATA="$HOME/.local/share/virtual-learn-trust" VL_PORT=8797 VL_UID="$(id -u)" VL_GID="$(id -g)"
           before=$(sha256sum "$VL_DATA/keys/checkpoint.pub" "$VL_DATA/keys/time.pub" "$VL_DATA/acl.json" "$VL_DATA/compose.env")
@@ -199,7 +205,7 @@ jobs:
           test "$cid" = "$(docker compose --project-name virtual-learn-trust --env-file "$VL_DATA/compose.env" -f deploy/trust-authority/compose.yml ps -q authority)"
           echo ST06_IAC_PLAN_VERIFIED
       - name: Upload private authority release archive
-        if: matrix.os == 'ubuntu-latest' && success() && contains(github.event.head_commit.message || '', 'ops-full(st06):')
+        if: matrix.os == 'ubuntu-latest' && success() && (contains(github.event.head_commit.message || '', 'ops-full(st06):') || (github.event_name == 'workflow_dispatch' && inputs.authority_release == true))
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: st06-authority-release
@@ -208,7 +214,7 @@ jobs:
           retention-days: 7
           if-no-files-found: error
       - name: Cleanup isolated authority on CI only
-        if: matrix.os == 'ubuntu-latest' && always() && (contains(github.event.head_commit.message || '', 'deploy(st06):') || contains(github.event.head_commit.message || '', 'ops-full(st06):'))
+        if: matrix.os == 'ubuntu-latest' && always() && (contains(github.event.head_commit.message || '', 'deploy(st06):') || (contains(github.event.head_commit.message || '', 'ops-full(st06):') || (github.event_name == 'workflow_dispatch' && inputs.authority_release == true)))
         run: |
           export VL_DATA="$HOME/.local/share/virtual-learn-trust" VL_PORT=8797 VL_UID="$(id -u)" VL_GID="$(id -g)"
           if test -f "$VL_DATA/compose.env"; then docker compose --project-name virtual-learn-trust --env-file "$VL_DATA/compose.env" -f deploy/trust-authority/compose.yml down; fi

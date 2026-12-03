@@ -20,7 +20,7 @@ struct Shared { state: Mutex<State>, cv: Condvar }
 pub(crate) struct Ticket<T>(Receiver<Result<T>>);
 impl<T> Ticket<T> {
     /// Timeout is not cancellation; a submitted job may have committed.
-    pub(crate) fn wait(self, timeout: Duration) -> Result<T> {
+    pub(crate) fn wait(&self, timeout: Duration) -> Result<T> {
         self.0.recv_timeout(timeout).map_err(|e|match e {
             mpsc::RecvTimeoutError::Timeout=>WriteError::WaitTimeout,
             mpsc::RecvTimeoutError::Disconnected=>WriteError::Disconnected,
@@ -51,7 +51,8 @@ impl Writer {
                     let mut s=worker_shared.state.lock().unwrap();
                     s.jobs-=1; s.bytes-=bytes; worker_shared.cv.notify_all();
                 }
-                completion();
+                // A disconnected receiver may drop a trusted result here.
+                let _ = catch_unwind(AssertUnwindSafe(completion));
             }
         }).map_err(|_|WriteError::Closed)?;
         Ok(Self{shared,worker:Some(worker),max_jobs,max_bytes,max_age})
@@ -59,9 +60,18 @@ impl Writer {
     /// Size is the trusted declared retained payload, not measured RSS or disk reservation.
     pub(crate) fn submit<T,F>(&self, bytes:usize, op:F)->Result<Ticket<T>>
     where T:Send+'static, F:FnOnce(&Connection)->rusqlite::Result<T>+Send+'static {
+        self.enqueue(bytes,false,op)
+    }
+    pub(crate) fn submit_idle<T,F>(&self, op:F)->Result<Ticket<T>>
+    where T:Send+'static, F:FnOnce(&Connection)->rusqlite::Result<T>+Send+'static {
+        self.enqueue(1,true,op)
+    }
+    fn enqueue<T,F>(&self,bytes:usize,idle_only:bool,op:F)->Result<Ticket<T>>
+    where T:Send+'static, F:FnOnce(&Connection)->rusqlite::Result<T>+Send+'static {
         if bytes==0 { return Err(WriteError::InvalidSize); }
         let mut s=self.shared.state.lock().unwrap();
         if !s.accepting || self.worker.as_ref().is_none_or(|w|w.is_finished()) { return Err(WriteError::Closed); }
+        if idle_only && s.jobs!=0 { return Err(WriteError::Busy); }
         if s.jobs>=self.max_jobs || bytes>self.max_bytes.saturating_sub(s.bytes) { return Err(WriteError::Busy); }
         let (tx,rx)=mpsc::channel();
         let accepted=Instant::now();

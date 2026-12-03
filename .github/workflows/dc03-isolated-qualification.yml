@@ -1,0 +1,50 @@
+name: DC-03 isolated cross-platform qualification
+on:
+  push:
+    branches: [qualify/dc03-db06-20261203]
+    paths: ['.github/workflows/dc03-isolated-qualification.yml']
+permissions:
+  contents: read
+jobs:
+  integration:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: '3.13.18'
+          - os: windows-latest
+            python: '3.13.17'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 79d4a8cbeb5468d4c22ff7516e07766563fc9b6d
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: c9a16a03d26fddfc43736dc021069a18f5ff82cd
+          path: .db06-reference
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Record versions and run DC-03 regression
+        shell: pwsh
+        run: |
+          git rev-parse HEAD
+          git -C .db06-reference rev-parse HEAD
+          python -c "import sys,sqlite3; print(sys.version); print(sqlite3.sqlite_version)"
+          python -B -m unittest discover -s spikes/sqlite-core -p 'test_dc03*.py' -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Actual DB-06 profiles
+        if: always() && !cancelled()
+        shell: pwsh
+        run: |
+          $sep = [IO.Path]::PathSeparator
+          $env:PYTHONPATH = "$PWD/.db06-reference/spikes/sqlite-core$sep$PWD/spikes/sqlite-core"
+          python -B -P -c "import migration_runner,profile_schema; print(migration_runner.__file__,profile_schema.__file__); assert hasattr(profile_schema,'compose')"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B -P spikes/sqlite-core/dc03_real_integration_test.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

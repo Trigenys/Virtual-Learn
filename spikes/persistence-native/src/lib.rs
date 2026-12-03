@@ -1,10 +1,13 @@
 //! Narrow feasibility probe, not the production persistence runtime.
 use rusqlite::{Connection, params};
 use std::panic::catch_unwind;
+use std::ffi::CStr;
+
+mod admission;
 
 const SOURCE: &str = "2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76";
 
-fn configure(db: &Connection, option: i32, expected: bool) -> Result<(), i32> {
+pub(crate) fn configure(db: &Connection, option: i32, expected: bool) -> Result<(), i32> {
     let mut actual = -1;
     // SAFETY: db owns a valid SQLite handle throughout this call, config
     // options used below take an int and pointer to a writable int.
@@ -17,10 +20,18 @@ fn configure(db: &Connection, option: i32, expected: bool) -> Result<(), i32> {
     Ok(())
 }
 
+pub(crate) fn verify_native() -> Result<(), i32> {
+    // SAFETY: SQLite exposes process-lifetime static NUL-terminated strings.
+    let id = unsafe { CStr::from_ptr(libsqlite3_sys::sqlite3_sourceid()) };
+    if rusqlite::version_number() != 3_054_001 || id.to_bytes() != SOURCE.as_bytes()
+        || unsafe { libsqlite3_sys::sqlite3_threadsafe() } == 0 { return Err(1); }
+    Ok(())
+}
+
 pub fn probe(value: i64) -> Result<(), i32> {
     // All operations are on a disposable in-memory database. No user path,
     // handles, SQL strings, allocations or pointers cross the external ABI.
-    if rusqlite::version_number() != 3_054_001 { return Err(1); }
+    verify_native()?;
     let db = Connection::open_in_memory().map_err(|_| 2)?;
     let source: String = db.query_row("SELECT sqlite_source_id()", [], |r| r.get(0)).map_err(|_| 2)?;
     if source != SOURCE { return Err(1); }

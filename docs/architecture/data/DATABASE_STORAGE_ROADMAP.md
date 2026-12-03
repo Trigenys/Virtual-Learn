@@ -282,6 +282,7 @@ Preuve finale : 179 SQL/CAS + 44 TUF/intégration + 4 concurrence = 227/227 sur 
 
 **DB-05 — complément (2026-12-03).** Le blocage « 015 au manifeste » est levé : [PR #60](https://github.com/Trigenys/Virtual-Learn/pull/60), commit 0dfc3ed, applique 015 comme migration v9, après 008. A et S suppriment les deux index préfixes ; T reçoit les index de recherche par élève. Écart : le banc de #64 compose A avec 008, alors que le runner n'applique 008 qu'à T. Tests DB-06 : 24/24.
 
+**DB-05 / DT-05 — écarts tranchés (2026-12-03).** [D-030](../../DECISIONS.md) : (1) charge nominale ACK = 20 soumissions simultanées au plus (p95 mesuré 1,23 s), la rafale de 40 postes garde sa cible ≤ 10 s (3,38 s mesuré) ; (2) P-03 aligné sur le contrat v2 : texte ≤ 262 144 octets, parties lourdes dans le CAS ; (3) FK déclarées seulement dans les profils qui contiennent la table parente, comme le fait déjà la composition du runner DB-06. Décision du porteur, confirmation de la cofondatrice attendue (D-027). Reste à mesurer sur le PC cible.
 
 ## ST-06 — preuves opérationnelles et matérielles du 2026-12-03
 

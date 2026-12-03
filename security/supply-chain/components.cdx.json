@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:0c170e38-82f9-5282-8f5b-d764844c4026",
+  "serialNumber": "urn:uuid:d720f9de-b65c-53c4-84c2-7fc556737248",
   "version": 1,
   "metadata": {
     "component": {
@@ -226,6 +226,30 @@
         {
           "name": "trigenys:kind",
           "value": "os-package"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "impact-analysis-workflow",
+      "name": "EagleFox31/appfactory-project-automation",
+      "version": "db234f62338dc44a520e214b5e713573c012895a",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": ".github/workflows/dt01-sql-regression.yml"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "action"
+        },
+        {
+          "name": "trigenys:pin",
+          "value": "db234f62338dc44a520e214b5e713573c012895a"
+        },
+        {
+          "name": "trigenys:no-advisory-source",
+          "value": "internal reusable workflow (reusable-impact-analysis.yml), pinned by reviewed SHA; covered by its own repository review, not by public advisory databases"
         }
       ]
     },

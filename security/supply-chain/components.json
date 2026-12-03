@@ -198,6 +198,15 @@
       "source": ".github/workflows/project-automation.yml"
     },
     {
+      "id": "impact-analysis-workflow",
+      "name": "EagleFox31/appfactory-project-automation",
+      "version": "db234f62338dc44a520e214b5e713573c012895a",
+      "kind": "action",
+      "pin": "db234f62338dc44a520e214b5e713573c012895a",
+      "noAdvisorySource": "internal reusable workflow (reusable-impact-analysis.yml), pinned by reviewed SHA; covered by its own repository review, not by public advisory databases",
+      "source": ".github/workflows/dt01-sql-regression.yml"
+    },
+    {
       "id": "project-reconciliation-merge",
       "name": "EagleFox31/appfactory-project-automation",
       "version": "e8a83cbfd30d8477d210b6cdcb92c46e168fd6d9",

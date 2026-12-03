@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:6bd527bd-30d4-5be0-93a9-ab00db40ead7",
+  "serialNumber": "urn:uuid:0c170e38-82f9-5282-8f5b-d764844c4026",
   "version": 1,
   "metadata": {
     "component": {
@@ -250,7 +250,7 @@
       "type": "application",
       "bom-ref": "project-automation-workflow",
       "name": "EagleFox31/appfactory-project-automation",
-      "version": "14d51168311c25f41d89df370c5e2ad2d5f42e83",
+      "version": "7c8675e1f01e8db6fc20c3461f660a13e334672c",
       "properties": [
         {
           "name": "trigenys:source",
@@ -262,7 +262,55 @@
         },
         {
           "name": "trigenys:pin",
-          "value": "14d51168311c25f41d89df370c5e2ad2d5f42e83"
+          "value": "7c8675e1f01e8db6fc20c3461f660a13e334672c"
+        },
+        {
+          "name": "trigenys:no-advisory-source",
+          "value": "internal reusable workflow, pinned by reviewed SHA; covered by its own repository review, not by public advisory databases"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "project-reconciliation-merge",
+      "name": "EagleFox31/appfactory-project-automation",
+      "version": "e8a83cbfd30d8477d210b6cdcb92c46e168fd6d9",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": ".github/workflows/project-automation.yml"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "action"
+        },
+        {
+          "name": "trigenys:pin",
+          "value": "e8a83cbfd30d8477d210b6cdcb92c46e168fd6d9"
+        },
+        {
+          "name": "trigenys:no-advisory-source",
+          "value": "internal reusable workflow, pinned by reviewed SHA; covered by its own repository review, not by public advisory databases"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "project-reconciliation-report",
+      "name": "EagleFox31/appfactory-project-automation",
+      "version": "bccd7a3a89e00133bdee60a983b99e8f5763c4f6",
+      "properties": [
+        {
+          "name": "trigenys:source",
+          "value": ".github/workflows/project-automation.yml"
+        },
+        {
+          "name": "trigenys:kind",
+          "value": "action"
+        },
+        {
+          "name": "trigenys:pin",
+          "value": "bccd7a3a89e00133bdee60a983b99e8f5763c4f6"
         },
         {
           "name": "trigenys:no-advisory-source",

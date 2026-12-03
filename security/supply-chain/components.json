@@ -171,15 +171,6 @@
       "source": ".github/workflows/st06-qualification.yml"
     },
     {
-      "id": "project-automation-workflow",
-      "name": "EagleFox31/appfactory-project-automation",
-      "version": "14d51168311c25f41d89df370c5e2ad2d5f42e83",
-      "kind": "action",
-      "pin": "14d51168311c25f41d89df370c5e2ad2d5f42e83",
-      "noAdvisorySource": "internal reusable workflow, pinned by reviewed SHA; covered by its own repository review, not by public advisory databases",
-      "source": ".github/workflows/project-automation.yml"
-    },
-    {
       "id": "appfactory-component-watch-workflow",
       "name": "Trigenys/appfactory",
       "version": "0b467bcec86648b60380796534e8dda56bee67fb",
@@ -187,6 +178,33 @@
       "pin": "0b467bcec86648b60380796534e8dda56bee67fb",
       "noAdvisorySource": "internal reusable workflow (reusable-component-watch.yml), pinned by reviewed SHA; covered by its own repository review",
       "source": ".github/workflows/sr03-cve-watch.yml"
+    },
+    {
+      "id": "project-automation-workflow",
+      "name": "EagleFox31/appfactory-project-automation",
+      "version": "7c8675e1f01e8db6fc20c3461f660a13e334672c",
+      "kind": "action",
+      "pin": "7c8675e1f01e8db6fc20c3461f660a13e334672c",
+      "noAdvisorySource": "internal reusable workflow, pinned by reviewed SHA; covered by its own repository review, not by public advisory databases",
+      "source": ".github/workflows/project-automation.yml"
+    },
+    {
+      "id": "project-reconciliation-report",
+      "name": "EagleFox31/appfactory-project-automation",
+      "version": "bccd7a3a89e00133bdee60a983b99e8f5763c4f6",
+      "kind": "action",
+      "pin": "bccd7a3a89e00133bdee60a983b99e8f5763c4f6",
+      "noAdvisorySource": "internal reusable workflow, pinned by reviewed SHA; covered by its own repository review, not by public advisory databases",
+      "source": ".github/workflows/project-automation.yml"
+    },
+    {
+      "id": "project-reconciliation-merge",
+      "name": "EagleFox31/appfactory-project-automation",
+      "version": "e8a83cbfd30d8477d210b6cdcb92c46e168fd6d9",
+      "kind": "action",
+      "pin": "e8a83cbfd30d8477d210b6cdcb92c46e168fd6d9",
+      "noAdvisorySource": "internal reusable workflow, pinned by reviewed SHA; covered by its own repository review, not by public advisory databases",
+      "source": ".github/workflows/project-automation.yml"
     }
   ]
 }

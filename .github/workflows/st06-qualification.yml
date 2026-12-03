@@ -20,12 +20,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  security-evidence:
+    uses: ./.github/workflows/sr03-cve-watch.yml
+    secrets:
+      NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+
   qualification:
     name: ST-06 / ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON((contains(github.event.head_commit.message || '', 'tpm(st06):') || contains(github.event.head_commit.message || '', 'attest(st06):') || contains(github.event.head_commit.message || '', 'deploy(st06):')) && '["ubuntu-latest"]' || '["ubuntu-latest","windows-latest"]') }}
+        os: ${{ fromJSON((github.ref != 'refs/heads/main' && (contains(github.event.head_commit.message || '', 'tpm(st06):') || contains(github.event.head_commit.message || '', 'attest(st06):') || contains(github.event.head_commit.message || '', 'deploy(st06):'))) && '["ubuntu-latest"]' || '["ubuntu-latest","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     defaults:

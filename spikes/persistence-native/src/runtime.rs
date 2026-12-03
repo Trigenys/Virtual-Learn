@@ -1,5 +1,5 @@
 //! DC-03 Rust candidate: ownership, bounded readers, deadline and passive checkpoint.
-use crate::{admission::{Factory, Role, Journal},scheduler::{Writer, Ticket, WriteError}};
+use crate::{admission::{Factory, Role, Journal},scheduler::{Writer, Ticket, WriteError, Stats},pressure::{Policy,Pressure}};
 use rusqlite::Connection;
 use libsqlite3_sys as sys;
 use std::{fs::{self, File, OpenOptions, TryLockError},path::Path,
@@ -28,8 +28,7 @@ fn safe_metadata(path:&Path)->Result<fs::Metadata>{
     Ok(m)
 }
 
-/// Trusted, pre-provisioned installation only. Windows ACL and volume admission
-/// are separate unresolved gates; no creation, replacement or deletion of marker.
+/// Trusted, pre-provisioned installation only; no creation or deletion of marker.
 pub(crate) struct Owner { _file:File, #[cfg(windows)] _root:File }
 impl Owner {
     pub(crate) fn acquire(root:&Path)->Result<Self>{
@@ -92,20 +91,51 @@ pub(crate) enum Checkpoint { NotWal, Unavailable, Frames{busy:bool,log:i32,copie
 pub(crate) struct Runtime {
     // Drop order matters: writer drains before owner is released.
     writer:Writer, owner:Option<Owner>, factory:Factory,
-    readers:AtomicUsize, max_readers:usize, read_budget:Duration, accepting:bool,
+    readers:AtomicUsize, max_readers:usize, read_budget:Duration, accepting:bool, pressure:Policy,
 }
 impl Runtime{
     pub(crate) fn new(factory:Factory,max_jobs:usize,max_bytes:usize,max_age:Duration,
         max_readers:usize,read_budget:Duration)->Result<Self>{
+        // Candidate defaults only; not a ratified product quota.
+        let policy=Policy::new(16*1024*1024,32*1024*1024,Duration::from_secs(30))?;
+        Self::with_policy(factory,max_jobs,max_bytes,max_age,max_readers,read_budget,policy)
+    }
+    pub(crate) fn with_policy(factory:Factory,max_jobs:usize,max_bytes:usize,max_age:Duration,
+        max_readers:usize,read_budget:Duration,pressure:Policy)->Result<Self>{
         if max_readers==0||read_budget.is_zero(){return Err(RuntimeError::Invalid)}
         let owner=Owner::acquire(&factory.installation.root)?;
         let writer=Writer::new(factory.clone(),max_jobs,max_bytes,max_age)?;
-        Ok(Self{writer,owner:Some(owner),factory,readers:AtomicUsize::new(0),max_readers,read_budget,accepting:true})
+        Ok(Self{writer,owner:Some(owner),factory,readers:AtomicUsize::new(0),max_readers,read_budget,accepting:true,pressure})
     }
     pub(crate) fn submit<T,F>(&self,bytes:usize,op:F)->Result<Ticket<T>>
     where T:Send+'static,F:FnOnce(&Connection)->rusqlite::Result<T>+Send+'static{
         if !self.accepting{return Err(RuntimeError::Closed)}
-        Ok(self.writer.submit(bytes,op)?)
+        self.submit_estimated(bytes,u64::try_from(bytes).map_err(|_|RuntimeError::Invalid)?,op)
+    }
+    pub(crate) fn submit_estimated<T,F>(&self,bytes:usize,estimated_growth:u64,op:F)->Result<Ticket<T>>
+    where T:Send+'static,F:FnOnce(&Connection)->rusqlite::Result<T>+Send+'static{
+        if !self.accepting{return Err(RuntimeError::Closed)}
+        let pressure=self.pressure.clone();
+        Ok(self.writer.submit_guarded(bytes,move|factory|{
+            let path=factory.installation.path().map_err(|_|WriteError::Admission)?;
+            pressure.admit(&path,estimated_growth)
+        },op)?)
+    }
+    pub(crate) fn stats(&self)->Stats{self.writer.stats()}
+    pub(crate) fn pressure(&self)->Result<Pressure>{
+        let path=self.factory.installation.path().map_err(|_|RuntimeError::Path)?;
+        Ok(self.pressure.snapshot(&path)?)
+    }
+    pub(crate) fn maintenance_tick(&self)->Result<Option<Ticket<Checkpoint>>>{
+        if !self.accepting{return Err(RuntimeError::Closed)}
+        if !matches!(self.factory.installation.journal,Journal::Wal){return Ok(None)}
+        let path=self.factory.installation.path().map_err(|_|RuntimeError::Path)?;
+        if !self.pressure.due(&path)?{return Ok(None)}
+        match self.checkpoint(){
+            Ok(ticket)=>Ok(Some(ticket)),
+            Err(RuntimeError::Write(WriteError::Busy))=>Ok(None),
+            Err(e)=>Err(e)
+        }
     }
     pub(crate) fn read<T,F>(&self,op:F)->Result<T> where T:'static,F:FnOnce(&Connection)->rusqlite::Result<T>{
         if !self.accepting{return Err(RuntimeError::Closed)}

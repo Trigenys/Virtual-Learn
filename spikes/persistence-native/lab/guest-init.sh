@@ -33,6 +33,7 @@ export VL_VM_ROOT=/work VL_VM_LAB=1
 phase=invalid
 VL_VM_JOURNAL=invalid
 VL_VM_BOUNDARY=invalid
+VL_VM_PROFILE=synthetic
 for arg in $(cat /proc/cmdline); do
     case "$arg" in
       vl.phase=seed) phase=seed;;
@@ -44,14 +45,18 @@ for arg in $(cat /proc/cmdline); do
       vl.journal=delete) VL_VM_JOURNAL=delete;;
       vl.boundary=before) VL_VM_BOUNDARY=before;;
       vl.boundary=after) VL_VM_BOUNDARY=after;;
+      vl.profile=A) VL_VM_PROFILE=A;;
+      vl.profile=S) VL_VM_PROFILE=S;;
+      vl.profile=T) VL_VM_PROFILE=T;;
+      vl.profile=synthetic) VL_VM_PROFILE=synthetic;;
     esac
 done
-export VL_VM_JOURNAL VL_VM_BOUNDARY
+export VL_VM_JOURNAL VL_VM_BOUNDARY VL_VM_PROFILE
 [ "$phase" != invalid ] && [ "$VL_VM_JOURNAL" != invalid ] && [ "$VL_VM_BOUNDARY" != invalid ]
 [ "$(grep -c '^processor' /proc/cpuinfo)" -eq 2 ]
 mem=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)
 [ "$mem" -ge 3500000 ] && [ "$mem" -le 4194304 ]
-echo "VL_VM_PROFILE phase=$phase journal=$VL_VM_JOURNAL boundary=$VL_VM_BOUNDARY expected_uid=1000"
+echo "VL_VM_PROFILE phase=$phase journal=$VL_VM_JOURNAL boundary=$VL_VM_BOUNDARY profile=$VL_VM_PROFILE expected_uid=1000"
 grep MemTotal /proc/meminfo
 grep -c '^processor' /proc/cpuinfo
 uname -a
@@ -83,8 +88,14 @@ if [ "$phase" = eio ]; then
         echo VL_VM_EIO_BOUNDARY_READY
     ) &
 fi
+# The selected tests and profile are fixed enumerations, not free-form commands.
+testname="vm_lab::$phase"
+if [ "$VL_VM_PROFILE" != synthetic ]; then
+    [ "$phase" != seed ]
+    testname="vm_lab::db06_lab::$phase"
+fi
 # su starts a non-root workload; variables supplied explicitly in fixed command.
-if su vl -s /bin/sh -c "export VL_VM_ROOT=/work VL_VM_LAB=1 VL_VM_JOURNAL=$VL_VM_JOURNAL VL_VM_BOUNDARY=$VL_VM_BOUNDARY; /bin/vl-tests --exact vm_lab::$phase --ignored --nocapture"; then
+if su vl -s /bin/sh -c "export VL_VM_ROOT=/work VL_VM_LAB=1 VL_VM_JOURNAL=$VL_VM_JOURNAL VL_VM_BOUNDARY=$VL_VM_BOUNDARY VL_VM_PROFILE=$VL_VM_PROFILE; /bin/vl-tests --exact $testname --ignored --nocapture"; then
     [ "$phase" = recover ] || [ "$phase" = enospc ] || [ "$phase" = corruption ]
     sync
     umount /work

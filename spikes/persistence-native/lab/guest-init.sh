@@ -20,22 +20,28 @@ chmod 700 /work
 export VL_VM_ROOT=/work VL_VM_LAB=1
 phase=invalid
 VL_VM_JOURNAL=invalid
+VL_VM_BOUNDARY=invalid
 for arg in $(cat /proc/cmdline); do
     case "$arg" in
       vl.phase=seed) phase=seed;;
       vl.phase=recover) phase=recover;;
       vl.journal=wal) VL_VM_JOURNAL=wal;;
       vl.journal=delete) VL_VM_JOURNAL=delete;;
+      vl.boundary=before) VL_VM_BOUNDARY=before;;
+      vl.boundary=after) VL_VM_BOUNDARY=after;;
     esac
 done
-export VL_VM_JOURNAL
-[ "$phase" != invalid ] && [ "$VL_VM_JOURNAL" != invalid ]
-echo "VL_VM_PROFILE phase=$phase journal=$VL_VM_JOURNAL uid=1000"
+export VL_VM_JOURNAL VL_VM_BOUNDARY
+[ "$phase" != invalid ] && [ "$VL_VM_JOURNAL" != invalid ] && [ "$VL_VM_BOUNDARY" != invalid ]
+[ "$(grep -c '^processor' /proc/cpuinfo)" -eq 2 ]
+mem=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)
+[ "$mem" -ge 3500000 ] && [ "$mem" -le 4194304 ]
+echo "VL_VM_PROFILE phase=$phase journal=$VL_VM_JOURNAL boundary=$VL_VM_BOUNDARY expected_uid=1000"
 grep MemTotal /proc/meminfo
 grep -c '^processor' /proc/cpuinfo
 uname -a
 # su starts a non-root workload; variables supplied explicitly in fixed command.
-if su vl -s /bin/sh -c "export VL_VM_ROOT=/work VL_VM_LAB=1 VL_VM_JOURNAL=$VL_VM_JOURNAL; /bin/vl-tests --exact vm_lab::$phase --ignored --nocapture"; then
+if su vl -s /bin/sh -c "export VL_VM_ROOT=/work VL_VM_LAB=1 VL_VM_JOURNAL=$VL_VM_JOURNAL VL_VM_BOUNDARY=$VL_VM_BOUNDARY; /bin/vl-tests --exact vm_lab::$phase --ignored --nocapture"; then
     [ "$phase" = recover ]
     sync
     umount /work

@@ -101,3 +101,6 @@ TholosVault #39/#74/#77/#82/#84 merged; #82 7/7 checks including real Python/Rus
 ## Differential staging pilot (2026-12-04)
 
 PR #96 merged at 86e4d8a after 15/15 checks on cc82b7f; native signed fixture actually passed on both OS ([run 47300668255](https://github.com/Trigenys/Virtual-Learn/actions/runs/47300668255)). New [differential protocol](ST07_DIFFERENTIAL_PROTOCOL.md) and executable four-corpus pilot reuse both staging adapters; paired order, raw observations, provenance and exact output verification. First CI pending. No TUF/CAS/SQL timing, no global RSS or disk peak claim, no production format decision. No new dependency. ST-07 remains partial.
+
+## Release qualification corrections (2026-12-04)
+Pilot c126e6a 9/9, native run 47306193281; real size/median results recorded in ST07_DIFFERENTIAL_PROTOCOL.md. New release profile, internal GLB fixture, 12 pairs, sampled process-tree RSS on both OS, logical staging high-water accounting, four actual signed-import timings (two formats/two trust sessions). Lab-only psutil 7.2.2 wheels hash-pinned; no production dependency. New CI pending. Physical allocation peak, field corpus/PC, repeated signed-import and p95/p99 remain unqualified; do not infer production performance. #53 PARTIEL.

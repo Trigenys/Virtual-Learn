@@ -7,7 +7,7 @@ class ProtocolTests(unittest.TestCase):
         a = [(name, list(map(sha, values))) for name, values in corpus()]
         b = [(name, list(map(sha, values))) for name, values in corpus()]
         self.assertEqual(a, b)
-        self.assertEqual(len(a), 4)
+        self.assertEqual(len(a), 5)
         for _, digests in a:
             self.assertEqual(len(set(digests)), len(digests))
 

@@ -19,6 +19,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'sqlite-core'))
 from pack_archive import ArchiveIdentity, Limits, staged_archive
 from tholos_candidate import TholosLabBridge, stage_tholos_candidate
+from tree_sampler import TreeSampler
 
 UPSTREAM = '6c4a09d8e80ec97e1213580bc2ca4af60d2c8682'
 SEED = 7026
@@ -44,6 +45,12 @@ def corpus():
     yield 'compressible', [(b'{"instrument":%d,"sample":0}\n' % i) * 16384 for i in range(4)]
     yield 'high-entropy', [entropy('noise-%d' % i, 512 * 1024) for i in range(4)]
     yield 'many-small', [entropy('small-%d' % i, 2048) for i in range(32)]
+    # Reviewed internal geometry generator, no external asset/license assumption.
+    # This is a scientific-format fixture, not a real school asset or E5 proof.
+    sys.path.insert(0, str(HERE.parent / 'glb-reference'))
+    from qualify import model
+    yield 'geometry-glb', [model(vertices=((0.,0.,0.),(1.,0.,0.),(0.,1.,0.)))]
+
 
 
 def materialize(root, data):
@@ -85,7 +92,7 @@ def worker(args):
     raw = Path(args.manifest).read_bytes()
     identity = ArchiveIdentity(args.sha256, args.size)
     with tempfile.TemporaryDirectory(prefix='vl-differential-', dir=args.work) as stage:
-        with path.open('rb') as source:
+        with TreeSampler() as sampler, path.open('rb') as source:
             wall_start = time.perf_counter_ns()
             cpu_start = time.process_time_ns()
             if args.format == 'zip32':
@@ -106,8 +113,14 @@ def worker(args):
                 materialized = sum(p.stat().st_size for p in Path(stage).rglob('*') if p.is_file())
         if list(Path(stage).iterdir()):
             raise AssertionError('staging residue')
+    # Snapshot and complete decoded entries coexist before the snapshot closes.
+    # Inventory is an earlier disjoint phase; include its exact canonical size.
+    inventory_bytes = len(''.join(f'{name}\t{n}\n' for name,n in sorted(
+        {'manifest.json':len(raw), **{'assets/'+h:n for h,n in expected.items()}}.items())).encode('ascii'))
+    logical_peak = identity.size + max(materialized, inventory_bytes if args.format == 'tholos-v1' else 0)
     result = dict(wall_ns=wall_ns, parent_cpu_ns=parent_cpu_ns,
-                  materialized_bytes_at_yield=materialized)
+                  materialized_bytes_at_yield=materialized,
+                  staging_logical_peak_bytes=logical_peak, **sampler.result())
     if sys.platform.startswith('linux'):
         import resource
         child = resource.getrusage(resource.RUSAGE_CHILDREN)
@@ -146,7 +159,8 @@ def run(args):
         writer_sha256=file_sha(writer), zip_level=6, zstd_level=6, parity_percent=0,
         repetitions=args.repetitions, order_seed=SEED, warmup_pairs=1,
         cache_state='uncontrolled; paired order randomized; no cold-cache claim',
-        build_profile=args.build_profile, corpora=[])
+        build_profile=args.build_profile, rss_method='sampled process-tree RSS/working set sum; shared pages may be counted twice',
+        staging_disk_method='logical bytes by verified lifetime, not allocated blocks or whole-volume peak', corpora=[])
     with tempfile.TemporaryDirectory(prefix='vl-bench-') as work:
         for name, data in corpus():
             root = Path(work) / name

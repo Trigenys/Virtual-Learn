@@ -1,0 +1,157 @@
+{
+  "schema": "vl-st08-texture-summary/1",
+  "scope": "actual Pillow codecs, synthetic RGBA8; no KTX2 or GPU",
+  "source_base": "650ea1788e32edddcf0c1cca6cf4bea2b72558e9",
+  "pillow": "12.3.0",
+  "libwebp": "1.6.0",
+  "jpeg": "6.2",
+  "size": [
+    256,
+    256
+  ],
+  "region_max_error": 4,
+  "alpha_exact_required": true,
+  "tests_passed": 6,
+  "blobs": {
+    "oracle": "727dec1bde9c929ec937f136a1921554da3a1a11",
+    "test": "12dcb3d4d893a71ab1c0b1cfe31993352e547fee",
+    "lab": "8e851e438fd6a5aef3e5d960c71952991085dd3f"
+  },
+  "raw_report_sha256": "c5eeff9f4dfeacb0e64fcd89ca8ebad9ebb416e7e6bf716a059d3738bcb978e6",
+  "columns": [
+    "alpha_fixture",
+    "codec",
+    "bytes",
+    "rgb_psnr_db",
+    "alpha_changes",
+    "accepted",
+    "tick_max_rgb_error",
+    "tick_pixels_over_limit",
+    "indicator_max_rgb_error",
+    "indicator_pixels_over_limit"
+  ],
+  "rows": [
+    [
+      false,
+      "PNG",
+      958,
+      null,
+      0,
+      true,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      false,
+      "WEBP lossless exact",
+      184,
+      null,
+      0,
+      true,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      false,
+      "WEBP q90",
+      1020,
+      39.86587248746049,
+      0,
+      false,
+      4,
+      0,
+      95,
+      212
+    ],
+    [
+      false,
+      "WEBP q60",
+      758,
+      39.568388526452246,
+      0,
+      false,
+      13,
+      377,
+      93,
+      313
+    ],
+    [
+      false,
+      "JPEG q95 4:4:4",
+      7187,
+      56.53026911099672,
+      0,
+      false,
+      6,
+      42,
+      2,
+      0
+    ],
+    [
+      false,
+      "JPEG q75",
+      3859,
+      38.57672606983061,
+      0,
+      false,
+      31,
+      701,
+      93,
+      514
+    ],
+    [
+      true,
+      "PNG",
+      965,
+      null,
+      0,
+      true,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      true,
+      "WEBP lossless exact",
+      198,
+      null,
+      0,
+      true,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      true,
+      "WEBP q90",
+      1078,
+      39.86587248746049,
+      0,
+      false,
+      4,
+      0,
+      95,
+      212
+    ],
+    [
+      true,
+      "WEBP q60",
+      816,
+      39.568388526452246,
+      0,
+      false,
+      13,
+      377,
+      93,
+      313
+    ]
+  ],
+  "native_codecs": "NOT_EXECUTED",
+  "notes": "Null PSNR means exact RGB. Four passing configurations have exact RGB and alpha. JPEG omitted from transparent fixture. Threshold 4 in raw 8-bit RGB is artificial and not calibrated; no colorimetric, normal, mipmap, GPU, texture readability or E5 proof."
+}

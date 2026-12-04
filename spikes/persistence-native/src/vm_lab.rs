@@ -664,4 +664,90 @@ mod db06_lab {
         println!("VL_CONTENTION_PASS {label} {p} {mode} {ROUNDS} {}",elapsed.len());
         println!("VL_VM_RECOVERY_OK");
     }
+
+    // Exercise the experimental idle handle without adopting it in Runtime.
+    // 256 paced commits over at least 64 seconds; actual DB06, disposable guest.
+    #[test] #[ignore="actual DB06 guest endurance only"]
+    fn endurance(){
+        use crate::runtime::Checkpoint;
+        use std::{sync::mpsc,time::Instant};
+        let(root,journal)=settings();assert!(matches!(journal,Journal::Wal));
+        let f=factory(&root.join("endurance"),journal,true);
+        let mut rt=runtime(f.clone());seed_asset(&rt);
+        let keeper=f.open(Role::Writer).unwrap();
+        assert!(keeper.is_autocommit());
+        let label=std::env::var("VL_VM_RESOURCE").unwrap();
+        let p=char::from(profile());
+        const EPOCHS:u32=8;const WRITES:u32=32;
+        let cadence=Duration::from_millis(250);
+        let start=Instant::now();
+        let mut latencies=Vec::new();
+        let mut peak_wal=0u64;
+        let mut peak_rss=0u64;
+        for epoch in 0..EPOCHS{
+            thread::scope(|scope|{
+                let (ready,ready_rx)=mpsc::channel();
+                let (release,release_rx)=mpsc::channel();
+                let view=&rt;
+                let reader=scope.spawn(move||view.read(|db|{
+                    db.execute_batch("BEGIN")?;
+                    let expected=i64::from(1+epoch*WRITES);
+                    assert_eq!(db.query_row("SELECT count(*) FROM asset_objects",[],|r|r.get::<_,i64>(0))?,expected);
+                    ready.send(()).unwrap();
+                    release_rx.recv_timeout(Duration::from_secs(40)).unwrap();
+                    assert_eq!(db.query_row("SELECT count(*) FROM asset_objects",[],|r|r.get::<_,i64>(0))?,expected);
+                    db.execute_batch("COMMIT")?;Ok(())
+                }));
+                ready_rx.recv_timeout(WAIT).unwrap();
+                for j in 0..WRITES{
+                    let i=epoch*WRITES+j+1;
+                    let mut id=[0x55u8;16];id[12..].copy_from_slice(&i.to_be_bytes());
+                    let mut hash=[0x66u8;32];hash[28..].copy_from_slice(&i.to_be_bytes());
+                    let json=format!("{{\"data\":\"{}\"}}","x".repeat(16384));
+                    let tick=Instant::now();
+                    let ticket=rt.submit_estimated(json.len()+64,128*1024,move|db|{
+                        db.execute_batch("BEGIN IMMEDIATE")?;
+                        db.execute("INSERT INTO asset_objects VALUES(?1,16384,1)",[&hash[..]])?;
+                        db.execute("INSERT INTO policy_versions VALUES(?1,1,'endurance',?2,?3,?4,1)",rusqlite::params![&id[..],&[b's';16][..],json,&[b'd';32][..]])?;
+                        db.execute_batch("COMMIT")
+                    }).unwrap();
+                    assert_eq!(ticket.wait(WAIT),Ok(()));
+                    latencies.push(tick.elapsed().as_micros());
+                    let pressure=rt.pressure().unwrap();
+                    peak_wal=peak_wal.max(pressure.wal_bytes);
+                    assert!(pressure.wal_bytes<16*1024*1024);
+                    assert!(pressure.available>=16*1024*1024);
+                    let stats=rt.stats();assert_eq!(stats.pending,0);assert_eq!(stats.bytes,0);
+                    assert!(stats.samples.len()<=128);
+                    if let Some(left)=cadence.checked_sub(tick.elapsed()){thread::sleep(left);}
+                }
+                let blocked=rt.checkpoint().unwrap().wait(WAIT).unwrap();
+                let (log,copied)=match blocked{Checkpoint::Frames{log,copied,..}=>(log,copied),x=>panic!("expected frames {x:?}")};
+                assert!(log>copied&&copied>=0,"reader must pin frames {log}/{copied}");
+                release.send(()).unwrap();assert_eq!(reader.join().unwrap(),Ok(()));
+                let free=rt.checkpoint().unwrap().wait(WAIT).unwrap();
+                let (all,done)=match free{Checkpoint::Frames{log,copied,..}=>(log,copied),x=>panic!("expected frames {x:?}")};
+                assert!(all>0&&all==done,"checkpoint incomplete {all}/{done}");
+                assert_eq!(rt.read(|db|db.query_row("SELECT count(*) FROM asset_objects",[],|r|r.get::<_,i64>(0))),Ok(i64::from(1+(epoch+1)*WRITES)));
+                let rss:u64=fs::read_to_string("/proc/self/status").unwrap().lines().find_map(|s|s.strip_prefix("VmHWM:")).unwrap().split_whitespace().next().unwrap().parse().unwrap();
+                peak_rss=peak_rss.max(rss);assert!(rss<32*1024);
+                println!("VL_ENDURANCE_EPOCH {label} {p} {} {log} {copied} {all} {done} {} {rss}",epoch+1,rt.pressure().unwrap().wal_bytes);
+            });
+        }
+        let seconds=start.elapsed().as_millis();assert!(seconds>=64000);
+        let stats=rt.stats();
+        assert_eq!(stats.completed,1+u64::from(EPOCHS*(WRITES+2)));
+        assert_eq!(stats.refused,0);assert_eq!(stats.samples.len(),128);
+        assert!(stats.samples.iter().all(|s|s.outcome.is_none()));
+        assert_eq!(rt.read(|db|db.query_row("SELECT count(*) FROM policy_versions WHERE kind='endurance'",[],|r|r.get::<_,i64>(0))),Ok(i64::from(EPOCHS*WRITES)));
+        assert!(keeper.is_autocommit());keeper.close().unwrap();
+        assert!(rt.close(WAIT));check_closed(&f);
+        let mut reopened=runtime(f.clone());
+        assert_eq!(reopened.read(|db|db.query_row("SELECT count(*) FROM asset_objects",[],|r|r.get::<_,i64>(0))),Ok(i64::from(1+EPOCHS*WRITES)));
+        assert_eq!(reopened.submit(32,|db|db.execute("INSERT INTO asset_objects VALUES(?1,13,2)",[&NEXT[..]])).unwrap().wait(WAIT),Ok(1));
+        assert!(reopened.close(WAIT));check_closed(&f);
+        for (i,t) in latencies.iter().enumerate(){println!("VL_ENDURANCE_SAMPLE {label} {p} {} {t}",i+1);}
+        println!("VL_ENDURANCE_PASS {label} {p} {} {seconds} {peak_wal} {peak_rss}",EPOCHS*WRITES);
+        println!("VL_VM_RECOVERY_OK");
+    }
 }

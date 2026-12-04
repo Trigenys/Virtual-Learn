@@ -533,7 +533,7 @@ mod db06_lab {
             println!("VL_BENCH_WORKER {label} {profile} {mode} {repetition} {} {} {}",i+1,s.queue.as_micros(),s.service.as_micros());
         }
         assert_eq!(rt.read(|db|db.query_row("SELECT count(*) FROM asset_objects",[],|r|r.get::<_,i64>(0))),Ok(i64::from(warmup+measured)));
-        assert_eq!(rt.read(|db|db.query_row("SELECT count(*) FROM policy_versions WHERE name='benchmark'",[],|r|r.get::<_,i64>(0))),Ok(i64::from(warmup+measured)));
+        assert_eq!(rt.read(|db|db.query_row("SELECT count(*) FROM policy_versions WHERE kind='benchmark'",[],|r|r.get::<_,i64>(0))),Ok(i64::from(warmup+measured)));
         // Record total process peak RSS and current PSS separately from SQLite's
         // allocator high-water mark. No addition of overlapping metrics.
         fn field(path:&str,name:&str)->u64{

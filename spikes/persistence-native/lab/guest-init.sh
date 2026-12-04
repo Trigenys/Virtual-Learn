@@ -34,6 +34,7 @@ phase=invalid
 VL_VM_JOURNAL=invalid
 VL_VM_BOUNDARY=invalid
 VL_VM_PROFILE=synthetic
+VL_VM_RESOURCE=low
 for arg in $(cat /proc/cmdline); do
     case "$arg" in
       vl.phase=seed) phase=seed;;
@@ -41,6 +42,10 @@ for arg in $(cat /proc/cmdline); do
       vl.phase=enospc) phase=enospc;;
       vl.phase=eio) phase=eio;;
       vl.phase=corruption) phase=corruption;;
+      vl.phase=benchmark) phase=benchmark;;
+      vl.resource=stress) VL_VM_RESOURCE=stress;;
+      vl.resource=low) VL_VM_RESOURCE=low;;
+      vl.resource=standard) VL_VM_RESOURCE=standard;;
       vl.journal=wal) VL_VM_JOURNAL=wal;;
       vl.journal=delete) VL_VM_JOURNAL=delete;;
       vl.boundary=before) VL_VM_BOUNDARY=before;;
@@ -51,11 +56,17 @@ for arg in $(cat /proc/cmdline); do
       vl.profile=synthetic) VL_VM_PROFILE=synthetic;;
     esac
 done
-export VL_VM_JOURNAL VL_VM_BOUNDARY VL_VM_PROFILE
+export VL_VM_JOURNAL VL_VM_BOUNDARY VL_VM_PROFILE VL_VM_RESOURCE
 [ "$phase" != invalid ] && [ "$VL_VM_JOURNAL" != invalid ] && [ "$VL_VM_BOUNDARY" != invalid ]
-[ "$(grep -c '^processor' /proc/cpuinfo)" -eq 2 ]
+case "$VL_VM_RESOURCE" in
+  stress) cpu=1; min=1600000; max=2097152;;
+  low) cpu=2; min=3500000; max=4194304;;
+  standard) cpu=4; min=7500000; max=8388608;;
+esac
+[ "$(grep -c '^processor' /proc/cpuinfo)" -eq "$cpu" ]
 mem=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)
-[ "$mem" -ge 3500000 ] && [ "$mem" -le 4194304 ]
+[ "$mem" -ge "$min" ] && [ "$mem" -le "$max" ]
+echo "VL_VM_RESOURCES $VL_VM_RESOURCE $cpu $mem"
 echo "VL_VM_PROFILE phase=$phase journal=$VL_VM_JOURNAL boundary=$VL_VM_BOUNDARY profile=$VL_VM_PROFILE expected_uid=1000"
 grep MemTotal /proc/meminfo
 grep -c '^processor' /proc/cpuinfo
@@ -87,6 +98,20 @@ if [ "$phase" = eio ]; then
         dmesg | grep -Ei 'I/O error.*dm-0|Buffer I/O error on dev dm-0|EXT4-fs.*dm-0.*(error|aborted|read-only)'
         echo VL_VM_EIO_BOUNDARY_READY
     ) &
+fi
+# Fresh process and DB per repetition; keep earlier wave behavior unchanged.
+if [ "$phase" = benchmark ]; then
+    [ "$VL_VM_PROFILE" != synthetic ]
+    for repeat in 1 2 3; do
+        if ! su vl -s /bin/sh -c "export VL_VM_ROOT=/work VL_VM_LAB=1 VL_VM_JOURNAL=$VL_VM_JOURNAL VL_VM_BOUNDARY=$VL_VM_BOUNDARY VL_VM_PROFILE=$VL_VM_PROFILE VL_VM_RESOURCE=$VL_VM_RESOURCE VL_VM_REPEAT=$repeat; /bin/vl-tests --exact vm_lab::db06_lab::benchmark --ignored --nocapture"; then
+            echo VL_VM_GUEST_FAIL
+            poweroff -f
+        fi
+    done
+    sync
+    umount /work
+    echo VL_VM_GUEST_PASS
+    poweroff -f
 fi
 # The selected tests and profile are fixed enumerations, not free-form commands.
 testname="vm_lab::$phase"

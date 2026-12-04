@@ -20,7 +20,7 @@ def run(*args, **kw):
 def output(*args):
     return sp.check_output(args, text=True)
 
-def build_guest(work, binary, kernel):
+def build_guest(work, binary, kernel, with_dm=False):
     root = work / "root"
     for name in ("bin","sbin","etc","proc","sys","dev","work","modules","tmp"):
         (root/name).mkdir(parents=True, exist_ok=True)
@@ -33,7 +33,12 @@ def build_guest(work, binary, kernel):
     (root/"etc/passwd").write_text("root:x:0:0:root:/root:/bin/sh\nvl:x:1000:1000:lab:/work:/bin/sh\n")
     (root/"etc/group").write_text("root:x:0:\nvl:x:1000:\n")
     # Preserve the loader and dependency path expected by the native binary.
-    for line in output("ldd",str(binary)).splitlines():
+    binaries=[binary]
+    if with_dm:
+        dm=P(shutil.which("dmsetup") or "/usr/sbin/dmsetup").resolve(strict=True)
+        shutil.copy2(dm,root/"bin/dmsetup")
+        binaries.append(dm)
+    for line in "\n".join(output("ldd",str(b)) for b in binaries).splitlines():
         if "not found" in line:
             raise RuntimeError(line)
         match = re.search(r"(/[^\s]+)\s+\(",line)
@@ -45,7 +50,7 @@ def build_guest(work, binary, kernel):
             dest.chmod(0o755)
     version = kernel.name.removeprefix("vmlinuz-")
     modules = []
-    for name in ("virtio_pci","virtio_blk","ext4"):
+    for name in ("virtio_pci","virtio_blk","ext4") + (("dm_mod",) if with_dm else ()) :
         for line in output("modprobe","-S",version,"--show-depends",name).splitlines():
             if line.startswith("builtin "):
                 continue
@@ -86,12 +91,13 @@ def boot(work,kernel,initramfs,disk,journal,phase,boundary):
         process=sp.Popen(cmd,stdout=stream,stderr=sp.STDOUT)
         try:
             deadline=time.monotonic()+120
-            if phase=="seed":
+            if phase in ("seed","eio"):
+                marker=b"VL_VM_BOUNDARY_READY" if phase=="seed" else b"VL_VM_EIO_BOUNDARY_READY"
                 while time.monotonic()<deadline:
-                    if b"VL_VM_BOUNDARY_READY" in log.read_bytes().splitlines():
+                    if marker in log.read_bytes().splitlines():
                         process.kill()
                         assert process.wait(timeout=10)==-signal.SIGKILL
-                        print("HOST_SIGKILL_CONFIRMED",journal,boundary,flush=True)
+                        print("HOST_SIGKILL_CONFIRMED",journal,boundary,phase,flush=True)
                         return
                     if process.poll() is not None:
                         raise RuntimeError("guest exited before commit boundary")
@@ -117,7 +123,7 @@ def main():
     assert kernel.name.startswith("vmlinuz-")
     with tempfile.TemporaryDirectory(prefix="vl-qemu-",dir=os.environ["RUNNER_TEMP"]) as temp:
         work=P(temp)
-        initramfs=build_guest(work,binary,kernel)
+        initramfs=build_guest(work,binary,kernel,with_dm=args.wave=="02")
         run("sha256sum",str(kernel),str(initramfs),str(binary))
         run("qemu-system-x86_64","--version")
         if args.wave=="02":
@@ -129,6 +135,15 @@ def main():
                 boot(work,kernel,initramfs,disk,journal,"enospc","before")
                 disk.unlink()
             print("VL_WAVE02_ENOSPC_PASS 2/2",flush=True)
+            for journal in ("wal","delete"):
+                disk=work/f"{journal}-eio.raw"
+                with disk.open("xb") as file:
+                    file.truncate(256*1024*1024)
+                run("mkfs.ext4","-q","-F","-m","0",str(disk))
+                boot(work,kernel,initramfs,disk,journal,"eio","before")
+                boot(work,kernel,initramfs,disk,journal,"recover","before")
+                disk.unlink()
+            print("VL_WAVE02_EIO_PASS 2/2",flush=True)
             return
         for journal in ("wal","delete"):
             for boundary in ("before","after"):

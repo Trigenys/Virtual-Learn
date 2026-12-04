@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        resource: [stress, low, standard]
+        scenario: [keeper-faults, soak]
     runs-on: ubuntu-24.04
     timeout-minutes: 14
     defaults:
@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: 91939ea19e6a2cee8e4440fa7133543da7d8b989
+          ref: 026a3347fb0406c4101b68ab874e1a35e7d11556
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -75,9 +75,13 @@ jobs:
           fi
           for cmd in qemu-system-x86_64 qemu-io busybox cpio zstd mkfs.ext4 dmsetup; do command -v "$cmd"; done
           dpkg-query -W qemu-system-x86 qemu-utils busybox-static cpio zstd
-      - name: WAL endurance and low-end whole VM recovery with experimental idle handle
+      - name: WAL keeper storage-fault recovery or extended low-end endurance
         env:
-          VL_RESOURCE: ${{ matrix.resource }}
+          VL_SCENARIO: ${{ matrix.scenario }}
         run: |
           set -euo pipefail
-          python -B lab/run_qemu.py --wave 03 --profiles --resource "$VL_RESOURCE" --endurance
+          case "$VL_SCENARIO" in
+            keeper-faults) python -B lab/run_qemu.py --wave 03 --profiles --resource low --keeper-faults ;;
+            soak) python -B lab/run_qemu.py --wave 03 --profiles --resource low --endurance --soak ;;
+            *) exit 2 ;;
+          esac

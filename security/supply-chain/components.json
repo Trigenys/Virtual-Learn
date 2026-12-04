@@ -92,7 +92,7 @@
     {
       "id": "debian-openssl",
       "name": "openssl",
-      "version": "3.5.9-1~deb13u1",
+      "version": "3.5.10-1~deb13u1",
       "kind": "os-package",
       "osv": {
         "ecosystem": "Debian:13",

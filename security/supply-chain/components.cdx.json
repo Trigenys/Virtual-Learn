@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:7bbce581-5d08-5593-8a24-c18052291079",
+  "serialNumber": "urn:uuid:5a7cd37b-f70a-5660-a3ae-44596188fee1",
   "version": 1,
   "metadata": {
     "component": {
@@ -153,7 +153,7 @@
       "type": "application",
       "bom-ref": "debian-openssl",
       "name": "openssl",
-      "version": "3.5.9-1~deb13u1",
+      "version": "3.5.10-1~deb13u1",
       "properties": [
         {
           "name": "trigenys:source",

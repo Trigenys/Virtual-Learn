@@ -16,7 +16,7 @@ type Completion = Box<dyn FnOnce() + Send>;
 type Work = Box<dyn FnOnce(&Factory) -> Completion + Send>;
 struct Job { bytes: usize, work: Work }
 #[derive(Clone,Debug)]
-pub(crate) struct Sample { pub queue:Duration, pub service:Duration, pub outcome:Option<WriteError> }
+pub(crate) struct Sample { pub queue:Duration, pub service:Duration, pub admission:Duration, pub operation:Duration, pub finish:Duration, pub outcome:Option<WriteError> }
 #[derive(Clone,Debug)]
 pub(crate) struct Stats { pub pending:usize, pub bytes:usize, pub refused:u64, pub completed:u64, pub samples:Vec<Sample> }
 const SAMPLE_LIMIT:usize=128;
@@ -97,6 +97,7 @@ impl Writer {
         let metrics=Arc::clone(&self.shared);
         let work:Work=Box::new(move|factory| {
             let start=Instant::now();
+            let (mut admission,mut operation,mut finish)=(Duration::ZERO,Duration::ZERO,Duration::ZERO);
             let result=catch_unwind(AssertUnwindSafe(|| {
                 if accepted.elapsed()>=age { return Err(WriteError::Expired); }
                 guard(factory)?;
@@ -106,21 +107,27 @@ impl Writer {
                 })?;
                 guard(factory)?;
                 if accepted.elapsed()>=age { return Err(WriteError::Expired); }
+                admission=start.elapsed();
+                let op_start=Instant::now();
                 let result=op(&db);
+                operation=op_start.elapsed();
                 if !db.is_autocommit() {
                     // Explicit rollback before reporting; drop also closes on panic.
                     db.execute_batch("ROLLBACK").map_err(sql_error)?;
                     return match result { Err(e)=>Err(sql_error(e)), Ok(_)=>Err(WriteError::Unfinished) };
                 }
                 let value=result.map_err(sql_error)?;
-                db.close().map_err(|(_,e)|sql_error(e))?;
+                let closing=Instant::now();
+                let closed=db.close().map_err(|(_,e)|sql_error(e));
+                finish=closing.elapsed();
+                closed?;
                 Ok(value)
             })).unwrap_or(Err(WriteError::Panic));
             {
                 let mut s=metrics.state.lock().unwrap();
                 s.completed=s.completed.saturating_add(1);
                 if s.samples.len()==SAMPLE_LIMIT{s.samples.pop_front();}
-                s.samples.push_back(Sample{queue:start.duration_since(accepted),service:start.elapsed(),outcome:result.as_ref().err().cloned()});
+                s.samples.push_back(Sample{queue:start.duration_since(accepted),service:start.elapsed(),admission,operation,finish,outcome:result.as_ref().err().cloned()});
             }
             Box::new(move||{let _=tx.send(result);})
         });

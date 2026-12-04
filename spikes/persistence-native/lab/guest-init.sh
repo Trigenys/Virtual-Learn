@@ -35,6 +35,8 @@ VL_VM_JOURNAL=invalid
 VL_VM_BOUNDARY=invalid
 VL_VM_PROFILE=synthetic
 VL_VM_RESOURCE=low
+VL_VM_KEEPER=off
+VL_VM_SOAK=short
 for arg in $(cat /proc/cmdline); do
     case "$arg" in
       vl.phase=seed) phase=seed;;
@@ -45,6 +47,8 @@ for arg in $(cat /proc/cmdline); do
       vl.phase=benchmark) phase=benchmark;;
       vl.phase=paired) phase=paired;;
       vl.phase=contention) phase=contention;;
+      vl.keeper=on) VL_VM_KEEPER=on;;
+      vl.soak=long) VL_VM_SOAK=long;;
       vl.phase=endurance) phase=endurance;;
       vl.phase=keeper_seed) phase=keeper_seed;;
       vl.phase=keeper_recover) phase=keeper_recover;;
@@ -61,7 +65,7 @@ for arg in $(cat /proc/cmdline); do
       vl.profile=synthetic) VL_VM_PROFILE=synthetic;;
     esac
 done
-export VL_VM_JOURNAL VL_VM_BOUNDARY VL_VM_PROFILE VL_VM_RESOURCE
+export VL_VM_JOURNAL VL_VM_BOUNDARY VL_VM_PROFILE VL_VM_RESOURCE VL_VM_KEEPER VL_VM_SOAK
 [ "$phase" != invalid ] && [ "$VL_VM_JOURNAL" != invalid ] && [ "$VL_VM_BOUNDARY" != invalid ]
 case "$VL_VM_RESOURCE" in
   stress) cpu=1; min=1600000; max=2097152;;
@@ -143,7 +147,7 @@ if [ "$VL_VM_PROFILE" != synthetic ]; then
     testname="vm_lab::db06_lab::$phase"
 fi
 # su starts a non-root workload; variables supplied explicitly in fixed command.
-if su vl -s /bin/sh -c "export VL_VM_ROOT=/work VL_VM_LAB=1 VL_VM_JOURNAL=$VL_VM_JOURNAL VL_VM_BOUNDARY=$VL_VM_BOUNDARY VL_VM_PROFILE=$VL_VM_PROFILE; /bin/vl-tests --exact $testname --ignored --nocapture"; then
+if su vl -s /bin/sh -c "export VL_VM_ROOT=/work VL_VM_LAB=1 VL_VM_JOURNAL=$VL_VM_JOURNAL VL_VM_BOUNDARY=$VL_VM_BOUNDARY VL_VM_PROFILE=$VL_VM_PROFILE VL_VM_RESOURCE=$VL_VM_RESOURCE VL_VM_KEEPER=$VL_VM_KEEPER VL_VM_SOAK=$VL_VM_SOAK; /bin/vl-tests --exact $testname --ignored --nocapture"; then
     [ "$phase" = recover ] || [ "$phase" = enospc ] || [ "$phase" = corruption ] || [ "$phase" = contention ] || [ "$phase" = endurance ] || [ "$phase" = keeper_recover ]
     sync
     umount /work

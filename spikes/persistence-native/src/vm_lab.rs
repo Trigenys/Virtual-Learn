@@ -240,7 +240,7 @@ fn corruption(){
             assert_ne!(rt.read(|db|db.query_row("SELECT payload FROM items WHERE id=1",[],|r|r.get::<_,Vec<u8>>(0))).unwrap(),payload.to_vec());
             assert!(rt.close(WAIT));
             let _guard=Owner::acquire(&f.root).unwrap();
-            let raw=Connection::open_with_flags(&path,OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+            let raw=Connection::open_with_flags(&path,OpenFlags::SQLITE_OPEN_READ_WRITE).unwrap();
             assert_eq!(raw.query_row("PRAGMA integrity_check",[],|r|r.get::<_,String>(0)).unwrap(),"ok");
         }
         {
@@ -249,22 +249,30 @@ fn corruption(){
             File::open(&quarantine).unwrap().sync_all().unwrap();
             assert_eq!(fs::read(&quarantine).unwrap(),corrupt);
             fs::copy(&snapshot,&candidate).unwrap();
+            assert_eq!(fs::read(&candidate).unwrap(),fs::read(&snapshot).unwrap());
             File::open(&candidate).unwrap().sync_all().unwrap();
             let mut staged=factory.clone();
             staged.installation.relative="restore.sqlite".into();
-            let admitted=staged.open(Role::Reader).unwrap();
+            // A read-only WAL connection can leave sidecars behind. Use an admitted
+            // RW connection under exclusive maintenance; never unlink sidecars.
+            let admitted=staged.open(Role::Writer).unwrap();
             assert_eq!(admitted.query_row("SELECT payload FROM items WHERE id=1",[],|r|r.get::<_,Vec<u8>>(0)).unwrap(),payload.to_vec());
-            drop(admitted);
-            let raw=Connection::open_with_flags(&candidate,OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+            admitted.close().unwrap();
+            let raw=Connection::open_with_flags(&candidate,OpenFlags::SQLITE_OPEN_READ_WRITE).unwrap();
             assert_eq!(raw.query_row("PRAGMA integrity_check",[],|r|r.get::<_,String>(0)).unwrap(),"ok");
             assert!(raw.prepare("PRAGMA foreign_key_check").unwrap().query([]).unwrap().next().unwrap().is_none());
-            drop(raw);
-            assert!(!f.root.join("db.sqlite-wal").exists()&&!f.root.join("db.sqlite-journal").exists());
-            assert!(!f.root.join("restore.sqlite-wal").exists()&&!f.root.join("restore.sqlite-journal").exists());
+            raw.close().unwrap();
+            for name in ["db.sqlite","restore.sqlite"] {
+                for suffix in ["-wal","-shm","-journal"] {
+                    assert!(!f.root.join(format!("{name}{suffix}")).exists(),"sidecar {name}{suffix} remains; refuse publication");
+                }
+            }
             // Atomic rename on guest ext4; preserve the separately synced
             // quarantine before publication, and sync parent for durability.
             File::open(&f.root).unwrap().sync_all().unwrap();
             fs::rename(&candidate,&path).unwrap();
+            assert!(!candidate.exists());
+            assert_eq!(fs::read(&path).unwrap(),fs::read(&snapshot).unwrap(),"published snapshot bytes differ");
             File::open(&f.root).unwrap().sync_all().unwrap();
         }
         let mut rt=runtime(factory.clone());

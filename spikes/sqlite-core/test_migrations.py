@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from contextlib import redirect_stderr, redirect_stdout
 
 import migration_runner as mr
@@ -386,6 +387,36 @@ class Durability(unittest.TestCase):
     path = Migrations.path
     seed = Migrations.seed
     rows = Migrations.rows
+
+    def test_migration_sync_policy_before_begin(self):
+        original = mr._begin
+        for mode, level in [('wal', 2), ('delete', 3)]:
+            with self.subTest(mode=mode):
+                f = self.path('sync-' + mode)
+                observed = []
+                def check(db):
+                    observed.append(db.execute('PRAGMA synchronous').fetchone()[0])
+                    return original(db)
+                with patch.object(mr, '_begin', side_effect=check):
+                    mr.migrate(f, 'S', app_version='0.1.0', target=1, journal_mode=mode)
+                    mr.migrate(f, 'S', app_version='0.2.0', backup_dir=self.bk/mode)
+                self.assertEqual(observed, [level, level])
+
+    def test_backup_publication_failure_aborts_upgrade(self):
+        for mode in mr.JOURNAL_MODES:
+            with self.subTest(mode=mode):
+                f = self.path('publication-' + mode)
+                mr.migrate(f, 'S', app_version='0.1.0', target=1, journal_mode=mode)
+                self.seed(f)
+                before = state(f)
+                with patch.object(mr.durability, 'publish_backup', side_effect=OSError('injected publication failure')):
+                    with self.assertRaisesRegex(OSError, 'injected publication failure'):
+                        mr.migrate(f, 'S', app_version='0.2.0', backup_dir=self.bk/mode)
+                self.assertEqual(state(f), before)
+                self.assertEqual(self.rows(f), [(WS, INST, 'active')])
+                self.assertEqual(list((self.bk/mode).iterdir()), [])
+                result = mr.migrate(f, 'S', app_version='0.2.0', backup_dir=self.bk/mode)
+                self.assertEqual(result['to'], LATEST)
 
     def test_wal_install_is_preserved_and_backup_is_self_contained(self):
         f = self.path('T')

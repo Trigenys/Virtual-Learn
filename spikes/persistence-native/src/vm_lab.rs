@@ -489,4 +489,66 @@ mod db06_lab {
         }
         println!("VL_VM_RECOVERY_OK");
     }
+
+    /// Wave 03 baseline: each invocation is a fresh process and database copy.
+    /// Measurements concern the persistence workload, not end-to-end UI.
+    #[test] #[ignore="actual DB06 guest benchmark only"]
+    fn benchmark(){
+        use std::time::Instant;
+        let(root,journal)=settings();
+        let repetition:u32=std::env::var("VL_VM_REPEAT").unwrap().parse().unwrap();
+        assert!((1..=3).contains(&repetition));
+        let f=factory(&root.join(format!("bench-{repetition}")),journal,true);
+        let mode=match journal{Journal::Wal=>"wal",Journal::Delete=>"delete"};
+        let label=std::env::var("VL_VM_RESOURCE").unwrap();
+        let profile=char::from(profile());
+        let initial=Instant::now();
+        let mut rt=runtime(f.clone());
+        println!("VL_BENCH_STARTUP {label} {profile} {mode} {repetition} {}",initial.elapsed().as_micros());
+        let payload=format!("{{\"data\":\"{}\"}}","x".repeat(4096));
+        let warmup=4u32;
+        let measured=24u32;
+        // Fixed deterministic transaction: one DB06 asset metadata row and
+        // one 4 KiB policy revision in the same commit, with unique keys.
+        for i in 1..=warmup+measured{
+            let mut id=[0x55u8;16];id[12..].copy_from_slice(&i.to_be_bytes());
+            let mut hash=[0x66u8;32];hash[28..].copy_from_slice(&i.to_be_bytes());
+            let json=payload.clone();
+            let start=Instant::now();
+            let ticket=rt.submit_estimated(json.len()+64,128*1024,move|db|{
+                db.execute_batch("BEGIN IMMEDIATE")?;
+                db.execute("INSERT INTO asset_objects VALUES(?1,4096,1)",[&hash[..]])?;
+                db.execute("INSERT INTO policy_versions VALUES(?1,1,'benchmark',?2,?3,?4,1)",rusqlite::params![&id[..],&[b's';16][..],json,&[b'd';32][..]])?;
+                db.execute_batch("COMMIT")
+            }).unwrap();
+            assert_eq!(ticket.wait(WAIT),Ok(()));
+            println!("VL_BENCH_SAMPLE {label} {profile} {mode} {repetition} {i} {}",start.elapsed().as_micros());
+        }
+        let stats=rt.stats();
+        assert_eq!(stats.completed,u64::from(warmup+measured));
+        assert_eq!(stats.samples.len(),(warmup+measured) as usize);
+        assert_eq!(stats.refused,0);assert_eq!(stats.pending,0);assert_eq!(stats.bytes,0);
+        for (i,s) in stats.samples.iter().enumerate(){
+            assert!(s.outcome.is_none());
+            println!("VL_BENCH_WORKER {label} {profile} {mode} {repetition} {} {} {}",i+1,s.queue.as_micros(),s.service.as_micros());
+        }
+        assert_eq!(rt.read(|db|db.query_row("SELECT count(*) FROM asset_objects",[],|r|r.get::<_,i64>(0))),Ok(i64::from(warmup+measured)));
+        assert_eq!(rt.read(|db|db.query_row("SELECT count(*) FROM policy_versions WHERE name='benchmark'",[],|r|r.get::<_,i64>(0))),Ok(i64::from(warmup+measured)));
+        // Record total process peak RSS and current PSS separately from SQLite's
+        // allocator high-water mark. No addition of overlapping metrics.
+        fn field(path:&str,name:&str)->u64{
+            fs::read_to_string(path).unwrap().lines().find_map(|line|{
+                line.strip_prefix(name).and_then(|v|v.split_whitespace().next()).map(|v|v.parse().unwrap())
+            }).expect("required Linux memory metric")
+        }
+        let hwm=field("/proc/self/status","VmHWM:");
+        let pss=field("/proc/self/smaps_rollup","Pss:");
+        let mut current=0i64;let mut high=0i64;
+        let rc=unsafe{libsqlite3_sys::sqlite3_status64(libsqlite3_sys::SQLITE_STATUS_MEMORY_USED,&mut current,&mut high,0)};
+        assert_eq!(rc,libsqlite3_sys::SQLITE_OK);assert!(high>0&&high>=current);
+        println!("VL_BENCH_MEMORY {label} {profile} {mode} {repetition} {hwm} {pss} {high}");
+        assert!(rt.close(WAIT));check_closed(&f);
+        println!("VL_BENCH_CASE_PASS {label} {profile} {mode} {repetition}");
+        println!("VL_VM_RECOVERY_OK");
+    }
 }

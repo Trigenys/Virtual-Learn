@@ -45,6 +45,9 @@ for arg in $(cat /proc/cmdline); do
       vl.phase=benchmark) phase=benchmark;;
       vl.phase=paired) phase=paired;;
       vl.phase=contention) phase=contention;;
+      vl.phase=endurance) phase=endurance;;
+      vl.phase=keeper_seed) phase=keeper_seed;;
+      vl.phase=keeper_recover) phase=keeper_recover;;
       vl.resource=stress) VL_VM_RESOURCE=stress;;
       vl.resource=low) VL_VM_RESOURCE=low;;
       vl.resource=standard) VL_VM_RESOURCE=standard;;
@@ -141,7 +144,7 @@ if [ "$VL_VM_PROFILE" != synthetic ]; then
 fi
 # su starts a non-root workload; variables supplied explicitly in fixed command.
 if su vl -s /bin/sh -c "export VL_VM_ROOT=/work VL_VM_LAB=1 VL_VM_JOURNAL=$VL_VM_JOURNAL VL_VM_BOUNDARY=$VL_VM_BOUNDARY VL_VM_PROFILE=$VL_VM_PROFILE; /bin/vl-tests --exact $testname --ignored --nocapture"; then
-    [ "$phase" = recover ] || [ "$phase" = enospc ] || [ "$phase" = corruption ] || [ "$phase" = contention ]
+    [ "$phase" = recover ] || [ "$phase" = enospc ] || [ "$phase" = corruption ] || [ "$phase" = contention ] || [ "$phase" = endurance ] || [ "$phase" = keeper_recover ]
     sync
     umount /work
     echo VL_VM_GUEST_PASS

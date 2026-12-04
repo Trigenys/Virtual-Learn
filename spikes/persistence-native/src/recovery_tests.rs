@@ -223,3 +223,54 @@ mod io_fault {
         }
     }
 }
+
+/// Dedicated mount only, verified by the CI wrapper. No arbitrary host volume is filled.
+#[cfg(target_os="linux")]
+#[test]
+#[ignore="requires dedicated bounded tmpfs mount from qualification workflow"]
+fn actual_enospc_on_bounded_volume(){
+    use crate::{pressure::Policy,scheduler::WriteError};
+    use std::{io::ErrorKind,fs::OpenOptions};
+    let root=PathBuf::from(std::env::var_os("VL_DC03_ENOSPC_ROOT").expect("dedicated test mount"));
+    assert!(root.is_absolute() && root.is_dir());
+    let mount=Command::new("findmnt").args(["-n","-o","FSTYPE","--mountpoint"]).arg(&root).output().unwrap();
+    assert!(mount.status.success() && String::from_utf8_lossy(&mount.stdout).trim()=="tmpfs");
+    for (name,journal) in [("wal",Journal::Wal),("delete",Journal::Delete)]{
+        let dir=root.join(name);fs::create_dir(&dir).unwrap();
+        let f=Fixture{root:dir};
+        let factory=f.factory(journal);provision(&f);
+        let policy=Policy::new(1,1024*1024,Duration::from_secs(30)).unwrap();
+        let mut rt=Runtime::with_policy(factory.clone(),2,1024,WAIT,1,WAIT,policy).unwrap();
+        let available=rt.pressure().unwrap().available;
+        assert!(available>8*1024*1024 && available<=32*1024*1024,"bounded volume expected: {available}");
+        rt.submit(1,|db|db.execute("INSERT INTO items VALUES(1,X'01')",[])).unwrap().wait(WAIT).unwrap();
+        let filler=f.root.join("filler");
+        let target=filler.clone();
+        let result=rt.submit_estimated(1,1,move|db|{
+            db.execute_batch("BEGIN IMMEDIATE")?;
+            // Actual ENOSPC after both advisory checks and transaction start.
+            let mut file=OpenOptions::new().create_new(true).write(true).open(target).unwrap();
+            let block=[0xa5u8;65536];
+            let mut total=0usize;
+            loop {
+                match file.write(&block){
+                    Ok(n) if n>0=>{total+=n;assert!(total<=32*1024*1024)},
+                    Err(e) if e.kind()==ErrorKind::Interrupted=>continue,
+                    Err(e)=>{assert_eq!(e.raw_os_error(),Some(28));break},
+                    _=>panic!("filler did not progress"),
+                }
+            }
+            // Real OS shortage, not an injected SQLite return value.
+            drop(file);
+            db.execute_batch("INSERT INTO items VALUES(2,zeroblob(1048576)); COMMIT;")
+        }).unwrap().wait(WAIT);
+        assert!(matches!(result,Err(WriteError::NativeSql(code)) if code&255==sys::SQLITE_FULL || code&255==sys::SQLITE_IOERR),"{journal:?}: {result:?}");
+        fs::remove_file(filler).unwrap();
+        assert_eq!(read_count(&rt),1);
+        rt.submit(1,|db|db.execute("INSERT INTO items VALUES(3,X'03')",[])).unwrap().wait(WAIT).unwrap();
+        assert!(rt.close(WAIT));
+        let _guard=Owner::acquire(&f.root).unwrap();
+        let db=Connection::open_with_flags(factory.installation.path().unwrap(),OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();check(&db);
+        println!("actual kernel ENOSPC and SQLite recovery PASS: {journal:?}");
+    }
+}

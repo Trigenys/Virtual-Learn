@@ -66,6 +66,7 @@ class MatrixTests(unittest.TestCase):
             records = m.case_matrix(FixtureRunner(),Path(tmp))
         self.assertEqual(len(records),40)
         self.assertEqual(sum(r['backup_verified'] is True for r in records),34)
+        self.assertEqual(sum(r['restore_verified'] is True for r in records),34)
         self.assertEqual(len({(r['profile'],r['journal'],r['start']) for r in records}),40)
 
     def test_bad_backup(self):
@@ -114,6 +115,25 @@ class MatrixTests(unittest.TestCase):
             (root/'one.sql').symlink_to(root/'other.sql')
             with self.assertRaisesRegex(ValueError,'unsafe'):
                 m.verified_sources(root,lock)
+
+    def test_restore_refuses_existing_or_sidecar(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            backup = root/'backup.sqlite'
+            FixtureRunner().migrate(backup,'A',app_version='matrix',journal_mode='delete')
+            original = m.digest(backup)
+            target = root/'target.sqlite'
+            target.write_bytes(b'preserve')
+            with self.assertRaises(FileExistsError):
+                m.restore_copy(backup,target,'wal')
+            self.assertEqual(target.read_bytes(),b'preserve')
+            target.unlink()
+            sidecar = Path(str(backup)+'-wal')
+            sidecar.write_bytes(b'not a standalone backup')
+            with self.assertRaisesRegex(ValueError,'sidecars'):
+                m.restore_copy(backup,target,'wal')
+            self.assertFalse(target.exists())
+            self.assertEqual(m.digest(backup),original)
 
     def test_foreign_key_failure(self):
         with tempfile.TemporaryDirectory() as tmp:

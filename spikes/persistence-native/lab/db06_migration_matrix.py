@@ -7,6 +7,7 @@ import collections
 import contextlib
 import hashlib
 import json
+import shutil
 from pathlib import Path
 import sqlite3
 import sys
@@ -135,6 +136,63 @@ def no_op(runner, path, profile, mode, expected):
     compare(snapshot(path), expected)
 
 
+def digest(path):
+    with path.open('rb') as handle:
+        return hashlib.file_digest(handle, 'sha256').hexdigest()
+
+
+def restore_copy(backup, destination, mode):
+    """Restore a closed standalone backup into a NEW disposable database only."""
+    require(mode in MODES, 'unknown restored journal mode')
+    require(backup.is_file() and not backup.is_symlink(), 'invalid backup source')
+    require(not any(Path(str(backup)+s).exists() for s in ('-wal','-shm','-journal')),
+            'backup has sidecars')
+    require(not any(Path(str(destination)+s).exists() for s in ('-wal','-shm','-journal')),
+            'destination has sidecars')
+    original = digest(backup)
+    with backup.open('rb') as src, destination.open('xb') as out:
+        shutil.copyfileobj(src, out)
+    require(digest(destination) == original, 'restore copy digest mismatch')
+    with contextlib.closing(sqlite3.connect(destination, isolation_level=None)) as db:
+        require(db.execute('PRAGMA journal_mode='+mode).fetchone()[0] == mode,
+                'restore journal mode mismatch')
+        db.execute('PRAGMA synchronous='+('FULL' if mode=='wal' else 'EXTRA'))
+        require(db.execute('PRAGMA synchronous').fetchone()[0] == (2 if mode=='wal' else 3),
+                'restore connection synchronous mismatch')
+        require(db.execute('PRAGMA integrity_check').fetchall() == [('ok',)], 'restored integrity failed')
+        require(not db.execute('PRAGMA foreign_key_check').fetchall(), 'restored foreign keys failed')
+    require(digest(backup) == original, 'backup modified during restore')
+    return original
+
+
+def verify_restore(runner, case, backup, before, after, profile, mode, version):
+    restore_dir = case / 'restore'
+    restore_dir.mkdir(mode=0o700)
+    restored = restore_dir / 'restored.sqlite'
+    original = restore_copy(backup, restored, mode)
+    compare(snapshot(restored), before)
+    result = runner.migrate(restored, profile, app_version='matrix',
+                            backup_dir=restore_dir/'backups', journal_mode=mode)
+    require(result['from'] == version and result['to'] == 9 and
+            tuple(result['applied']) == tuple(v for v in VERSIONS[profile] if v > version),
+            'restored upgrade result mismatch')
+    final = snapshot(restored)
+    check_version(final, runner, profile, mode, 9)
+    compare(final, after, history_exact=False)
+    no_op(runner, restored, profile, mode, final)
+    # Prove a new application-level write is possible on the restored copy.
+    extra = (b'r'*16, 1, 'matrix-restore', b's'*16, '{"restored":true}', b'd'*32, 1)
+    with contextlib.closing(sqlite3.connect(restored, isolation_level=None)) as db:
+        db.execute('PRAGMA foreign_keys=ON')
+        db.execute('PRAGMA recursive_triggers=ON')
+        db.execute('PRAGMA synchronous='+('FULL' if mode=='wal' else 'EXTRA'))
+        db.execute('INSERT INTO policy_versions VALUES(?,?,?,?,?,?,?)', extra)
+    final['tables']['policy_versions'][extra] += 1
+    compare(snapshot(restored), final)
+    require(digest(backup) == original, 'original backup modified after restored upgrade')
+    compare(snapshot(case/'candidate.sqlite'), after)
+
+
 def case_matrix(runner, work):
     records = []
     for profile, versions in VERSIONS.items():
@@ -150,7 +208,7 @@ def case_matrix(runner, work):
             no_op(runner, clean, profile, mode, expected)
             records.append(dict(profile=profile, journal=mode, start=0, end=9,
                                 schema_objects=len(expected['schema']), tables=len(expected['tables']),
-                                idempotent=True, backup_verified=None, passed=True))
+                                idempotent=True, backup_verified=None, restore_verified=None, passed=True))
             for version in versions[:-1]:
                 case = work / f'{profile}-{mode}-{version}'
                 case.mkdir()
@@ -176,11 +234,13 @@ def case_matrix(runner, work):
                 check_version(after, runner, profile, mode, 9)
                 compare(after, expected, history_exact=False)
                 no_op(runner, path, profile, mode, after)
+                verify_restore(runner, case, backup, before, after, profile, mode, version)
                 records.append(dict(profile=profile, journal=mode, start=version, end=9,
                                     schema_objects=len(after['schema']), tables=len(after['tables']),
-                                    idempotent=True, backup_verified=True, passed=True))
+                                    idempotent=True, backup_verified=True, restore_verified=True, passed=True))
     require(len(records) == 40 and sum(r['backup_verified'] is True for r in records) == 34,
             'incomplete case matrix')
+    require(sum(r['restore_verified'] is True for r in records) == 34, 'incomplete restore matrix')
     return records
 
 

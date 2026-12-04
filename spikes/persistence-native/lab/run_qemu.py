@@ -14,6 +14,7 @@ import tempfile
 import time
 
 P = pathlib.Path
+RESOURCES={'stress':(2048,1,10*1024*1024,75),'low':(4096,2,30*1024*1024,150),'standard':(8192,4,150*1024*1024,1000)}
 def run(*args, **kw):
     return sp.run(args, check=True, **kw)
 
@@ -93,15 +94,16 @@ def build_guest(work, binary, kernel, with_dm=False, with_profiles=False):
         run("gzip","-n","-c",str(archive),stdout=out)
     return compressed
 
-def boot(work,kernel,initramfs,disk,journal,phase,boundary,profile='synthetic'):
-    log=work/f"{profile}-{journal}-{boundary}-{phase}.log"
+def boot(work,kernel,initramfs,disk,journal,phase,boundary,profile='synthetic',resource='low'):
+    ram,cpu,bps,iops=RESOURCES[resource]
+    log=work/f"{resource}-{profile}-{journal}-{boundary}-{phase}.log"
     cmd=["qemu-system-x86_64","-machine","q35","-accel","tcg,thread=multi",
-         "-cpu","qemu64","-smp","2","-m","4096","-display","none","-monitor","none",
+         "-cpu","qemu64","-smp",str(cpu),"-m",str(ram),"-display","none","-monitor","none",
          "-serial","stdio","-nic","none","-no-reboot","-kernel",str(kernel),"-initrd",str(initramfs),
-         "-append",f"console=ttyS0 rdinit=/init panic=1 quiet vl.phase={phase} vl.journal={journal} vl.boundary={boundary} vl.profile={profile}",
-         "-drive",f"file={disk},format=raw,if=virtio,cache=none,aio=threads,bps=31457280,iops=150"]
-    print("QEMU_PROFILE",json.dumps({"journal":journal,"phase":phase,"boundary":boundary,"profile":profile,"ram_mib":4096,
-          "vcpus":2,"accel":"tcg","max_bps":31457280,"max_iops":150}),flush=True)
+         "-append",f"console=ttyS0 rdinit=/init panic=1 quiet vl.phase={phase} vl.journal={journal} vl.boundary={boundary} vl.profile={profile} vl.resource={resource}",
+         "-drive",f"file={disk},format=raw,if=virtio,cache=none,aio=threads,bps={bps},iops={iops}"]
+    print("QEMU_PROFILE",json.dumps({"journal":journal,"phase":phase,"boundary":boundary,"profile":profile,"resource":resource,"ram_mib":ram,
+          "vcpus":cpu,"accel":"tcg","max_bps":bps,"max_iops":iops}),flush=True)
     with log.open("wb") as stream:
         process=sp.Popen(cmd,stdout=stream,stderr=sp.STDOUT)
         try:
@@ -118,11 +120,13 @@ def boot(work,kernel,initramfs,disk,journal,phase,boundary,profile='synthetic'):
                         raise RuntimeError("guest exited before commit boundary")
                     time.sleep(.15)
                 raise TimeoutError("guest boundary not observed")
-            rc=process.wait(timeout=120)
+            rc=process.wait(timeout=180 if phase=="benchmark" else 120)
             data=log.read_bytes()
             if rc or b"VL_VM_GUEST_PASS" not in data.splitlines() or b"VL_VM_RECOVERY_OK" not in data.splitlines():
                 raise RuntimeError(f"guest recovery failed rc={rc}")
             print("VM_RECOVERY_PASS",journal,boundary,profile,phase,flush=True)
+            if phase=="benchmark":
+                return data.decode(errors="strict").splitlines()
         finally:
             if process.poll() is None:
                 process.kill();process.wait(timeout=10)
@@ -130,10 +134,12 @@ def boot(work,kernel,initramfs,disk,journal,phase,boundary,profile='synthetic'):
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument('--wave', choices=('01','02'),default='01')
+    parser.add_argument('--wave', choices=('01','02','03'),default='01')
     parser.add_argument('--profiles',action='store_true')
     args=parser.parse_args()
-    if args.profiles and args.wave!='02': parser.error('--profiles requires wave 02')
+    parser.add_argument('--resource',choices=tuple(RESOURCES))
+    if args.profiles and args.wave not in ('02','03'): parser.error('--profiles requires wave 02 or 03')
+    if args.wave=='03' and (not args.profiles or not args.resource): parser.error('wave 03 requires --profiles and --resource')
     binary=P(os.environ["VL_LAB_BINARY"]).resolve(strict=True)
     kernel=P(os.environ["VL_LAB_KERNEL"]).resolve(strict=True)
     # Copy kernel with its original version name (provided by CI) outside /boot.
@@ -143,6 +149,43 @@ def main():
         initramfs=build_guest(work,binary,kernel,with_dm=args.wave=="02",with_profiles=args.profiles)
         run("sha256sum",str(kernel),str(initramfs),str(binary))
         run("qemu-system-x86_64","--version")
+        if args.wave=="03":
+            records=[]
+            for profile in ("A","S","T"):
+                for journal in ("wal","delete"):
+                    disk=work/f"{args.resource}-{profile}-{journal}.raw"
+                    with disk.open("xb") as file:
+                        file.truncate(256*1024*1024)
+                    run("mkfs.ext4","-q","-F","-m","0",str(disk))
+                    lines=boot(work,kernel,initramfs,disk,journal,"benchmark","before",profile,args.resource)
+                    cases=[line.split() for line in lines if line.startswith("VL_BENCH_CASE_PASS ")]
+                    assert cases==[["VL_BENCH_CASE_PASS",args.resource,profile,journal,str(i)] for i in (1,2,3)],cases
+                    for repeat in (1,2,3):
+                        key=[args.resource,profile,journal,str(repeat)]
+                        def rows(prefix):
+                            return [line.split()[5:] for line in lines if line.split()[:5]==[prefix]+key]
+                        samples=rows("VL_BENCH_SAMPLE")
+                        workers=rows("VL_BENCH_WORKER")
+                        assert [int(x[0]) for x in samples]==list(range(1,29))
+                        assert [int(x[0]) for x in workers]==list(range(1,29))
+                        assert len(rows("VL_BENCH_MEMORY"))==len(rows("VL_BENCH_STARTUP"))==1
+                        raw=[int(x[1]) for x in samples]
+                        assert all(x>0 for x in raw)
+                        ordered=sorted(raw[4:])
+                        # Nearest rank empirical percentiles, not confidence intervals.
+                        rank=lambda p:ordered[(len(ordered)*p+99)//100-1]
+                        mem=list(map(int,rows("VL_BENCH_MEMORY")[0]))
+                        record={"resource":args.resource,"profile":profile,"journal":journal,"repeat":repeat,
+                            "startup_us":int(rows("VL_BENCH_STARTUP")[0][0]),
+                            "warmup_us":raw[:4],"samples_us":raw[4:],"worker_queue_service_us":[list(map(int,x[1:])) for x in workers[4:]],
+                            "p50_us":rank(50),"p95_us":rank(95),"max_us":max(ordered),
+                            "peak_rss_kib":mem[0],"end_pss_kib":mem[1],"sqlite_heap_peak_bytes":mem[2]}
+                        records.append(record)
+                        print("VL_BENCH_RECORD",json.dumps(record,separators=(",",":")),flush=True)
+                    disk.unlink()
+            assert len(records)==18
+            print("VL_WAVE03_PROFILE_PASS",args.resource,"18/18",flush=True)
+            return
         if args.profiles:
             count=0
             for profile in ("A","S","T"):

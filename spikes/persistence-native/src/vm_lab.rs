@@ -750,4 +750,58 @@ mod db06_lab {
         println!("VL_ENDURANCE_PASS {label} {p} {} {seconds} {peak_wal} {peak_rss}",EPOCHS*WRITES);
         println!("VL_VM_RECOVERY_OK");
     }
+
+    #[test] #[ignore="actual DB06 guest WAL keeper crash boundary only"]
+    fn keeper_seed(){
+        let(root,journal)=settings();assert!(matches!(journal,Journal::Wal));
+        let f=factory(&root.join("keeper-crash"),journal,true);
+        let rt=runtime(f.clone());
+        let keeper=f.open(Role::Writer).unwrap();
+        seed_asset(&rt);
+        assert!(rt.pressure().unwrap().wal_bytes>0);
+        // Persist only the initial installation and seed, never sync globally
+        // after the transaction under test.
+        unsafe extern "C"{fn sync();}
+        unsafe{sync();}
+        let after=committed();
+        let ticket=rt.submit_estimated(65536,256*1024,move|db|{
+            assert_eq!(db.pragma_query_value(None,"synchronous",|r|r.get::<_,i64>(0))?,2);
+            db.execute_batch("BEGIN IMMEDIATE")?;
+            db.execute("INSERT INTO asset_objects VALUES(?1,65536,2)",[&NEXT[..]])?;
+            let payload=format!("{{\"data\":\"{}\"}}","z".repeat(65536));
+            db.execute("INSERT INTO policy_versions VALUES(?1,1,'keeper-crash',?2,?3,?4,1)",rusqlite::params![&[b'k';16][..],&[b's';16][..],payload,&[b'd';32][..]])?;
+            let rc=unsafe{libsqlite3_sys::sqlite3_db_cacheflush(db.handle())};
+            if rc!=libsqlite3_sys::SQLITE_OK{return Err(rusqlite::Error::SqliteFailure(libsqlite3_sys::Error::new(rc),None))}
+            if after{db.execute_batch("COMMIT")?;return Ok(())}
+            assert!(!db.is_autocommit());
+            println!("\nVL_VM_BOUNDARY_READY");std::io::stdout().flush().unwrap();
+            thread::sleep(Duration::from_secs(60));panic!("host did not stop guest");
+        }).unwrap();
+        assert_eq!(ticket.wait(WAIT),Ok(()));
+        assert!(after);assert!(keeper.is_autocommit());assert!(rt.pressure().unwrap().wal_bytes>0);
+        // After-COMMIT boundary is after the actual runtime ticket succeeded.
+        println!("\nVL_VM_BOUNDARY_READY");std::io::stdout().flush().unwrap();
+        thread::sleep(Duration::from_secs(60));panic!("host did not stop guest");
+    }
+
+    #[test] #[ignore="actual DB06 guest WAL keeper crash recovery only"]
+    fn keeper_recover(){
+        let(root,journal)=settings();assert!(matches!(journal,Journal::Wal));
+        let f=factory(&root.join("keeper-crash"),journal,false);
+        let mut rt=runtime(f.clone());
+        let after=committed();
+        if after{assets(&rt,&[BASE,NEXT]);}else{assets(&rt,&[BASE]);}
+        assert_eq!(rt.read(|db|db.query_row("SELECT count(*) FROM policy_versions WHERE kind='keeper-crash'",[],|r|r.get::<_,i64>(0))),Ok(i64::from(after)));
+        if after{
+            let payload=rt.read(|db|db.query_row("SELECT settings FROM policy_versions WHERE policy_id=?1",[&[b'k';16][..]],|r|r.get::<_,String>(0))).unwrap();
+            assert_eq!(payload,format!("{{\"data\":\"{}\"}}","z".repeat(65536)));
+        }
+        let keeper=f.open(Role::Writer).unwrap();
+        let third=[0xf3u8;32];
+        assert_eq!(rt.submit(32,move|db|db.execute("INSERT INTO asset_objects VALUES(?1,1,3)",[&third[..]])).unwrap().wait(WAIT),Ok(1));
+        if after{assets(&rt,&[BASE,NEXT,third]);}else{assets(&rt,&[BASE,third]);}
+        keeper.close().unwrap();assert!(rt.close(WAIT));check_closed(&f);
+        println!("\nVL_KEEPER_CRASH_PASS {} {}",char::from(profile()),if after{"after"}else{"before"});
+        println!("VL_VM_RECOVERY_OK");
+    }
 }

@@ -350,3 +350,5 @@ Preuve finale : 179 SQL/CAS + 44 TUF/intégration + 4 concurrence = 227/227 sur 
 **ST-07 — corpus GLB réels.** Deux modèles CC0 Microsoft (Khronos e124e8d) avec provenance et licences lues, téléchargement borné et identité Git vérifiée ; 7 corpus × 2 formats × 12 observations/OS prévues. Ce ne sont pas les instruments E5, ni une qualification terrain. CI attendue.
 
 **ST-07 — batch natif expérimental.** Run release 47307819708 échec avant jobs ; correction du scalaire YAML pip. Un processus par archive, spool borné, inventaire et SHA-256 exacts, ancien chemin conservé comme contrôle expérimental. Comparatif 3 chemins sur mêmes corpus, pic logique spool inclus. Nouvelle CI attendue ; aucune accélération ni validation terrain revendiquée, #53 PARTIEL.
+
+**ST-07 — streaming batch candidat.** CI fa3941e : compilation release et import signé réussis sur les deux OS, échec test inventaire double-échappé ; correction 7d591a2. Nouveau mode flux VLB1 sans spool, réutilise le producteur natif, SHA-256 pendant staging, délai/arrêt/nettoyage et vérification EOF/exit ; comparaison 4 chemins, tests ajoutés. CI attendue, #53 PARTIEL, aucune activation ni ST-08.

@@ -123,7 +123,8 @@ def worker(args):
                                            expected_archive=identity)
             else:
                 candidate = stage_tholos_candidate(source, raw, 'win-x64', stage, Limits(),
-                    expected_archive=identity, bridge=TholosLabBridge(Path(args.bridge), batch=args.format == 'tholos-batch'))
+                    expected_archive=identity, bridge=TholosLabBridge(Path(args.bridge),
+                        batch=args.format != 'tholos-v1', streaming=args.format == 'tholos-stream'))
             with candidate as staged:
                 wall_ns = time.perf_counter_ns() - wall_start
                 parent_cpu_ns = time.process_time_ns() - cpu_start
@@ -192,6 +193,7 @@ def run(args):
             src, raw, assets = materialize(root, data)
             archives = make_archives(root, src, writer)
             archives['tholos-batch'] = archives['tholos-v1']
+            archives['tholos-stream'] = archives['tholos-v1']
             logical = len(raw) + sum(map(len, assets.values()))
             record = dict(name=name, manifest_sha256=sha(raw), logical_bytes=logical,
                           assets=[dict(sha256=h, size=len(b)) for h, b in sorted(assets.items())],
@@ -240,7 +242,7 @@ def main():
     p.add_argument('--public-assets', action='store_true')
     p.add_argument('--build-profile', choices=['debug', 'release'], required=True)
     p = subs.add_parser('worker')
-    p.add_argument('--format', choices=['zip32', 'tholos-v1', 'tholos-batch'], required=True)
+    p.add_argument('--format', choices=['zip32', 'tholos-v1', 'tholos-batch', 'tholos-stream'], required=True)
     for name in ('archive', 'manifest', 'sha256', 'bridge', 'work'):
         p.add_argument('--' + name, required=True)
     p.add_argument('--size', type=int, required=True)

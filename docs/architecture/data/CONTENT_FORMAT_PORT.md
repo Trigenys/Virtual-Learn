@@ -109,3 +109,6 @@ Corpus externe réel : deux GLB texturés Microsoft CC0 (Khronos e124e8d), taill
 
 ## Batch bridge candidate
 One process/open per archive with bounded VLB1 response spool; exact inventory and SHA-256 validation before publication. Explicit legacy path retained for paired benchmark. No new parser, format, ABI or background service. Workflow YAML corrected (native run failed before jobs). See ST07_DIFFERENTIAL_PROTOCOL.md. New CI pending.
+
+## Streaming candidate
+Same VLB1 batch producer, bounded consumer directly to private staging, SHA-256 in write path, EOF and child exit checked, watchdog/cleanup. Explicit opt-in; spool remains default for signed fixture until comparative evidence. Research Parks 1995 and platform pipe contracts, no proof of hard OS limits. See ST07_DIFFERENTIAL_PROTOCOL.md. New CI pending.

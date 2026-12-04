@@ -58,6 +58,50 @@ class ProtocolTests(unittest.TestCase):
                         with self.assertRaises(StorageError):
                             _stage_batch(TholosLabBridge(root),None,root,allowed,raw,lambda n=0:None,1)
 
+    def test_stream_drains_and_reaps_real_child(self):
+        bridge = TholosLabBridge(Path(sys.executable).resolve(), streaming=True)
+        with tempfile.TemporaryFile(mode='w+b') as source:
+            with bridge.stream(source, ['-c', 'import sys; sys.stdout.buffer.write(b"abc")'],
+                               time.monotonic()+5) as response:
+                self.assertEqual(response.read(3), b'abc')
+                self.assertEqual(response.read(1), b'')
+            with self.assertRaises(StorageError):
+                with bridge.stream(source, ['-c', 'import sys; sys.exit(2)'],
+                                   time.monotonic()+5) as response:
+                    self.assertEqual(response.read(1), b'')
+            started = time.monotonic()
+            with self.assertRaises(StorageError):
+                with bridge.stream(source, ['-c', 'import time; time.sleep(20)'],
+                                   started+.5) as response:
+                    response.read(1)
+            self.assertLess(time.monotonic()-started, 10)
+
+    def test_stream_consumes_same_batch_contract(self):
+        import io
+        from contextlib import contextmanager
+        raw, data = b'manifest', b'fixture'
+        digest = hashlib.sha256(data).hexdigest()
+        allowed = {'manifest.json':len(raw), 'assets/'+digest:len(data)}
+        inventory = ''.join(f'{name}\t{allowed[name]}\n' for name in sorted(allowed)).encode('ascii')
+        prefix = b'VLB1' + struct.pack('<I',len(inventory)) + inventory
+        for payload, good in ((prefix+raw+data,True),
+                              (prefix+raw+data[:-1],False),
+                              (prefix+raw+data+b'!',False),
+                              (prefix+raw+b'x'*len(data),False)):
+            with self.subTest(good=good), tempfile.TemporaryDirectory() as work:
+                root = Path(work)
+                @contextmanager
+                def respond(snapshot,args,deadline):
+                    self.assertEqual(args,['batch',inventory.decode('ascii')])
+                    yield io.BytesIO(payload)
+                with patch.object(TholosLabBridge,'stream',side_effect=respond):
+                    if good:
+                        staged = _stage_batch(TholosLabBridge(root,streaming=True),None,root,allowed,raw,lambda n=0:None,1)
+                        self.assertEqual(staged[digest].read_bytes(),data)
+                    else:
+                        with self.assertRaises(StorageError):
+                            _stage_batch(TholosLabBridge(root,streaming=True),None,root,allowed,raw,lambda n=0:None,1)
+
     def test_summary_does_not_invent_tail_precision(self):
         self.assertIsNone(summarize([{'wall_ns': i} for i in range(5)])['p99_ns'])
         result = summarize([{'wall_ns': i} for i in range(1, 101)])

@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Build a minimal guest from signed Ubuntu apt packages and run an isolated QEMU lab.
+Run only on a disposable Linux CI runner. No host files mounted in the guest.
+"""
+import gzip
+import json
+import os
+import pathlib
+import re
+import shutil
+import signal
+import subprocess as sp
+import tempfile
+import time
+
+P = pathlib.Path
+def run(*args, **kw):
+    return sp.run(args, check=True, **kw)
+
+def output(*args):
+    return sp.check_output(args, text=True)
+
+def build_guest(work, binary, kernel):
+    root = work / "root"
+    for name in ("bin","sbin","etc","proc","sys","dev","work","modules","tmp"):
+        (root/name).mkdir(parents=True, exist_ok=True)
+    (root/"tmp").chmod(0o1777)
+    shutil.copy2("/bin/busybox", root/"bin/busybox")
+    (root/"bin/sh").symlink_to("busybox")
+    shutil.copy2(binary, root/"bin/vl-tests")
+    shutil.copy2(P(__file__).with_name("guest-init.sh"), root/"init")
+    (root/"init").chmod(0o755)
+    (root/"etc/passwd").write_text("root:x:0:0:root:/root:/bin/sh\nvl:x:1000:1000:lab:/work:/bin/sh\n")
+    (root/"etc/group").write_text("root:x:0:\nvl:x:1000:\n")
+    # Preserve the loader and dependency path expected by the native binary.
+    for line in output("ldd",str(binary)).splitlines():
+        if "not found" in line:
+            raise RuntimeError(line)
+        match = re.search(r"(/[^\s]+)\s+\(",line)
+        if match:
+            source = P(match.group(1))
+            dest = root/str(source).lstrip("/")
+            dest.parent.mkdir(parents=True,exist_ok=True)
+            shutil.copyfile(source,dest)
+            dest.chmod(0o755)
+    version = kernel.name.removeprefix("vmlinuz-")
+    modules = []
+    for name in ("virtio_pci","virtio_blk","ext4"):
+        for line in output("modprobe","-S",version,"--show-depends",name).splitlines():
+            if line.startswith("builtin "):
+                continue
+            if not line.startswith("insmod "):
+                raise RuntimeError(f"unrecognized module directive {line}")
+            source = P(line.split()[1])
+            name = source.name.split(".ko")[0]+".ko"
+            if name in modules:
+                continue
+            dest = root/"modules"/name
+            if source.suffix in (".zst",".xz",".gz"):
+                cmd = {".zst":"zstd",".xz":"xz",".gz":"gzip"}[source.suffix]
+                with dest.open("wb") as out:
+                    run(cmd,"-dc",str(source),stdout=out)
+            else:
+                shutil.copyfile(source,dest)
+            modules.append(name)
+    (root/"modules/order").write_text("\n".join(modules)+"\n")
+    archive = work/"initramfs.cpio"
+    with archive.open("wb") as out:
+        names = b"\0".join(os.fsencode(str(x.relative_to(root))) for x in sorted(root.rglob("*")))+b"\0"
+        run("cpio","--null","-o","-H","newc","--quiet",cwd=root,input=names,stdout=out)
+    compressed=work/"initramfs.cpio.gz"
+    with compressed.open("wb") as out:
+        run("gzip","-n","-c",str(archive),stdout=out)
+    return compressed
+
+def boot(work,kernel,initramfs,disk,journal,phase):
+    log=work/f"{journal}-{phase}.log"
+    cmd=["qemu-system-x86_64","-machine","q35","-accel","tcg,thread=multi",
+         "-cpu","qemu64","-smp","2","-m","4096","-display","none","-monitor","none",
+         "-serial","stdio","-nic","none","-no-reboot","-kernel",str(kernel),"-initrd",str(initramfs),
+         "-append",f"console=ttyS0 rdinit=/init panic=1 quiet vl.phase={phase} vl.journal={journal}",
+         "-drive",f"file={disk},format=raw,if=virtio,cache=none,aio=threads,bps=31457280,iops=150"]
+    print("QEMU_PROFILE",json.dumps({"journal":journal,"phase":phase,"ram_mib":4096,
+          "vcpus":2,"accel":"tcg","max_bps":31457280,"max_iops":150}),flush=True)
+    with log.open("wb") as stream:
+        process=sp.Popen(cmd,stdout=stream,stderr=sp.STDOUT)
+        try:
+            deadline=time.monotonic()+120
+            if phase=="seed":
+                while time.monotonic()<deadline:
+                    if b"VL_VM_BOUNDARY_READY" in log.read_bytes().splitlines():
+                        process.kill()
+                        assert process.wait(timeout=10)==-signal.SIGKILL
+                        print("HOST_SIGKILL_CONFIRMED",journal,flush=True)
+                        return
+                    if process.poll() is not None:
+                        raise RuntimeError("guest exited before commit boundary")
+                    time.sleep(.15)
+                raise TimeoutError("guest boundary not observed")
+            rc=process.wait(timeout=120)
+            data=log.read_bytes()
+            if rc or b"VL_VM_GUEST_PASS" not in data.splitlines() or b"VL_VM_RECOVERY_OK" not in data.splitlines():
+                raise RuntimeError(f"guest recovery failed rc={rc}")
+            print("VM_RECOVERY_PASS",journal,flush=True)
+        finally:
+            if process.poll() is None:
+                process.kill();process.wait(timeout=10)
+            print(log.read_text(errors="replace")[-20000:],flush=True)
+
+def main():
+    binary=P(os.environ["VL_LAB_BINARY"]).resolve(strict=True)
+    kernel=P(os.environ["VL_LAB_KERNEL"]).resolve(strict=True)
+    # Copy kernel with its original version name (provided by CI) outside /boot.
+    assert kernel.name.startswith("vmlinuz-")
+    with tempfile.TemporaryDirectory(prefix="vl-qemu-",dir=os.environ["RUNNER_TEMP"]) as temp:
+        work=P(temp)
+        initramfs=build_guest(work,binary,kernel)
+        run("sha256sum",str(kernel),str(initramfs),str(binary))
+        run("qemu-system-x86_64","--version")
+        for journal in ("wal","delete"):
+            disk=work/f"{journal}.raw"
+            with disk.open("xb") as file:
+                file.truncate(256*1024*1024)
+            run("mkfs.ext4","-q","-F","-m","0",str(disk))
+            boot(work,kernel,initramfs,disk,journal,"seed")
+            boot(work,kernel,initramfs,disk,journal,"recover")
+        print("VL_VIRTUAL_LAB_PASS 2/2",flush=True)
+if __name__=="__main__":
+    main()

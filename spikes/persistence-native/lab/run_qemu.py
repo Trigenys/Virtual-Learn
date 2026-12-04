@@ -94,13 +94,13 @@ def build_guest(work, binary, kernel, with_dm=False, with_profiles=False):
         run("gzip","-n","-c",str(archive),stdout=out)
     return compressed
 
-def boot(work,kernel,initramfs,disk,journal,phase,boundary,profile='synthetic',resource='low'):
+def boot(work,kernel,initramfs,disk,journal,phase,boundary,profile='synthetic',resource='low',keeper=False,soak=False):
     ram,cpu,bps,iops=RESOURCES[resource]
     log=work/f"{resource}-{profile}-{journal}-{boundary}-{phase}.log"
     cmd=["qemu-system-x86_64","-machine","q35","-accel","tcg,thread=multi",
          "-cpu","qemu64","-smp",str(cpu),"-m",str(ram),"-display","none","-monitor","none",
          "-serial","stdio","-nic","none","-no-reboot","-kernel",str(kernel),"-initrd",str(initramfs),
-         "-append",f"console=ttyS0 rdinit=/init panic=1 quiet vl.phase={phase} vl.journal={journal} vl.boundary={boundary} vl.profile={profile} vl.resource={resource}",
+         "-append",f"console=ttyS0 rdinit=/init panic=1 quiet vl.phase={phase} vl.journal={journal} vl.boundary={boundary} vl.profile={profile} vl.resource={resource} vl.keeper={'on' if keeper else 'off'} vl.soak={'long' if soak else 'short'}",
          "-drive",f"file={disk},format=raw,if=virtio,cache=none,aio=threads,bps={bps},iops={iops}"]
     # Only for the light Standard paired workload: expose the same guest
     # address-space size without promising 8 GiB of physical host RAM.
@@ -153,7 +153,7 @@ def boot(work,kernel,initramfs,disk,journal,phase,boundary,profile='synthetic',r
                 print("VL_HOST_MEMORY_OBSERVED",json.dumps({"profile":profile,"sampled_peak_rss_kib":peak}),flush=True)
                 rc=process.wait(timeout=5)
             else:
-                rc=process.wait(timeout=180 if phase in ("benchmark","contention","paired","endurance","keeper_recover") else 120)
+                rc=process.wait(timeout=420 if soak else 180 if phase in ("benchmark","contention","paired","endurance","keeper_recover") else 120)
             data=log.read_bytes()
             if rc or b"VL_VM_GUEST_PASS" not in data.splitlines() or b"VL_VM_RECOVERY_OK" not in data.splitlines():
                 raise RuntimeError(f"guest recovery failed rc={rc}")
@@ -173,6 +173,8 @@ def main():
     parser.add_argument('--contention',action='store_true')
     parser.add_argument('--paired',action='store_true')
     parser.add_argument('--endurance',action='store_true')
+    parser.add_argument('--keeper-faults',action='store_true')
+    parser.add_argument('--soak',action='store_true')
     args=parser.parse_args()
     if args.profiles and args.wave not in ('02','03'): parser.error('--profiles requires wave 02 or 03')
     if args.wave=='03' and (not args.profiles or not args.resource): parser.error('wave 03 requires --profiles and --resource')
@@ -182,17 +184,38 @@ def main():
     assert kernel.name.startswith("vmlinuz-")
     with tempfile.TemporaryDirectory(prefix="vl-qemu-",dir=os.environ["RUNNER_TEMP"]) as temp:
         work=P(temp)
-        initramfs=build_guest(work,binary,kernel,with_dm=args.wave=="02",with_profiles=args.profiles)
+        initramfs=build_guest(work,binary,kernel,with_dm=args.wave=="02" or args.keeper_faults,with_profiles=args.profiles)
         run("sha256sum",str(kernel),str(initramfs),str(binary))
         run("qemu-system-x86_64","--version")
-        if args.wave=="03" and args.endurance:
+        if args.wave=="03" and args.keeper_faults:
+            assert args.resource=="low"
             count=0
             for profile in ("A","S","T"):
+                for phase,size in (("enospc",32),("eio",256)):
+                    disk=work/f"{profile}-{phase}-keeper.raw"
+                    with disk.open("xb") as file:
+                        file.truncate(size*1024*1024)
+                    run("mkfs.ext4","-q","-F","-m","0",str(disk))
+                    boot(work,kernel,initramfs,disk,"wal",phase,"before",profile,args.resource,keeper=True)
+                    if phase=="eio":
+                        boot(work,kernel,initramfs,disk,"wal","recover","before",profile,args.resource)
+                    disk.unlink();count+=1
+                    print("VL_KEEPER_FAULT_PASS",profile,phase,flush=True)
+            assert count==6
+            print("VL_WAVE03_KEEPER_FAULT_PASS 6/6",flush=True)
+            return
+        if args.wave=="03" and args.endurance:
+            count=0
+            assert not args.soak or args.resource=="low"
+            profiles=("T",) if args.soak else ("A","S","T")
+            epochs_expected=40 if args.soak else 8
+            writes_expected=epochs_expected*32
+            for profile in profiles:
                 disk=work/f"{args.resource}-{profile}-endurance.raw"
                 with disk.open("xb") as file:
                     file.truncate(256*1024*1024)
                 run("mkfs.ext4","-q","-F","-m","0",str(disk))
-                lines=boot(work,kernel,initramfs,disk,"wal","endurance","before",profile,args.resource)
+                lines=boot(work,kernel,initramfs,disk,"wal","endurance","before",profile,args.resource,soak=args.soak)
                 lines=[line.removeprefix("test vm_lab::db06_lab::endurance ... ") for line in lines]
                 key=[args.resource,profile]
                 def rows(prefix):
@@ -200,11 +223,11 @@ def main():
                 samples=rows("VL_ENDURANCE_SAMPLE")
                 epochs=rows("VL_ENDURANCE_EPOCH")
                 passes=rows("VL_ENDURANCE_PASS")
-                assert [int(x[0]) for x in samples]==list(range(1,257))
-                assert [int(x[0]) for x in epochs]==list(range(1,9))
+                assert [int(x[0]) for x in samples]==list(range(1,writes_expected+1))
+                assert [int(x[0]) for x in epochs]==list(range(1,epochs_expected+1))
                 assert len(passes)==1
                 n,elapsed,peak_wal,peak_rss=map(int,passes[0])
-                assert n==256 and elapsed>=64000 and peak_wal<16*1024*1024 and peak_rss<32768
+                assert n==writes_expected and elapsed>=epochs_expected*8000 and peak_wal<16*1024*1024 and peak_rss<32768
                 epoch_rows=[list(map(int,x)) for x in epochs]
                 assert all(log>copied>=0 and all_frames==done>0 for _,log,copied,all_frames,done,_,_ in epoch_rows)
                 raw=[int(x[1]) for x in samples]
@@ -212,7 +235,10 @@ def main():
                 print("VL_ENDURANCE_RECORD",json.dumps({"resource":args.resource,"profile":profile,
                     "elapsed_ms":elapsed,"samples_us":raw,"epochs":epoch_rows,"peak_wal_bytes":peak_wal,"peak_rss_kib":peak_rss},separators=(",",":")),flush=True)
                 disk.unlink();count+=1
-            assert count==3
+            assert count==len(profiles)
+            if args.soak:
+                print("VL_WAVE03_SOAK_PASS",args.resource,"1/1",flush=True)
+                return
             print("VL_WAVE03_ENDURANCE_PASS",args.resource,"3/3",flush=True)
             # School low-end is the declared target; run whole-VM interruption
             # tests here, separately from the clean-shutdown endurance disks.

@@ -125,6 +125,13 @@ impl Runtime{
         max_readers:usize,read_budget:Duration,pressure:Policy)->Result<Self>{
         if max_readers==0||read_budget.is_zero(){return Err(RuntimeError::Invalid)}
         let owner=Owner::acquire(&factory.installation.root)?;
+        // Recover hot journals and validate identity under exclusive ownership,
+        // before any read-only lease can see the installation.
+        let db=factory.open(Role::Writer).map_err(|e|match e{
+            crate::admission::AdmissionError::Sql(rusqlite::Error::SqliteFailure(code,_))=>RuntimeError::Write(WriteError::NativeSql(code.extended_code)),
+            _=>RuntimeError::Admission
+        })?;
+        db.close().map_err(|_|RuntimeError::Sql)?;
         let writer=Writer::new(factory.clone(),max_jobs,max_bytes,max_age)?;
         Ok(Self{writer,owner:Some(owner),factory,readers:AtomicUsize::new(0),max_readers,read_budget,accepting:true,pressure})
     }

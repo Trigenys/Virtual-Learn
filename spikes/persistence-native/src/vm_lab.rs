@@ -504,7 +504,7 @@ mod db06_lab {
         let profile=char::from(profile());
         let initial=Instant::now();
         let mut rt=runtime(f.clone());
-        println!("VL_BENCH_STARTUP {label} {profile} {mode} {repetition} {}",initial.elapsed().as_micros());
+        println!("\nVL_BENCH_STARTUP {label} {profile} {mode} {repetition} {}",initial.elapsed().as_micros());
         let payload=format!("{{\"data\":\"{}\"}}","x".repeat(4096));
         let warmup=4u32;
         let measured=24u32;
@@ -549,6 +549,105 @@ mod db06_lab {
         println!("VL_BENCH_MEMORY {label} {profile} {mode} {repetition} {hwm} {pss} {high}");
         assert!(rt.close(WAIT));check_closed(&f);
         println!("VL_BENCH_CASE_PASS {label} {profile} {mode} {repetition}");
+        println!("VL_VM_RECOVERY_OK");
+    }
+
+    /// Bounded mixed workload under reader and queue contention. Test-only.
+    #[test] #[ignore="actual DB06 guest contention only"]
+    fn contention(){
+        use crate::runtime::RuntimeError;
+        use std::{sync::mpsc,time::Instant};
+        let(root,journal)=settings();
+        let f=factory(&root.join("contention"),journal,true);
+        let mode=match journal{Journal::Wal=>"wal",Journal::Delete=>"delete"};
+        let label=std::env::var("VL_VM_RESOURCE").unwrap();
+        let p=char::from(profile());
+        let mut rt=runtime(f.clone());seed_asset(&rt);
+        // Keep a real read snapshot open across a competing write attempt.
+        thread::scope(|scope|{
+            let (ready,ready_rx)=mpsc::channel();
+            let (release,release_rx)=mpsc::channel();
+            let view=&rt;
+            let reader=scope.spawn(move||view.read(|db|{
+                db.execute_batch("BEGIN")?;
+                let before:i64=db.query_row("SELECT count(*) FROM asset_objects",[],|r|r.get(0))?;
+                ready.send(()).unwrap();release_rx.recv_timeout(WAIT).unwrap();
+                let after:i64=db.query_row("SELECT count(*) FROM asset_objects",[],|r|r.get(0))?;
+                assert_eq!(before,1);assert_eq!(after,before);
+                db.execute_batch("COMMIT")?;Ok(())
+            }));
+            ready_rx.recv_timeout(WAIT).unwrap();
+            assert_eq!(rt.read(|_|Ok(())),Err(RuntimeError::Busy));
+            let (started,started_rx)=mpsc::channel();
+            let write=rt.submit(32,move|db|{
+                db.execute_batch("BEGIN IMMEDIATE")?;
+                db.execute("INSERT INTO asset_objects VALUES(?1,13,2)",[&NEXT[..]])?;
+                started.send(()).unwrap();
+                db.execute_batch("COMMIT")
+            }).unwrap();
+            started_rx.recv_timeout(WAIT).unwrap();
+            if mode=="wal" {
+                assert_eq!(write.wait(WAIT),Ok(()));
+                release.send(()).unwrap();
+            }else{
+                assert_eq!(write.wait(Duration::from_millis(100)),Err(WriteError::WaitTimeout));
+                release.send(()).unwrap();
+                assert_eq!(write.wait(WAIT),Ok(()));
+            }
+            assert_eq!(reader.join().unwrap(),Ok(()));
+        });
+        assets(&rt,&[BASE,NEXT]);
+        // In every round an active callback is held with a bounded gate while
+        // exactly two additional jobs are accepted. A fourth must be refused.
+        // No retries or synthetic successful ACKs for the refused operation.
+        const ROUNDS:u32=16;
+        let mut elapsed=Vec::new();
+        for round in 0..ROUNDS{
+            let (started,started_rx)=mpsc::channel();
+            let (release,release_rx)=mpsc::channel();
+            let blocker=rt.submit(1,move|_|{
+                started.send(()).unwrap();release_rx.recv_timeout(WAIT).unwrap();Ok(())
+            }).unwrap();
+            started_rx.recv_timeout(WAIT).unwrap();
+            let mut jobs=Vec::new();
+            for index in 0..2u32{
+                let i=round*2+index+1;
+                let mut id=[0x55u8;16];id[12..].copy_from_slice(&i.to_be_bytes());
+                let mut hash=[0x66u8;32];hash[28..].copy_from_slice(&i.to_be_bytes());
+                let json=format!("{{\"data\":\"{}\"}}","x".repeat(4096));
+                let start=Instant::now();
+                let ticket=rt.submit_estimated(json.len()+64,128*1024,move|db|{
+                    db.execute_batch("BEGIN IMMEDIATE")?;
+                    db.execute("INSERT INTO asset_objects VALUES(?1,4096,1)",[&hash[..]])?;
+                    db.execute("INSERT INTO policy_versions VALUES(?1,1,'contention',?2,?3,?4,1)",rusqlite::params![&id[..],&[b's';16][..],json,&[b'd';32][..]])?;
+                    db.execute_batch("COMMIT")
+                }).unwrap();
+                jobs.push((ticket,start));
+            }
+            let stats=rt.stats();assert_eq!(stats.pending,3);
+            assert!(stats.bytes<=1024*1024);
+            assert!(matches!(rt.submit::<(),_>(1,|_|panic!("refused callback executed")),Err(RuntimeError::Write(WriteError::Busy))));
+            assert_eq!(rt.read(|db|db.query_row("SELECT count(*) FROM asset_objects",[],|r|r.get::<_,i64>(0))),Ok(i64::from(2+round*2)));
+            release.send(()).unwrap();assert_eq!(blocker.wait(WAIT),Ok(()));
+            for (ticket,start) in jobs{
+                assert_eq!(ticket.wait(WAIT),Ok(()));
+                elapsed.push(start.elapsed().as_micros());
+            }
+            assert_eq!(rt.stats().pending,0);
+        }
+        let stats=rt.stats();
+        assert_eq!(stats.refused,u64::from(ROUNDS));
+        assert_eq!(stats.completed,u64::from(2+3*ROUNDS));
+        assert_eq!(stats.bytes,0);assert!(stats.samples.iter().all(|s|s.outcome.is_none()));
+        assert_eq!(rt.read(|db|db.query_row("SELECT count(*) FROM asset_objects",[],|r|r.get::<_,i64>(0))),Ok(i64::from(2+ROUNDS*2)));
+        assert_eq!(rt.read(|db|db.query_row("SELECT count(*) FROM policy_versions WHERE kind='contention'",[],|r|r.get::<_,i64>(0))),Ok(i64::from(ROUNDS*2)));
+        assert!(rt.close(WAIT));check_closed(&f);
+        let mut rt=runtime(f.clone());
+        assert_eq!(rt.read(|db|db.query_row("SELECT count(*) FROM asset_objects",[],|r|r.get::<_,i64>(0))),Ok(i64::from(2+ROUNDS*2)));
+        assert!(rt.close(WAIT));check_closed(&f);
+        // Exact per-operation samples; second ticket includes deliberate queue time.
+        for (i,t) in elapsed.iter().enumerate(){println!("VL_CONTENTION_SAMPLE {label} {p} {mode} {} {t}",i+1);}
+        println!("VL_CONTENTION_PASS {label} {p} {mode} {ROUNDS} {}",elapsed.len());
         println!("VL_VM_RECOVERY_OK");
     }
 }

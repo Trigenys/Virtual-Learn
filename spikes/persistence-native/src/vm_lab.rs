@@ -41,7 +41,11 @@ fn seed(){
     unsafe extern "C"{fn sync();}
     unsafe{sync();}
     let after=committed();
+    let required_sync=journal.synchronous();
     let ticket=rt.submit_estimated(1,128*1024,move|db|{
+        let actual:i64=db.pragma_query_value(None,"synchronous",|r|r.get(0))?;
+        assert_eq!(actual,required_sync);
+        println!("VL_VM_SYNC_MODE {actual}");
         db.execute_batch("BEGIN IMMEDIATE; INSERT INTO items VALUES(2,zeroblob(65536));")?;
         // Force eligible dirty pages out of the SQLite cache before the crash.
         let rc=unsafe{libsqlite3_sys::sqlite3_db_cacheflush(db.handle())};

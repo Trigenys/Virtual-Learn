@@ -1,0 +1,85 @@
+{
+  "schema": "vl-st08-sql-calibration-summary/1",
+  "scope": "local sampled logical growth on direct fixture SQL; not hard quota or production calibration",
+  "python": "3.13.5",
+  "sqlite": "3.46.1",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "source_base": "ddc76dfbb18f314e6f95c02281f3e217ca70c0fc",
+  "bench_git_blob": "3f66f9793d8cbf830f0a2743e933dd2aa56218e0",
+  "test_git_blob": "8c605f3d389aa2827fc21066322445401658f1c4",
+  "ddl_sha256": [
+    "d644442e67bf9b8f37ca3efa9f749eb4f1456a5c6da46a164007a61ab91c66c7",
+    "4411d6dddc4df868de09c39c5278364965769d0552cd82507f37f08761a3746d",
+    "e8be1a8172ec214731170870a152b2f1d263f839f3abbf464770e8813fc28bb1"
+  ],
+  "cases": 72,
+  "max_manifest_bytes": 151107,
+  "checks": {
+    "integrity_ok": 72,
+    "foreign_keys_ok": 72,
+    "pinned_reader_zero_checkpoint_progress": 24,
+    "unpinned_reader_full_checkpoint": 24,
+    "regression_tests_passed": 2
+  },
+  "max_growth_bytes": {
+    "DELETE": {
+      "db": 396288,
+      "wal": 0,
+      "journal": 132800
+    },
+    "WAL": {
+      "db": 396288,
+      "wal": 510912,
+      "journal": 0
+    },
+    "WAL-reader": {
+      "db": 396288,
+      "wal": 510912,
+      "journal": 0
+    }
+  },
+  "per_ref_count": {
+    "DELETE": [
+      {
+        "refs": 1,
+        "db": 0,
+        "wal": 0,
+        "journal": 78488
+      },
+      {
+        "refs": 32,
+        "db": 16384,
+        "wal": 0,
+        "journal": 128560
+      },
+      {
+        "refs": 1000,
+        "db": 396288,
+        "wal": 0,
+        "journal": 132800
+      }
+    ],
+    "WAL": [
+      {
+        "refs": 1,
+        "db": 0,
+        "wal": 78312,
+        "journal": 0
+      },
+      {
+        "refs": 32,
+        "db": 16384,
+        "wal": 140112,
+        "journal": 0
+      },
+      {
+        "refs": 1000,
+        "db": 396288,
+        "wal": 510912,
+        "journal": 0
+      }
+    ]
+  },
+  "local_raw_report_sha256": "7af4a29c42ab5d44166120c633db6bbd0a6c712fdb7f68aed5947f38d297a301",
+  "notes": "WAL-reader per-ref maxima identical to WAL. Baseline SHM 32768, zero growth does not mean absent. No dependencies or actual CAS/TUF; 2 repetitions per cell, no confidence intervals. Raw report generated locally, not committed in this summary."
+}

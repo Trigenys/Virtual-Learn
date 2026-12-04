@@ -538,6 +538,7 @@ mod db06_lab {
         let payload=format!("{{\"data\":\"{}\"}}","x".repeat(4096));
         let warmup=4u32;
         let measured=24u32;
+        let mut transaction_timings=Vec::with_capacity((warmup+measured) as usize);
         // Fixed deterministic transaction: one DB06 asset metadata row and
         // one 4 KiB policy revision in the same commit, with unique keys.
         for i in 1..=warmup+measured{
@@ -546,12 +547,18 @@ mod db06_lab {
             let json=payload.clone();
             let start=Instant::now();
             let ticket=rt.submit_estimated(json.len()+64,128*1024,move|db|{
+                let begin=Instant::now();
                 db.execute_batch("BEGIN IMMEDIATE")?;
+                let begin=begin.elapsed();
+                let sql=Instant::now();
                 db.execute("INSERT INTO asset_objects VALUES(?1,4096,1)",[&hash[..]])?;
                 db.execute("INSERT INTO policy_versions VALUES(?1,1,'benchmark',?2,?3,?4,1)",rusqlite::params![&id[..],&[b's';16][..],json,&[b'd';32][..]])?;
-                db.execute_batch("COMMIT")
+                let sql=sql.elapsed();
+                let commit=Instant::now();
+                db.execute_batch("COMMIT")?;
+                Ok([begin,sql,commit.elapsed()])
             }).unwrap();
-            assert_eq!(ticket.wait(WAIT),Ok(()));
+            transaction_timings.push(ticket.wait(WAIT).unwrap());
             println!("VL_BENCH_SAMPLE {label} {profile} {mode} {repetition} {i} {}",start.elapsed().as_micros());
         }
         let stats=rt.stats();
@@ -562,6 +569,9 @@ mod db06_lab {
             assert!(s.outcome.is_none());
             println!("VL_BENCH_WORKER {label} {profile} {mode} {repetition} {} {} {}",i+1,s.queue.as_micros(),s.service.as_micros());
             println!("VL_BENCH_PHASE {label} {profile} {mode} {repetition} {} {} {} {}",i+1,s.admission.as_micros(),s.operation.as_micros(),s.finish.as_micros());
+            let [begin,sql,commit]=transaction_timings[i];
+            assert!(begin+sql+commit<=s.operation);
+            println!("VL_BENCH_TX {label} {profile} {mode} {repetition} {} {} {} {}",i+1,begin.as_micros(),sql.as_micros(),commit.as_micros());
         }
         assert_eq!(rt.read(|db|db.query_row("SELECT count(*) FROM asset_objects",[],|r|r.get::<_,i64>(0))),Ok(i64::from(warmup+measured)));
         assert_eq!(rt.read(|db|db.query_row("SELECT count(*) FROM policy_versions WHERE kind='benchmark'",[],|r|r.get::<_,i64>(0))),Ok(i64::from(warmup+measured)));

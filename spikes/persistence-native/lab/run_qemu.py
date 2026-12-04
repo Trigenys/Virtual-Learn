@@ -12,6 +12,7 @@ import signal
 import subprocess as sp
 import tempfile
 import time
+from transaction_phases import transaction_phases
 
 P = pathlib.Path
 RESOURCES={'stress':(2048,1,10*1024*1024,75),'low':(4096,2,30*1024*1024,150),'standard':(8192,4,150*1024*1024,1000)}
@@ -276,6 +277,7 @@ def main():
                         samples=rows("VL_BENCH_SAMPLE")
                         workers=rows("VL_BENCH_WORKER")
                         phases=rows("VL_BENCH_PHASE")
+                        tx_phases=transaction_phases(rows("VL_BENCH_TX"),phases)
                         for data in (samples,workers,phases):
                             assert [int(x[0]) for x in data]==list(range(1,29)),(key,data)
                         for singleton in ("VL_BENCH_MEMORY","VL_BENCH_STARTUP","VL_BENCH_FINAL"):
@@ -288,6 +290,7 @@ def main():
                             "startup_us":int(rows("VL_BENCH_STARTUP")[0][0]),"shutdown_us":final[0],"wal_bytes_before_close":final[1],
                             "warmup_us":raw[:4],"samples_us":raw[4:],"queue_service_us":[list(map(int,x[1:])) for x in workers[4:]],
                             "admission_operation_finish_us":[list(map(int,x[1:])) for x in phases[4:]],
+                            "begin_sql_commit_us":tx_phases[4:],"warmup_begin_sql_commit_us":tx_phases[:4],
                             "peak_rss_kib":mem[0],"end_pss_kib":mem[1],"sqlite_heap_peak_bytes":mem[2]}
                         print("VL_PAIRED_RECORD",json.dumps(record,separators=(",",":")),flush=True)
                         count+=1
@@ -336,6 +339,8 @@ def main():
                             return [line.split()[5:] for line in normalized if line.split()[:5]==[prefix]+key]
                         samples=rows("VL_BENCH_SAMPLE")
                         workers=rows("VL_BENCH_WORKER")
+                        phases=rows("VL_BENCH_PHASE")
+                        tx_phases=transaction_phases(rows("VL_BENCH_TX"),phases)
                         assert [int(x[0]) for x in samples]==list(range(1,29))
                         assert [int(x[0]) for x in workers]==list(range(1,29))
                         assert len(rows("VL_BENCH_MEMORY"))==len(rows("VL_BENCH_STARTUP"))==1
@@ -348,6 +353,8 @@ def main():
                         record={"resource":args.resource,"profile":profile,"journal":journal,"repeat":repeat,
                             "startup_us":int(rows("VL_BENCH_STARTUP")[0][0]),
                             "warmup_us":raw[:4],"samples_us":raw[4:],"worker_queue_service_us":[list(map(int,x[1:])) for x in workers[4:]],
+                            "admission_operation_finish_us":[list(map(int,x[1:])) for x in phases[4:]],
+                            "begin_sql_commit_us":tx_phases[4:],"warmup_begin_sql_commit_us":tx_phases[:4],
                             "p50_us":rank(50),"p95_us":rank(95),"max_us":max(ordered),
                             "peak_rss_kib":mem[0],"end_pss_kib":mem[1],"sqlite_heap_peak_bytes":mem[2]}
                         records.append(record)

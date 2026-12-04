@@ -1,0 +1,54 @@
+name: Persistence native QEMU virtual lab
+on:
+  push:
+    branches: [qualify/persistence-native-20261203]
+    paths: ['.github/workflows/persistence-native-virtual-lab.yml']
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    defaults:
+      run:
+        shell: bash
+        working-directory: spikes/persistence-native
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 3777e8e74a8d60fe44273e9b89f0523df86e1ca0
+          persist-credentials: false
+      - name: Compile the exact locked native test executable
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.96.1 --profile minimal
+          cargo +1.96.1 test --locked --no-run --message-format=json > "$RUNNER_TEMP/vl-cargo.json"
+          python - <<'PY'
+          import json, os
+          with open(os.environ["RUNNER_TEMP"]+"/vl-cargo.json") as f:
+              xs=[x["executable"] for l in f if (x:=json.loads(l)).get("reason")=="compiler-artifact" and x.get("executable") and x["profile"]["test"] and "lib" in x["target"]["kind"]]
+          if len(xs)!=1:
+              # crate-type rlib/cdylib can replace lib in target.kind.
+              with open(os.environ["RUNNER_TEMP"]+"/vl-cargo.json") as f:
+                  xs=[x["executable"] for l in f if (x:=json.loads(l)).get("reason")=="compiler-artifact" and x.get("executable") and x["profile"]["test"]]
+          assert len(xs)==1, xs
+          with open(os.environ["GITHUB_ENV"],"a") as out:
+              out.write("VL_LAB_BINARY="+xs[0]+"\n")
+          PY
+      - name: Install signed Ubuntu packages, record versions
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 busybox-static cpio zstd linux-image-virtual
+          dpkg-query -W qemu-system-x86 busybox-static cpio zstd linux-image-virtual
+          kernel="$(ls /boot/vmlinuz-*-generic | sort -V | tail -1)"
+          test -n "$kernel"
+          version="${kernel##*/}"
+          sudo install -m 0644 "$kernel" "$RUNNER_TEMP/$version"
+          echo "VL_LAB_KERNEL=$RUNNER_TEMP/$version" >> "$GITHUB_ENV"
+          test -d "/lib/modules/${version#vmlinuz-}"
+          sha256sum "$RUNNER_TEMP/$version"
+      - name: Boot, force-stop and recover two isolated guests
+        run: |
+          set -euo pipefail
+          python -B lab/run_qemu.py

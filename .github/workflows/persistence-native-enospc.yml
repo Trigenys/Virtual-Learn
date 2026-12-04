@@ -1,0 +1,38 @@
+name: Persistence native isolated ENOSPC
+on:
+  push:
+    branches: [qualify/persistence-native-20261203]
+    paths: ['.github/workflows/persistence-native-enospc.yml']
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+        working-directory: spikes/persistence-native
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: f9cb2caffbf781fb7f4a08c1f8590d4e22b0151b
+          persist-credentials: false
+      - name: Compile exact locked revision before mounting
+        run: |
+          rustup toolchain install 1.96.1 --profile minimal
+          cargo +1.96.1 test --locked --no-run
+      - name: Actual ENOSPC on isolated 32 MiB tmpfs
+        run: |
+          set -euo pipefail
+          mount_dir="$(mktemp -d "$RUNNER_TEMP/vl-enospc.XXXXXX")"
+          cleanup() {
+            if mountpoint -q "$mount_dir"; then sudo umount "$mount_dir"; fi
+            rmdir "$mount_dir"
+          }
+          trap cleanup EXIT
+          sudo mount -t tmpfs -o "size=32m,mode=0700,uid=$(id -u),gid=$(id -g),nosuid,nodev,noexec" tmpfs "$mount_dir"
+          test "$(findmnt -n -o FSTYPE --mountpoint "$mount_dir")" = tmpfs
+          df -T "$mount_dir"
+          export VL_DC03_ENOSPC_ROOT="$mount_dir"
+          cargo +1.96.1 test --locked recovery_tests::actual_enospc_on_bounded_volume -- --ignored --exact --nocapture

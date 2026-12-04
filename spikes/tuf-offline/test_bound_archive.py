@@ -59,6 +59,8 @@ def exercise(root,trust,f):
     raw=base64.b64decode(f['base'],validate=True)
     archive=base64.b64decode(f['archive'],validate=True)
     tholos=f.get('format')=='tholos-v1'
+    streaming=f.get('streaming',False)
+    assert type(streaming) is bool and (tholos or not streaming)
     repack=base64.b64decode(f['extra'],validate=True) if tholos else build(raw,True)
     assert sha(archive)!=sha(repack)
     if not tholos: assert len(archive)==len(repack)
@@ -78,7 +80,7 @@ def exercise(root,trust,f):
             with path.open('rb') as source:
                 if tholos:
                     return packs.import_tholos_lab(source,raw,meta,1,identity,
-                        TholosLabBridge(Path(os.environ['VL_THOLOS_BRIDGE'])))
+                        TholosLabBridge(Path(os.environ['VL_THOLOS_BRIDGE']),streaming=streaming))
                 return packs.import_bound_archive(source,raw,meta,1,identity)
         def empty():
             assert db.execute('SELECT count(*) FROM installed_packs').fetchone()==(0,)
@@ -95,7 +97,7 @@ def exercise(root,trust,f):
             reject(lambda:attempt(decode(f['extraApproved']),other))
             empty()
         path.write_bytes(repack)
-        parser_name='tholos_candidate.TholosLabBridge.run' if tholos else 'pack_archive._canonical_layout'
+        parser_name=('tholos_candidate.TholosLabBridge.stream' if streaming else 'tholos_candidate.TholosLabBridge.run') if tholos else 'pack_archive._canonical_layout'
         with patch(parser_name,side_effect=AssertionError('wrong physical bytes reached parser')) as parser:
             reject(lambda:attempt(approved,exact))
             parser.assert_not_called()
@@ -112,10 +114,11 @@ def exercise(root,trust,f):
                 release=attempt(approved,exact)
                 import_ns=time.perf_counter_ns()-started
             result=dict(schema='vl-st07-signed-import/1',format='tholos-v1' if tholos else 'zip32',
+                        mode='tholos-stream' if streaming else ('tholos-batch' if tholos else 'zip32'),
                         trust_adapter=type(trust).__name__,archive_bytes=len(archive),
                         manifest_sha256=sha(raw),import_wall_ns=import_ns,
                         stage='verified',**sampler.result())
-            out=Path(report_dir)/(result['format']+'-'+result['trust_adapter']+'.json')
+            out=Path(report_dir)/(result['mode']+'-'+result['trust_adapter']+'.json')
             out.parent.mkdir(parents=True,exist_ok=True)
             out.write_text(json.dumps(result,sort_keys=True)+'\n',encoding='utf-8')
             print('SIGNED_IMPORT',json.dumps(result,sort_keys=True))

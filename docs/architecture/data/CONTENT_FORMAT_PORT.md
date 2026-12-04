@@ -112,3 +112,6 @@ One process/open per archive with bounded VLB1 response spool; exact inventory a
 
 ## Streaming candidate
 Same VLB1 batch producer, bounded consumer directly to private staging, SHA-256 in write path, EOF and child exit checked, watchdog/cleanup. Explicit opt-in; spool remains default for signed fixture until comparative evidence. Research Parks 1995 and platform pipe contracts, no proof of hard OS limits. See ST07_DIFFERENTIAL_PROTOCOL.md. New CI pending.
+
+## Evidence-driven strategy candidate (2026-12-04)
+#97 merged 52fb933; release evidence in ST07_DIFFERENTIAL_PROTOCOL.md. Explicit signed streaming fixture and descriptive paired analysis added, no automatic fallback or production selector. Do not fit a policy to CI medians; obtain target hardware and representative pack corpus first. New CI pending.

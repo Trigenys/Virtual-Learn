@@ -74,7 +74,7 @@ test('physical variant and manifest closure authorized together by both trust ad
  assert.match(result.stdout,/PASS both trust adapters/);
 });
 
-test('Tholos laboratory signed import through real pinned native bridge',{skip:!process.env.VL_THOLOS_BRIDGE},async t=>{
+for (const streaming of [false,true]) test('Tholos laboratory signed import through real pinned native bridge '+(streaming?'stream':'spool'),{skip:!process.env.VL_THOLOS_BRIDGE},async t=>{
  const f=fixture(t),{spawnSync}=require('node:child_process'),python=process.env.PYTHON||'python3';
  const script=path.join(__dirname,'test_bound_archive.py');
  const build=mode=>{const b=spawnSync(python,[script,mode],{input:b64(f.base),encoding:'utf8',timeout:45000});assert.equal(b.status,0,b.stderr||String(b.error));return Buffer.from(b.stdout.trim(),'base64');};
@@ -83,7 +83,7 @@ test('Tholos laboratory signed import through real pinned native bridge',{skip:!
  const unsigned=f.publish(1),extraApproved=f.publish(2,f.all,expires(),variant(extra)),approved=f.publish(3,f.all,expires(),variant(archive)),revoked=f.publish(4);
  await f.verify(unsigned);
  const initial={};for(const role of ['root','timestamp','snapshot','targets'])initial[role]=b64(fs.readFileSync(path.join(f.cache,role+'.json')));
- const input=JSON.stringify({dir:f.dir,cache:f.cache,anchorPath:f.anchorPath,identity:f.identity,node:process.execPath,format:'tholos-v1',base:b64(f.base),archive:b64(archive),extra:b64(extra),unsigned,approved,extraApproved,revoked,initial,clock:JSON.parse(fs.readFileSync(path.join(f.dir,'cache.trust-state.json'))).lastSeenMs});
+ const input=JSON.stringify({dir:f.dir,cache:f.cache,anchorPath:f.anchorPath,identity:f.identity,node:process.execPath,format:'tholos-v1',streaming,base:b64(f.base),archive:b64(archive),extra:b64(extra),unsigned,approved,extraApproved,revoked,initial,clock:JSON.parse(fs.readFileSync(path.join(f.dir,'cache.trust-state.json'))).lastSeenMs});
  const result=spawnSync(python,[script,'verify'],{input,encoding:'utf8',timeout:90000});
  assert.equal(result.status,0,(result.stderr||'')+'\n'+(result.stdout||'')+'\n'+String(result.error));
  assert.match(result.stdout,/PASS both trust adapters/);

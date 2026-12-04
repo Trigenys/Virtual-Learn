@@ -326,6 +326,21 @@ mod db06_lab {
         drop(reference);
         Factory{installation:Installation{root:root.into(),relative:"candidate.sqlite".into(),application_id:i32::from_be_bytes([b'V',b'L',0,profile]),version:9,journal},approved}
     }
+    // Test-only variant, selected by an enumerated guest flag. The runtime
+    // owner must already be held; the handle must close before Runtime.
+    fn fault_keeper(f:&Factory,journal:Journal)->Option<Connection>{
+        match std::env::var("VL_VM_KEEPER").as_deref(){
+            Ok("on")=>{
+                assert!(matches!(journal,Journal::Wal));
+                let db=f.open(Role::Writer).unwrap();
+                assert!(db.is_autocommit());
+                println!("\nVL_FAULT_KEEPER_ACTIVE {}",char::from(profile()));
+                Some(db)
+            },
+            Ok("off")|Err(std::env::VarError::NotPresent)=>None,
+            _=>panic!("invalid keeper selector")
+        }
+    }
     fn seed_asset(rt:&Runtime){
         assert_eq!(rt.read(|db|db.query_row("SELECT settings FROM policy_versions WHERE policy_id=?1",[&[b'p';16][..]],|r|r.get::<_,String>(0))),Ok("{}".into()));
         assert_eq!(rt.read(|db|db.query_row("SELECT count(*) FROM asset_objects",[],|r|r.get::<_,i64>(0))),Ok(0));
@@ -356,7 +371,9 @@ mod db06_lab {
     fn enospc(){
         let(root,journal)=settings();
         let f=factory(&root.join("profile"),journal,true);
-        let mut rt=runtime(f.clone());seed_asset(&rt);
+        let mut rt=runtime(f.clone());
+        let keeper=fault_keeper(&f,journal);seed_asset(&rt);
+        if keeper.is_some(){assert!(rt.pressure().unwrap().wal_bytes>0);}
         let available=rt.pressure().unwrap().available;
         assert!(available>18*1024*1024&&available<=32*1024*1024);
         let filler=f.installation.root.join("filler");
@@ -381,7 +398,9 @@ mod db06_lab {
         }).unwrap().wait(WAIT);
         println!("VL_VM_DB06_SQLITE_OUTCOME {result:?}");
         assert!(matches!(result,Err(WriteError::NativeSql(code)) if code&255==libsqlite3_sys::SQLITE_FULL || code&255==libsqlite3_sys::SQLITE_IOERR));
-        fs::remove_file(filler).unwrap();assert!(rt.close(WAIT));
+        fs::remove_file(filler).unwrap();
+        if let Some(db)=keeper {assert!(db.is_autocommit());db.close().unwrap();}
+        assert!(rt.close(WAIT));
         let mut rt=runtime(f.clone());continue_write(&rt);assert!(rt.close(WAIT));check_closed(&f);
         println!("VL_VM_RECOVERY_OK");
     }
@@ -389,7 +408,9 @@ mod db06_lab {
     fn eio(){
         let(root,journal)=settings();
         let f=factory(&root.join("profile"),journal,true);
-        let rt=runtime(f);seed_asset(&rt);
+        let rt=runtime(f.clone());
+        let keeper=fault_keeper(&f,journal);seed_asset(&rt);
+        if keeper.is_some(){assert!(rt.pressure().unwrap().wal_bytes>0);}
         unsafe extern "C"{fn sync();}
         unsafe{sync();}
         let result=rt.submit_estimated(1,1024*1024,|db|{
@@ -404,8 +425,10 @@ mod db06_lab {
         }).unwrap().wait(WAIT);
         println!("VL_VM_DB06_BLOCK_OUTCOME {result:?}");
         assert!(matches!(result,Err(WriteError::NativeSql(code)) if code&255==libsqlite3_sys::SQLITE_IOERR || code&255==libsqlite3_sys::SQLITE_READONLY));
+        if let Some(ref db)=keeper{assert!(db.is_autocommit());}
         fs::write("/tmp/vl-eio-observed",b"1").unwrap();
-        loop{thread::sleep(Duration::from_secs(1));}
+        // Keep both handles alive until the host stops the disposable guest.
+        loop{std::hint::black_box(&keeper);thread::sleep(Duration::from_secs(1));}
     }
     #[test] #[ignore="actual DB06 guest restart only"]
     fn recover(){
@@ -678,13 +701,18 @@ mod db06_lab {
         assert!(keeper.is_autocommit());
         let label=std::env::var("VL_VM_RESOURCE").unwrap();
         let p=char::from(profile());
-        const EPOCHS:u32=8;const WRITES:u32=32;
+        let epochs:u32=match std::env::var("VL_VM_SOAK").as_deref(){
+            Ok("long")=>40,
+            Ok("short")|Err(std::env::VarError::NotPresent)=>8,
+            _=>panic!("invalid soak selector")
+        };
+        const WRITES:u32=32;
         let cadence=Duration::from_millis(250);
         let start=Instant::now();
         let mut latencies=Vec::new();
         let mut peak_wal=0u64;
         let mut peak_rss=0u64;
-        for epoch in 0..EPOCHS{
+        for epoch in 0..epochs{
             thread::scope(|scope|{
                 let (ready,ready_rx)=mpsc::channel();
                 let (release,release_rx)=mpsc::channel();
@@ -734,20 +762,20 @@ mod db06_lab {
                 println!("VL_ENDURANCE_EPOCH {label} {p} {} {log} {copied} {all} {done} {} {rss}",epoch+1,rt.pressure().unwrap().wal_bytes);
             });
         }
-        let seconds=start.elapsed().as_millis();assert!(seconds>=64000);
+        let seconds=start.elapsed().as_millis();assert!(seconds>=u128::from(epochs)*8000);
         let stats=rt.stats();
-        assert_eq!(stats.completed,1+u64::from(EPOCHS*(WRITES+2)));
+        assert_eq!(stats.completed,1+u64::from(epochs*(WRITES+2)));
         assert_eq!(stats.refused,0);assert_eq!(stats.samples.len(),128);
         assert!(stats.samples.iter().all(|s|s.outcome.is_none()));
-        assert_eq!(rt.read(|db|db.query_row("SELECT count(*) FROM policy_versions WHERE kind='endurance'",[],|r|r.get::<_,i64>(0))),Ok(i64::from(EPOCHS*WRITES)));
+        assert_eq!(rt.read(|db|db.query_row("SELECT count(*) FROM policy_versions WHERE kind='endurance'",[],|r|r.get::<_,i64>(0))),Ok(i64::from(epochs*WRITES)));
         assert!(keeper.is_autocommit());keeper.close().unwrap();
         assert!(rt.close(WAIT));check_closed(&f);
         let mut reopened=runtime(f.clone());
-        assert_eq!(reopened.read(|db|db.query_row("SELECT count(*) FROM asset_objects",[],|r|r.get::<_,i64>(0))),Ok(i64::from(1+EPOCHS*WRITES)));
+        assert_eq!(reopened.read(|db|db.query_row("SELECT count(*) FROM asset_objects",[],|r|r.get::<_,i64>(0))),Ok(i64::from(1+epochs*WRITES)));
         assert_eq!(reopened.submit(32,|db|db.execute("INSERT INTO asset_objects VALUES(?1,13,2)",[&NEXT[..]])).unwrap().wait(WAIT),Ok(1));
         assert!(reopened.close(WAIT));check_closed(&f);
         for (i,t) in latencies.iter().enumerate(){println!("VL_ENDURANCE_SAMPLE {label} {p} {} {t}",i+1);}
-        println!("VL_ENDURANCE_PASS {label} {p} {} {seconds} {peak_wal} {peak_rss}",EPOCHS*WRITES);
+        println!("VL_ENDURANCE_PASS {label} {p} {} {seconds} {peak_wal} {peak_rss}",epochs*WRITES);
         println!("VL_VM_RECOVERY_OK");
     }
 

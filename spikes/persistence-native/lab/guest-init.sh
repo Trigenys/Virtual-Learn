@@ -37,6 +37,7 @@ VL_VM_PROFILE=synthetic
 VL_VM_RESOURCE=low
 VL_VM_KEEPER=off
 VL_VM_SOAK=short
+VL_VM_LOAD=paced
 for arg in $(cat /proc/cmdline); do
     case "$arg" in
       vl.phase=seed) phase=seed;;
@@ -48,6 +49,11 @@ for arg in $(cat /proc/cmdline); do
       vl.phase=paired) phase=paired;;
       vl.phase=contention) phase=contention;;
       vl.phase=batch_contract) phase=batch_contract;;
+      vl.phase=batch_load) phase=batch_load;;
+      vl.load=paced) VL_VM_LOAD=paced;;
+      vl.load=burst) VL_VM_LOAD=burst;;
+      vl.load=overload) VL_VM_LOAD=overload;;
+      vl.load=mixed) VL_VM_LOAD=mixed;;
       vl.keeper=on) VL_VM_KEEPER=on;;
       vl.soak=long) VL_VM_SOAK=long;;
       vl.phase=endurance) phase=endurance;;
@@ -132,6 +138,20 @@ if [ "$phase" = benchmark ]; then
     [ "$VL_VM_PROFILE" != synthetic ]
     for repeat in 1 2 3; do
         if ! su vl -s /bin/sh -c "export VL_VM_ROOT=/work VL_VM_LAB=1 VL_VM_JOURNAL=$VL_VM_JOURNAL VL_VM_BOUNDARY=$VL_VM_BOUNDARY VL_VM_PROFILE=$VL_VM_PROFILE VL_VM_RESOURCE=$VL_VM_RESOURCE VL_VM_REPEAT=$repeat; /bin/vl-tests --exact vm_lab::db06_lab::benchmark --ignored --nocapture"; then
+            echo VL_VM_GUEST_FAIL
+            poweroff -f
+        fi
+    done
+    sync
+    umount /work
+    echo VL_VM_GUEST_PASS
+    poweroff -f
+fi
+# Open-loop explicit group experiment; each repeat has fresh process and DBs.
+if [ "$phase" = batch_load ]; then
+    [ "$VL_VM_PROFILE" != synthetic ] && [ "$VL_VM_JOURNAL" = wal ]
+    for repeat in 1 2 3; do
+        if ! su vl -s /bin/sh -c "export VL_VM_ROOT=/work VL_VM_LAB=1 VL_VM_JOURNAL=$VL_VM_JOURNAL VL_VM_BOUNDARY=$VL_VM_BOUNDARY VL_VM_PROFILE=$VL_VM_PROFILE VL_VM_RESOURCE=$VL_VM_RESOURCE VL_VM_REPEAT=$repeat VL_VM_LOAD=$VL_VM_LOAD; /bin/vl-tests --exact vm_lab::db06_lab::batch_load --ignored --nocapture"; then
             echo VL_VM_GUEST_FAIL
             poweroff -f
         fi

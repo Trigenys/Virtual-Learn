@@ -587,6 +587,148 @@ mod db06_lab {
         println!("VL_VM_RECOVERY_OK");
     }
 
+    // Open-loop qualification of explicitly atomic groups, not transparent
+    // merging of independent jobs. All member arrival deadlines are fixed.
+    fn load_offset(i:usize,pattern:&str)->u64{
+        let i=i as u64;
+        match pattern{
+            "paced"=>i*50_000,
+            "burst"=>i/24*1_000_000+i%24*2_000,
+            "overload"=>i*500,
+            "mixed"=>[0,1_000_000,3_000_000][(i/32) as usize]+i%32*if i/32==1{50_000}else{2_000},
+            _=>panic!("invalid load pattern")
+        }
+    }
+    fn load_payload(i:u8)->String{
+        format!("{{\"member\":{i},\"data\":\"{}\"}}","x".repeat(4096))
+    }
+    fn load_insert(db:&Connection,i:u8)->rusqlite::Result<()>{
+        let(hash,id)=batch_keys(i);
+        db.execute("INSERT INTO asset_objects VALUES(?1,4096,1)",[&hash[..]])?;
+        db.execute("INSERT INTO policy_versions VALUES(?1,1,'batch-load',?2,?3,?4,1)",
+            rusqlite::params![&id[..],&[b's';16][..],load_payload(i),&[b'd';32][..]])?;
+        Ok(())
+    }
+    fn load_verify(rt:&Runtime,ids:&[u8]){
+        let mut hashes=ids.iter().map(|&i|batch_keys(i).0).collect::<Vec<_>>();
+        hashes.push(BASE);hashes.sort();
+        assets(rt,&hashes);
+        let mut expected=ids.iter().map(|&i|(batch_keys(i).1.to_vec(),load_payload(i))).collect::<Vec<_>>();
+        expected.sort_by(|a,b|a.0.cmp(&b.0));
+        let found=rt.read(|db|{
+            let mut stmt=db.prepare("SELECT policy_id,settings FROM policy_versions WHERE kind='batch-load' ORDER BY policy_id")?;
+            let rows=stmt.query_map([],|r|Ok((r.get::<_,Vec<u8>>(0)?,r.get::<_,String>(1)?)))?;
+            rows.collect::<rusqlite::Result<Vec<_>>>()
+        }).unwrap();
+        assert_eq!(found,expected);
+    }
+    struct LoadRow{ id:u8,due:u64,ready:u64,dispatch:u128,commit:u128,decision:u128,status:&'static str }
+    #[test] #[ignore="actual DB06 guest open-loop load only"]
+    fn batch_load(){
+        use crate::{runtime::RuntimeError,scheduler::Ticket};
+        use std::{sync::mpsc,time::Instant};
+        type Group=(Vec<(u8,u64)>,u64,Instant,std::result::Result<Ticket<Instant>,Instant>);
+        let(root,journal)=settings();assert!(matches!(journal,Journal::Wal));
+        let pattern=std::env::var("VL_VM_LOAD").unwrap();
+        assert!(["paced","burst","overload","mixed"].contains(&pattern.as_str()));
+        assert!((1..96).all(|i|load_offset(i-1,&pattern)<=load_offset(i,&pattern)));
+        let repeat=std::env::var("VL_VM_REPEAT").unwrap().parse::<usize>().unwrap();
+        assert!((1..=3).contains(&repeat));
+        let mut sizes=[1usize,4,8];sizes.rotate_left(repeat-1);
+        for size in sizes{
+            let f=factory(&root.join(format!("batch-load-{pattern}-{repeat}-{size}")),journal,true);
+            let mut rt=runtime(f.clone());seed_asset(&rt);
+            for first in [201u8,205,209,213]{
+                rt.submit_estimated(4*8192,4*128*1024,move|db|{
+                    db.execute_batch("BEGIN IMMEDIATE")?;
+                    for i in first..first+4{load_insert(db,i)?;}
+                    db.execute_batch("COMMIT")
+                }).unwrap().wait(WAIT).unwrap();
+            }
+            let start=Instant::now()+Duration::from_millis(100);
+            let mut rows=thread::scope(|scope|{
+                let mut handles=Vec::new();
+                for producer in 0..4{
+                    let runtime=&rt;
+                    let pattern=pattern.as_str();
+                    handles.push(scope.spawn(move||{
+                        // Each producer owns a separate completion observer.
+                        // Channel has at most 24 finite groups; no ACK gates arrivals.
+                        let(tx,rx)=mpsc::channel::<Group>();
+                        thread::scope(|local|{
+                            let collector=local.spawn(move||{
+                                let mut observed=Vec::new();
+                                for(members,ready,dispatch,ticket)in rx{
+                                    let(commit,decision,status)=match ticket{
+                                        Ok(ticket)=>{
+                                            let commit=ticket.wait(WAIT).expect("admitted ticket must commit");
+                                            (commit.duration_since(start).as_micros(),Instant::now(),"ok")
+                                        }
+                                        Err(refused_at)=>(0,refused_at,"busy")
+                                    };
+                                    for(id,due)in members{
+                                        observed.push(LoadRow{id,due,ready,dispatch:dispatch.duration_since(start).as_micros(),
+                                            commit,decision:decision.duration_since(start).as_micros(),status});
+                                    }
+                                }
+                                observed
+                            });
+                            for k in (0..24).step_by(size){
+                                let members=(k..k+size).map(|j|{
+                                    let i=producer+4*j;
+                                    ((i+1) as u8,load_offset(i,pattern))
+                                }).collect::<Vec<_>>();
+                                let ready=members.last().unwrap().1;
+                                let deadline=start+Duration::from_micros(ready);
+                                loop{
+                                    let now=Instant::now();
+                                    if now>=deadline{break;}
+                                    thread::sleep(deadline.duration_since(now));
+                                }
+                                let ids=members.iter().map(|x|x.0).collect::<Vec<_>>();
+                                let dispatch=Instant::now();
+                                let ticket=match runtime.submit_estimated(size*8192,(size as u64)*128*1024,move|db|{
+                                    db.execute_batch("BEGIN IMMEDIATE")?;
+                                    for id in ids{load_insert(db,id)?;}
+                                    db.execute_batch("COMMIT")?;
+                                    Ok(Instant::now())
+                                }){
+                                    Ok(ticket)=>Ok(ticket),
+                                    Err(RuntimeError::Write(WriteError::Busy))=>Err(Instant::now()),
+                                    Err(e)=>panic!("unexpected admission failure: {e:?}")
+                                };
+                                tx.send((members,ready,dispatch,ticket)).unwrap();
+                            }
+                            drop(tx);
+                            collector.join().unwrap()
+                        })
+                    }));
+                }
+                handles.into_iter().flat_map(|h|h.join().unwrap()).collect::<Vec<_>>()
+            });
+            rows.sort_by_key(|r|r.id);
+            assert_eq!(rows.iter().map(|r|r.id).collect::<Vec<_>>(),(1u8..=96).collect::<Vec<_>>());
+            let mut ids=(201u8..=216).collect::<Vec<_>>();
+            ids.extend(rows.iter().filter(|r|r.status=="ok").map(|r|r.id));
+            let stats=rt.stats();
+            assert_eq!(stats.pending,0);assert_eq!(stats.bytes,0);
+            let confirmed=rows.iter().filter(|r|r.status=="ok").count();
+            assert_eq!(confirmed%size,0);
+            assert_eq!(stats.completed,5+(confirmed/size) as u64);
+            assert_eq!(stats.refused,((96-confirmed)/size) as u64);
+            load_verify(&rt,&ids);
+            assert!(rt.close(WAIT));check_closed(&f);
+            let mut reopened=runtime(f.clone());load_verify(&reopened,&ids);
+            assert!(reopened.close(WAIT));check_closed(&f);
+            for r in rows{
+                println!("\nVL_BATCH_LOAD_ROW {} {pattern} {repeat} {size} {} {} {} {} {} {} {}",
+                    char::from(profile()),r.id,r.due,r.ready,r.dispatch,r.commit,r.decision,r.status);
+            }
+            println!("\nVL_BATCH_LOAD_PASS {} {pattern} {repeat} {size}",char::from(profile()));
+        }
+        println!("VL_VM_RECOVERY_OK");
+    }
+
     /// Wave 03 baseline: each invocation is a fresh process and database copy.
     /// Measurements concern the persistence workload, not end-to-end UI.
     #[test] #[ignore="actual DB06 guest benchmark only"]

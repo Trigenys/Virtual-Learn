@@ -13,6 +13,7 @@ import subprocess as sp
 import tempfile
 import time
 from transaction_phases import transaction_phases
+from batch_load_evidence import PATTERNS, summarize
 
 P = pathlib.Path
 RESOURCES={'stress':(2048,1,10*1024*1024,75),'low':(4096,2,30*1024*1024,150),'standard':(8192,4,150*1024*1024,1000)}
@@ -95,13 +96,13 @@ def build_guest(work, binary, kernel, with_dm=False, with_profiles=False):
         run("gzip","-n","-c",str(archive),stdout=out)
     return compressed
 
-def boot(work,kernel,initramfs,disk,journal,phase,boundary,profile='synthetic',resource='low',keeper=False,soak=False):
+def boot(work,kernel,initramfs,disk,journal,phase,boundary,profile='synthetic',resource='low',keeper=False,soak=False,load_pattern='paced'):
     ram,cpu,bps,iops=RESOURCES[resource]
-    log=work/f"{resource}-{profile}-{journal}-{boundary}-{phase}.log"
+    log=work/f"{resource}-{profile}-{journal}-{boundary}-{phase}-{load_pattern}.log"
     cmd=["qemu-system-x86_64","-machine","q35","-accel","tcg,thread=multi",
          "-cpu","qemu64","-smp",str(cpu),"-m",str(ram),"-display","none","-monitor","none",
          "-serial","stdio","-nic","none","-no-reboot","-kernel",str(kernel),"-initrd",str(initramfs),
-         "-append",f"console=ttyS0 rdinit=/init panic=1 quiet vl.phase={phase} vl.journal={journal} vl.boundary={boundary} vl.profile={profile} vl.resource={resource} vl.keeper={'on' if keeper else 'off'} vl.soak={'long' if soak else 'short'}",
+         "-append",f"console=ttyS0 rdinit=/init panic=1 quiet vl.phase={phase} vl.journal={journal} vl.boundary={boundary} vl.profile={profile} vl.resource={resource} vl.keeper={'on' if keeper else 'off'} vl.soak={'long' if soak else 'short'} vl.load={load_pattern}",
          "-drive",f"file={disk},format=raw,if=virtio,cache=none,aio=threads,bps={bps},iops={iops}"]
     # Only for the light Standard paired workload: expose the same guest
     # address-space size without promising 8 GiB of physical host RAM.
@@ -154,12 +155,12 @@ def boot(work,kernel,initramfs,disk,journal,phase,boundary,profile='synthetic',r
                 print("VL_HOST_MEMORY_OBSERVED",json.dumps({"profile":profile,"sampled_peak_rss_kib":peak}),flush=True)
                 rc=process.wait(timeout=5)
             else:
-                rc=process.wait(timeout=420 if soak else 180 if phase in ("benchmark","contention","paired","endurance","keeper_recover","batch_contract") else 120)
+                rc=process.wait(timeout=420 if soak else 180 if phase in ("benchmark","contention","paired","endurance","keeper_recover","batch_contract","batch_load") else 120)
             data=log.read_bytes()
             if rc or b"VL_VM_GUEST_PASS" not in data.splitlines() or b"VL_VM_RECOVERY_OK" not in data.splitlines():
                 raise RuntimeError(f"guest recovery failed rc={rc}")
             print("VM_RECOVERY_PASS",journal,boundary,profile,phase,flush=True)
-            if phase in ("benchmark","contention","paired","endurance","keeper_recover","batch_contract"):
+            if phase in ("benchmark","contention","paired","endurance","keeper_recover","batch_contract","batch_load"):
                 return data.decode(errors="strict").splitlines()
         finally:
             if process.poll() is None:
@@ -174,14 +175,17 @@ def main():
     parser.add_argument('--contention',action='store_true')
     parser.add_argument('--paired',action='store_true')
     parser.add_argument('--batch-contract',action='store_true')
+    parser.add_argument('--batch-load',choices=PATTERNS)
     parser.add_argument('--endurance',action='store_true')
     parser.add_argument('--keeper-faults',action='store_true')
     parser.add_argument('--soak',action='store_true')
     args=parser.parse_args()
     if args.profiles and args.wave not in ('02','03'): parser.error('--profiles requires wave 02 or 03')
     if args.wave=='03' and (not args.profiles or not args.resource): parser.error('wave 03 requires --profiles and --resource')
-    if args.batch_contract and (args.wave!='03' or args.resource!='low' or any((args.contention,args.paired,args.endurance,args.keeper_faults,args.soak))):
+    if args.batch_contract and (args.wave!='03' or args.resource!='low' or any((args.contention,args.paired,args.endurance,args.keeper_faults,args.soak,args.batch_load))):
         parser.error('--batch-contract requires exclusive wave 03 Low-End profile mode')
+    if args.batch_load and (args.wave!='03' or args.resource!='low' or any((args.contention,args.paired,args.endurance,args.keeper_faults,args.soak,args.batch_contract))):
+        parser.error('--batch-load requires exclusive wave 03 Low-End profile mode')
     binary=P(os.environ["VL_LAB_BINARY"]).resolve(strict=True)
     kernel=P(os.environ["VL_LAB_KERNEL"]).resolve(strict=True)
     # Copy kernel with its original version name (provided by CI) outside /boot.
@@ -191,6 +195,30 @@ def main():
         initramfs=build_guest(work,binary,kernel,with_dm=args.wave=="02" or args.keeper_faults,with_profiles=args.profiles)
         run("sha256sum",str(kernel),str(initramfs),str(binary))
         run("qemu-system-x86_64","--version")
+        if args.batch_load:
+            count=0
+            for profile in ("A","S","T"):
+                disk=work/f"{profile}-{args.batch_load}-batch-load.raw"
+                with disk.open("xb") as file:
+                    file.truncate(256*1024*1024)
+                run("mkfs.ext4","-q","-F","-m","0",str(disk))
+                lines=boot(work,kernel,initramfs,disk,"wal","batch_load","before",profile,args.resource,load_pattern=args.batch_load)
+                expected={(profile,args.batch_load,str(r),str(s)) for r in (1,2,3) for s in (1,4,8)}
+                markers=[tuple(x.split()[1:]) for x in lines if x.startswith("VL_BATCH_LOAD_PASS ")]
+                if len(markers)!=9 or set(markers)!=expected:
+                    raise ValueError("incomplete or duplicate batch load cases")
+                trace=[x.split()[1:] for x in lines if x.startswith("VL_BATCH_LOAD_ROW ")]
+                if len(trace)!=864 or any(tuple(row[:4]) not in expected for row in trace):
+                    raise ValueError("unexpected batch load trace")
+                for key in sorted(expected):
+                    rows=[row[4:] for row in trace if tuple(row[:4])==key]
+                    record=summarize(rows,int(key[3]),args.batch_load)
+                    print("VL_BATCH_LOAD_RECORD",json.dumps(dict(resource=args.resource,profile=profile,pattern=args.batch_load,repeat=int(key[2]),size=int(key[3]),**record),separators=(",",":")),flush=True)
+                    count+=1
+                disk.unlink()
+            assert count==27
+            print("VL_WAVE03_BATCH_LOAD_PASS",args.batch_load,"27/27",flush=True)
+            return
         if args.batch_contract:
             count=0
             for profile in ("A","S","T"):

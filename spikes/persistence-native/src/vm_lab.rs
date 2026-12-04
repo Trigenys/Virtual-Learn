@@ -235,7 +235,7 @@ fn corruption(){
             // Compare against a separately retained known value; no general
             // application-level checksum mechanism is claimed by this test.
             let mut rt=runtime(factory.clone());
-            assert_ne!(rt.read(|db|db.query_row("SELECT payload FROM items WHERE id=1",[],|r|r.get::<_,Vec<u8>>(0))).unwrap(),payload);
+            assert_ne!(rt.read(|db|db.query_row("SELECT payload FROM items WHERE id=1",[],|r|r.get::<_,Vec<u8>>(0))).unwrap(),payload.to_vec());
             assert!(rt.close(WAIT));
             let _guard=Owner::acquire(&f.root).unwrap();
             let raw=Connection::open_with_flags(&path,OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
@@ -251,13 +251,14 @@ fn corruption(){
             let mut staged=factory.clone();
             staged.installation.relative="restore.sqlite".into();
             let admitted=staged.open(Role::Reader).unwrap();
-            assert_eq!(admitted.query_row("SELECT payload FROM items WHERE id=1",[],|r|r.get::<_,Vec<u8>>(0)).unwrap(),payload);
+            assert_eq!(admitted.query_row("SELECT payload FROM items WHERE id=1",[],|r|r.get::<_,Vec<u8>>(0)).unwrap(),payload.to_vec());
             drop(admitted);
             let raw=Connection::open_with_flags(&candidate,OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
             assert_eq!(raw.query_row("PRAGMA integrity_check",[],|r|r.get::<_,String>(0)).unwrap(),"ok");
             assert!(raw.prepare("PRAGMA foreign_key_check").unwrap().query([]).unwrap().next().unwrap().is_none());
             drop(raw);
             assert!(!f.root.join("db.sqlite-wal").exists()&&!f.root.join("db.sqlite-journal").exists());
+            assert!(!f.root.join("restore.sqlite-wal").exists()&&!f.root.join("restore.sqlite-journal").exists());
             // Atomic rename on guest ext4; preserve the separately synced
             // quarantine before publication, and sync parent for durability.
             File::open(&f.root).unwrap().sync_all().unwrap();
@@ -265,7 +266,7 @@ fn corruption(){
             File::open(&f.root).unwrap().sync_all().unwrap();
         }
         let mut rt=runtime(factory.clone());
-        assert_eq!(rt.read(|db|db.query_row("SELECT payload FROM items WHERE id=1",[],|r|r.get::<_,Vec<u8>>(0))).unwrap(),payload);
+        assert_eq!(rt.read(|db|db.query_row("SELECT payload FROM items WHERE id=1",[],|r|r.get::<_,Vec<u8>>(0))).unwrap(),payload.to_vec());
         rt.submit(1,|db|db.execute("INSERT INTO items VALUES(3,X'03')",[])).unwrap().wait(WAIT).unwrap();
         assert!(rt.close(WAIT));
         assert_eq!(fs::read(&quarantine).unwrap(),corrupt);

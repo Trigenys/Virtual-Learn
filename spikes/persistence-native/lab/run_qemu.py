@@ -105,7 +105,7 @@ def boot(work,kernel,initramfs,disk,journal,phase,boundary,profile='synthetic',r
     # Only for the light Standard paired workload: expose the same guest
     # address-space size without promising 8 GiB of physical host RAM.
     # Do not change host overcommit settings, use swap, or downscale the guest.
-    sparse=(resource=="standard" and phase=="paired")
+    sparse=(resource=="standard" and phase in ("paired","endurance"))
     def kib_field(path,name):
         return int(next(line.split()[1] for line in P(path).read_text().splitlines() if line.startswith(name+":")))
     if sparse:
@@ -123,8 +123,8 @@ def boot(work,kernel,initramfs,disk,journal,phase,boundary,profile='synthetic',r
         process=sp.Popen(cmd,stdout=stream,stderr=sp.STDOUT)
         try:
             deadline=time.monotonic()+120
-            if phase in ("seed","eio"):
-                marker=b"VL_VM_BOUNDARY_READY" if phase=="seed" else b"VL_VM_EIO_BOUNDARY_READY"
+            if phase in ("seed","eio","keeper_seed"):
+                marker=b"VL_VM_BOUNDARY_READY" if phase in ("seed","keeper_seed") else b"VL_VM_EIO_BOUNDARY_READY"
                 while time.monotonic()<deadline:
                     if marker in log.read_bytes().splitlines():
                         process.kill()
@@ -153,12 +153,12 @@ def boot(work,kernel,initramfs,disk,journal,phase,boundary,profile='synthetic',r
                 print("VL_HOST_MEMORY_OBSERVED",json.dumps({"profile":profile,"sampled_peak_rss_kib":peak}),flush=True)
                 rc=process.wait(timeout=5)
             else:
-                rc=process.wait(timeout=180 if phase in ("benchmark","contention","paired") else 120)
+                rc=process.wait(timeout=180 if phase in ("benchmark","contention","paired","endurance","keeper_recover") else 120)
             data=log.read_bytes()
             if rc or b"VL_VM_GUEST_PASS" not in data.splitlines() or b"VL_VM_RECOVERY_OK" not in data.splitlines():
                 raise RuntimeError(f"guest recovery failed rc={rc}")
             print("VM_RECOVERY_PASS",journal,boundary,profile,phase,flush=True)
-            if phase in ("benchmark","contention","paired"):
+            if phase in ("benchmark","contention","paired","endurance","keeper_recover"):
                 return data.decode(errors="strict").splitlines()
         finally:
             if process.poll() is None:
@@ -172,6 +172,7 @@ def main():
     parser.add_argument('--resource',choices=tuple(RESOURCES))
     parser.add_argument('--contention',action='store_true')
     parser.add_argument('--paired',action='store_true')
+    parser.add_argument('--endurance',action='store_true')
     args=parser.parse_args()
     if args.profiles and args.wave not in ('02','03'): parser.error('--profiles requires wave 02 or 03')
     if args.wave=='03' and (not args.profiles or not args.resource): parser.error('wave 03 requires --profiles and --resource')
@@ -184,6 +185,52 @@ def main():
         initramfs=build_guest(work,binary,kernel,with_dm=args.wave=="02",with_profiles=args.profiles)
         run("sha256sum",str(kernel),str(initramfs),str(binary))
         run("qemu-system-x86_64","--version")
+        if args.wave=="03" and args.endurance:
+            count=0
+            for profile in ("A","S","T"):
+                disk=work/f"{args.resource}-{profile}-endurance.raw"
+                with disk.open("xb") as file:
+                    file.truncate(256*1024*1024)
+                run("mkfs.ext4","-q","-F","-m","0",str(disk))
+                lines=boot(work,kernel,initramfs,disk,"wal","endurance","before",profile,args.resource)
+                lines=[line.removeprefix("test vm_lab::db06_lab::endurance ... ") for line in lines]
+                key=[args.resource,profile]
+                def rows(prefix):
+                    return [x.split()[3:] for x in lines if x.split()[:3]==[prefix]+key]
+                samples=rows("VL_ENDURANCE_SAMPLE")
+                epochs=rows("VL_ENDURANCE_EPOCH")
+                passes=rows("VL_ENDURANCE_PASS")
+                assert [int(x[0]) for x in samples]==list(range(1,257))
+                assert [int(x[0]) for x in epochs]==list(range(1,9))
+                assert len(passes)==1
+                n,elapsed,peak_wal,peak_rss=map(int,passes[0])
+                assert n==256 and elapsed>=64000 and peak_wal<16*1024*1024 and peak_rss<32768
+                epoch_rows=[list(map(int,x)) for x in epochs]
+                assert all(log>copied>=0 and all_frames==done>0 for _,log,copied,all_frames,done,_,_ in epoch_rows)
+                raw=[int(x[1]) for x in samples]
+                assert all(x>0 for x in raw)
+                print("VL_ENDURANCE_RECORD",json.dumps({"resource":args.resource,"profile":profile,
+                    "elapsed_ms":elapsed,"samples_us":raw,"epochs":epoch_rows,"peak_wal_bytes":peak_wal,"peak_rss_kib":peak_rss},separators=(",",":")),flush=True)
+                disk.unlink();count+=1
+            assert count==3
+            print("VL_WAVE03_ENDURANCE_PASS",args.resource,"3/3",flush=True)
+            # School low-end is the declared target; run whole-VM interruption
+            # tests here, separately from the clean-shutdown endurance disks.
+            if args.resource=="low":
+                cases=0
+                for profile in ("A","S","T"):
+                    for boundary in ("before","after"):
+                        disk=work/f"{profile}-{boundary}-keeper.raw"
+                        with disk.open("xb") as file:
+                            file.truncate(256*1024*1024)
+                        run("mkfs.ext4","-q","-F","-m","0",str(disk))
+                        boot(work,kernel,initramfs,disk,"wal","keeper_seed",boundary,profile,args.resource)
+                        lines=boot(work,kernel,initramfs,disk,"wal","keeper_recover",boundary,profile,args.resource)
+                        assert lines.count(f"VL_KEEPER_CRASH_PASS {profile} {boundary}")==1
+                        disk.unlink();cases+=1
+                assert cases==6
+                print("VL_WAVE03_KEEPER_CRASH_PASS 6/6",flush=True)
+            return
         if args.wave=="03" and args.paired:
             count=0
             for profile in ("A","S","T"):

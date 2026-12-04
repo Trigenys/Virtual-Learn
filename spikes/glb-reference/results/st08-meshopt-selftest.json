@@ -1,0 +1,35 @@
+{
+  "schema": "vl-st08-meshopt-selftest/1",
+  "scope": "Node harness self-test only; meshopt not executed",
+  "source_base": "6833f9b7932ec857b96454750385a7267c0c7ec4",
+  "node": "v22.16.0",
+  "upstream": "6daea4695c48338363b08022d2fb15deaef6ac09",
+  "harness_git_blob": "580aa40151abebc92192609ec9c91d0a31a80ce5",
+  "selftest_stdout_sha256": "d8efd80d909efb653eb4f25a89feae680ebf2f8958dbaf9efb5cc46a3aad5f68",
+  "checks": {
+    "node_syntax": true,
+    "fixture_exact_and_cyclic": true,
+    "flipped_triangle_rejected": true,
+    "changed_vertex_rejected": true,
+    "deflate_roundtrip": true,
+    "missing_upstream_exit": 1,
+    "python_oracle_regression_passed": 6
+  },
+  "fixtures": [
+    {
+      "name": "fine",
+      "raw_bytes": 96,
+      "deflate_bytes": 52,
+      "raw_sha256": "c2ff868919e8194874e326de384618d52e8b2a377b9125cb468b900124f0d727"
+    },
+    {
+      "name": "grid",
+      "raw_bytes": 144408,
+      "deflate_bytes": 35141,
+      "raw_sha256": "062b19e235a4d43bea0cd4e454d8f9c58923db8a4521bcfc74870816b80837dd"
+    }
+  ],
+  "meshopt": "NOT_EXECUTED",
+  "draco": "NOT_EXECUTED",
+  "ktx2": "NOT_EXECUTED"
+}

@@ -43,6 +43,7 @@ for arg in $(cat /proc/cmdline); do
       vl.phase=eio) phase=eio;;
       vl.phase=corruption) phase=corruption;;
       vl.phase=benchmark) phase=benchmark;;
+      vl.phase=paired) phase=paired;;
       vl.phase=contention) phase=contention;;
       vl.resource=stress) VL_VM_RESOURCE=stress;;
       vl.resource=low) VL_VM_RESOURCE=low;;
@@ -99,6 +100,24 @@ if [ "$phase" = eio ]; then
         dmesg | grep -Ei 'I/O error.*dm-0|Buffer I/O error on dev dm-0|EXT4-fs.*dm-0.*(error|aborted|read-only)'
         echo VL_VM_EIO_BOUNDARY_READY
     ) &
+fi
+# Paired experiment: fresh process and independent DB for each run. Alternate order.
+if [ "$phase" = paired ]; then
+    [ "$VL_VM_PROFILE" != synthetic ] && [ "$VL_VM_JOURNAL" = wal ]
+    for repeat in 1 2 3; do
+        variants="fresh keeper"
+        if [ "$repeat" -eq 2 ]; then variants="keeper fresh"; fi
+        for variant in $variants; do
+            if ! su vl -s /bin/sh -c "export VL_VM_ROOT=/work VL_VM_LAB=1 VL_VM_JOURNAL=$VL_VM_JOURNAL VL_VM_BOUNDARY=$VL_VM_BOUNDARY VL_VM_PROFILE=$VL_VM_PROFILE VL_VM_RESOURCE=$VL_VM_RESOURCE VL_VM_REPEAT=$repeat VL_VM_VARIANT=$variant; /bin/vl-tests --exact vm_lab::db06_lab::benchmark --ignored --nocapture"; then
+                echo VL_VM_GUEST_FAIL
+                poweroff -f
+            fi
+        done
+    done
+    sync
+    umount /work
+    echo VL_VM_GUEST_PASS
+    poweroff -f
 fi
 # Fresh process and DB per repetition; keep earlier wave behavior unchanged.
 if [ "$phase" = benchmark ]; then

@@ -318,7 +318,10 @@ mod db06_lab {
             fs::write(root.join(".virtual-learn-owner.lock"),b"0").unwrap();
             fs::set_permissions(root.join(".virtual-learn-owner.lock"),Permissions::from_mode(0o600)).unwrap();
         }
-        let reference=Connection::open_with_flags(source.join("reference.sqlite"),OpenFlags::SQLITE_OPEN_READ_ONLY|OpenFlags::SQLITE_OPEN_URI).unwrap();
+        // Immutable reference shipped in root-owned initramfs, independently
+        // generated and checked after all host connections closed. No mutable
+        // production database is opened with immutable=1.
+        let reference=Connection::open_with_flags(format!("file:/db06/{}-{mode}/reference.sqlite?immutable=1",char::from(profile)),OpenFlags::SQLITE_OPEN_READ_ONLY|OpenFlags::SQLITE_OPEN_URI).unwrap();
         let approved=Evidence::read(&reference).unwrap();
         drop(reference);
         Factory{installation:Installation{root:root.into(),relative:"candidate.sqlite".into(),application_id:i32::from_be_bytes([b'V',b'L',0,profile]),version:9,journal},approved}

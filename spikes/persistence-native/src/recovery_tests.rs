@@ -116,15 +116,14 @@ fn process_kill_recovery(){
             child.0.kill().unwrap();assert!(!child.0.wait().unwrap().success());
             // Reopen for recovery under the stable marker; let SQLite recover its own journals.
             // A hot rollback journal may require RW access before readers.
-            {
-                let _guard=Owner::acquire(&f.root).unwrap();
-                let db=factory.open(Role::Writer).unwrap();drop(db);
-                let db=Connection::open_with_flags(factory.installation.path().unwrap(),OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();check(&db);
-            }
-            let mut rt=runtime(factory);
+            let mut rt=runtime(factory.clone());
             assert_eq!(read_count(&rt),if committed{2}else{1},"{mode}/{phase}");
             rt.submit(1,|db|db.execute("INSERT INTO items VALUES(3,X'03')",[])).unwrap().wait(WAIT).unwrap();
             assert!(rt.close(WAIT));
+            {
+                let _guard=Owner::acquire(&f.root).unwrap();
+                let db=Connection::open_with_flags(factory.installation.path().unwrap(),OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();check(&db);
+            }
             assert_eq!(fs::read(f.root.join(".virtual-learn-owner.lock")).unwrap(),b"0");
         }
     }

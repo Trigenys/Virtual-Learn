@@ -120,12 +120,12 @@ def boot(work,kernel,initramfs,disk,journal,phase,boundary,profile='synthetic',r
                         raise RuntimeError("guest exited before commit boundary")
                     time.sleep(.15)
                 raise TimeoutError("guest boundary not observed")
-            rc=process.wait(timeout=180 if phase=="benchmark" else 120)
+            rc=process.wait(timeout=180 if phase in ("benchmark","contention") else 120)
             data=log.read_bytes()
             if rc or b"VL_VM_GUEST_PASS" not in data.splitlines() or b"VL_VM_RECOVERY_OK" not in data.splitlines():
                 raise RuntimeError(f"guest recovery failed rc={rc}")
             print("VM_RECOVERY_PASS",journal,boundary,profile,phase,flush=True)
-            if phase=="benchmark":
+            if phase in ("benchmark","contention"):
                 return data.decode(errors="strict").splitlines()
         finally:
             if process.poll() is None:
@@ -137,6 +137,7 @@ def main():
     parser.add_argument('--wave', choices=('01','02','03'),default='01')
     parser.add_argument('--profiles',action='store_true')
     parser.add_argument('--resource',choices=tuple(RESOURCES))
+    parser.add_argument('--contention',action='store_true')
     args=parser.parse_args()
     if args.profiles and args.wave not in ('02','03'): parser.error('--profiles requires wave 02 or 03')
     if args.wave=='03' and (not args.profiles or not args.resource): parser.error('wave 03 requires --profiles and --resource')
@@ -149,6 +150,28 @@ def main():
         initramfs=build_guest(work,binary,kernel,with_dm=args.wave=="02",with_profiles=args.profiles)
         run("sha256sum",str(kernel),str(initramfs),str(binary))
         run("qemu-system-x86_64","--version")
+        if args.wave=="03" and args.contention:
+            count=0
+            for profile in ("A","S","T"):
+                for journal in ("wal","delete"):
+                    disk=work/f"{args.resource}-{profile}-{journal}-contention.raw"
+                    with disk.open("xb") as file:
+                        file.truncate(256*1024*1024)
+                    run("mkfs.ext4","-q","-F","-m","0",str(disk))
+                    lines=boot(work,kernel,initramfs,disk,journal,"contention","before",profile,args.resource)
+                    key=[args.resource,profile,journal]
+                    marker=["VL_CONTENTION_PASS",*key,"16","32"]
+                    assert sum(line.split()==marker for line in lines)==1
+                    samples=[line.split()[4:] for line in lines if line.split()[:4]==["VL_CONTENTION_SAMPLE",*key]]
+                    assert [int(x[0]) for x in samples]==list(range(1,33))
+                    raw=[int(x[1]) for x in samples]
+                    assert all(x>0 for x in raw)
+                    print("VL_CONTENTION_RECORD",json.dumps({"resource":args.resource,"profile":profile,"journal":journal,"rounds":16,
+                        "accepted":50,"refused":16,"samples_us":raw,"p95_us":sorted(raw)[30],"max_us":max(raw)},separators=(",",":")),flush=True)
+                    disk.unlink();count+=1
+            assert count==6
+            print("VL_WAVE03_CONTENTION_PASS",args.resource,"6/6",flush=True)
+            return
         if args.wave=="03":
             records=[]
             for profile in ("A","S","T"):
@@ -163,7 +186,8 @@ def main():
                     for repeat in (1,2,3):
                         key=[args.resource,profile,journal,str(repeat)]
                         def rows(prefix):
-                            return [line.split()[5:] for line in lines if line.split()[:5]==[prefix]+key]
+                            normalized=[line.removeprefix("test vm_lab::db06_lab::benchmark ... ") for line in lines]
+                            return [line.split()[5:] for line in normalized if line.split()[:5]==[prefix]+key]
                         samples=rows("VL_BENCH_SAMPLE")
                         workers=rows("VL_BENCH_WORKER")
                         assert [int(x[0]) for x in samples]==list(range(1,29))

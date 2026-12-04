@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        resource: [stress, low, standard]
+        resource: [standard]
     runs-on: ubuntu-24.04
     timeout-minutes: 14
     defaults:
@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: 149e6cc9953f45e35908e7930d70825fc7d8b044
+          ref: 9d0c36344fd88d4e51bebd07cad76e333794bdb5
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:

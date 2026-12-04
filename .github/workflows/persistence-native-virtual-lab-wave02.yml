@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: f5814cdc8a57519ee571822d8e1292ec386b9e07
+          ref: 21365a5d0ab3ddf07802fef08690a8639b534951
           persist-credentials: false
       - name: Compile the exact locked native test executable
         run: |

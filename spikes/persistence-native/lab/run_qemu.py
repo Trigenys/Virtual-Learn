@@ -144,6 +144,14 @@ def main():
                 boot(work,kernel,initramfs,disk,journal,"recover","before")
                 disk.unlink()
             print("VL_WAVE02_EIO_PASS 2/2",flush=True)
+            for journal in ("wal","delete"):
+                disk=work/f"{journal}-corruption.raw"
+                with disk.open("xb") as file:
+                    file.truncate(256*1024*1024)
+                run("mkfs.ext4","-q","-F","-m","0",str(disk))
+                boot(work,kernel,initramfs,disk,journal,"corruption","before")
+                disk.unlink()
+            print("VL_WAVE02_CORRUPTION_PASS 4/4",flush=True)
             return
         for journal in ("wal","delete"):
             for boundary in ("before","after"):

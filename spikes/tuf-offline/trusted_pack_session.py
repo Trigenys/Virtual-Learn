@@ -14,6 +14,7 @@ from local_cas import StorageError
 from pack_lifecycle import Packs, manifest
 from pack_archive import Limits, ArchiveIdentity
 from content_format import PackFormat, stage_pack, supported_formats
+from storage_admission import ZipQuota, ZipAdmission
 from tholos_candidate import TholosLabBridge, stage_tholos_candidate
 from glb_preflight import preflight as glb_preflight
 import archive_quarantine
@@ -221,10 +222,15 @@ class TrustedPacks:
         return self._import_archive(source,raw,metadata,now,limits,fail,archive_format,None)
 
     def import_bound_archive(self, source, raw, metadata, now, identity, limits=Limits(),
-                             fail=lambda:None, *, archive_format=PackFormat.ZIP32):
-        """Strict candidate: no missing identity, legacy fallback or unsigned digest."""
+                             fail=lambda:None, *, archive_format=PackFormat.ZIP32, quota=None):
+        """Strict candidate: no missing identity, legacy fallback or unsigned digest.
+
+        Optional ZIP quota admission applies only to the pack DB/CAS volume.
+        """
         require(type(identity) is ArchiveIdentity,'physical archive identity required')
-        return self._import_archive(source,raw,metadata,now,limits,fail,archive_format,identity)
+        require(quota is None or (type(quota) is ZipQuota and archive_format is PackFormat.ZIP32),
+                'explicit ZIP quota required')
+        return self._import_archive(source,raw,metadata,now,limits,fail,archive_format,identity,quota=quota)
 
     def import_tholos_lab(self, source, raw, metadata, now, identity, bridge,
                           limits=Limits(), fail=lambda:None):
@@ -234,7 +240,7 @@ class TrustedPacks:
         return self._import_archive(source,raw,metadata,now,limits,fail,
                                     PackFormat.THOLOS_V1,identity,bridge=bridge)
 
-    def _import_archive(self, source, raw, metadata, now, limits, fail, archive_format, identity, *, bridge=None):
+    def _import_archive(self, source, raw, metadata, now, limits, fail, archive_format, identity, *, bridge=None, quota=None):
         with self._operation():
             # Refuse unqualified formats before trust-state changes or source reads.
             require(type(archive_format) is PackFormat, 'explicit pack format required')
@@ -255,6 +261,13 @@ class TrustedPacks:
                 artifact=dict(manifest=digest(raw),format=archive_format.value,
                               sha256=identity.sha256,size=identity.size)
             packs = self._verified(raw, metadata, artifact=artifact)
+            admission = None
+            if quota is not None:
+                databases = self.db.execute('PRAGMA database_list').fetchall()
+                require(all(row[1] in ('main','temp') for row in databases), 'quota requires one pack database')
+                db_file = next(row[2] for row in databases if row[1]=='main')
+                admission = ZipAdmission(quota,db_file,self.cas.root,limits,identity,raw,manifest(raw,self.platform))
+                limits = admission.limits
             if bridge is None:
                 staging = stage_pack(source, raw, self.platform, self.cas.staging, limits,
                                      archive_format=archive_format, expected_archive=identity)
@@ -272,12 +285,23 @@ class TrustedPacks:
                 for descriptor in parsed['assets']:
                     self._validate_media(descriptor,staged[descriptor['sha256']])
                 sizes = {asset['sha256']: asset['size'] for asset in parsed['assets']}
+                if admission is not None:
+                    admission.before_cas()
                 for asset_digest, path in sorted(staged.items()):
                     self._before_commit(lambda: None)
                     with path.open('rb') as asset:
-                        self.cas.put(asset, asset_digest, sizes[asset_digest])
+                        if admission is None:
+                            self.cas.put(asset, asset_digest, sizes[asset_digest])
+                        else:
+                            self.cas.put(asset, asset_digest, sizes[asset_digest],budget=admission.cas_budget)
                 # CAS files have already been checked; SQL only records verified state.
-                return packs.stage(raw, now, fail=lambda: self._before_commit(fail))
+                if admission is not None:
+                    admission.before_sql()
+                def finish():
+                    self._before_commit(fail)
+                    if admission is not None:
+                        admission.before_commit()
+                return packs.stage(raw, now, fail=finish)
 
     def inspect_archive_residue(self, name):
         with self._operation():

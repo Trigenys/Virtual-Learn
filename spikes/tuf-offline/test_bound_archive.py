@@ -19,6 +19,8 @@ CORE=HERE.parent/'sqlite-core'
 sys.path.insert(0,str(CORE))
 from local_cas import LocalCAS,StorageError
 from pack_archive import ArchiveIdentity
+from storage_quota import Bytes, Quota
+from storage_admission import ZipQuota
 from tholos_candidate import TholosLabBridge
 from trusted_pack_session import TrustSession,TrustedPacks
 from continuity_session import ContinuityTrustSession
@@ -74,12 +76,12 @@ def exercise(root,trust,f):
         for script in (match.group(),*((CORE/n).read_text() for n in ('013_asset_registry.sql','014_pack_lifecycle.sql'))): db.executescript(script)
         cas=LocalCAS(root/'cas')
         packs=TrustedPacks(db,cas,'win-x64',trust)
-        def attempt(meta,identity):
+        def attempt(meta,identity,quota=None):
             with path.open('rb') as source:
                 if tholos:
                     return packs.import_tholos_lab(source,raw,meta,1,identity,
                         TholosLabBridge(Path(os.environ['VL_THOLOS_BRIDGE'])))
-                return packs.import_bound_archive(source,raw,meta,1,identity)
+                return packs.import_bound_archive(source,raw,meta,1,identity,quota=quota)
         def empty():
             assert db.execute('SELECT count(*) FROM installed_packs').fetchone()==(0,)
             assert not list(cas.staging.iterdir()) and not list(cas.objects.rglob(sha(b'asset')))
@@ -101,6 +103,21 @@ def exercise(root,trust,f):
             parser.assert_not_called()
         empty()
         path.write_bytes(archive)
+        quota=None
+        if not tholos:
+            mib=1024*1024
+            caps=Bytes(db=64*mib,wal=64*mib,journal=64*mib,cas=64*mib,
+                       staging=64*mib,cache=64*mib,backups=64*mib,other=64*mib)
+            allowance=Bytes(db=mib,wal=mib,journal=mib)
+            tiny=ZipQuota(Quota(caps,1,64*mib),allowance)
+            with patch(stage_name,side_effect=AssertionError('quota refusal reached staging')) as parser:
+                reject(lambda:attempt(approved,exact,tiny))
+                parser.assert_not_called()
+            empty()
+            quota=ZipQuota(Quota(caps,128*mib,64*mib),allowance)
+            with patch('storage_admission.ZipAdmission.before_cas',side_effect=StorageError('injected quota refusal')):
+                reject(lambda:attempt(approved,exact,quota))
+            empty()
         # Timed positive import, not setup or prior negative cases.
         # Only the dedicated lab job opts in to the sampling dependency.
         report_dir=os.environ.get('VL_SIGNED_REPORT_DIR')
@@ -109,7 +126,7 @@ def exercise(root,trust,f):
             from tree_sampler import TreeSampler
             with TreeSampler() as sampler:
                 started=time.perf_counter_ns()
-                release=attempt(approved,exact)
+                release=attempt(approved,exact,quota)
                 import_ns=time.perf_counter_ns()-started
             result=dict(schema='vl-st07-signed-import/1',format='tholos-v1' if tholos else 'zip32',
                         trust_adapter=type(trust).__name__,archive_bytes=len(archive),
@@ -120,8 +137,8 @@ def exercise(root,trust,f):
             out.write_text(json.dumps(result,sort_keys=True)+'\n',encoding='utf-8')
             print('SIGNED_IMPORT',json.dumps(result,sort_keys=True))
         else:
-            release=attempt(approved,exact)
-        assert attempt(approved,exact)==release
+            release=attempt(approved,exact,quota)
+        assert attempt(approved,exact,quota)==release
         assert db.execute('SELECT state FROM installed_packs').fetchone()==('verified',)
         with patch(stage_name,side_effect=AssertionError('revoked parser invocation')) as parser:
             reject(lambda:attempt(revoked,exact))

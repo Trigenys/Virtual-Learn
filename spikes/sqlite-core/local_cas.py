@@ -70,10 +70,12 @@ class LocalCAS:
         if n!=size or h.hexdigest()!=digest: raise StorageError('object corrupt')
         return p
 
-    def put(self,source,digest,size,fail=lambda:None):
+    def put(self,source,digest,size,fail=lambda:None,*,budget=None):
         """Stream into same-volume staging, verify, then publish. Never replace corrupt object."""
         self.require_writer()
+        if budget is not None and not callable(budget): raise StorageError('invalid storage budget')
         if type(size) is not int or not 0<=size<=self.max_object: raise StorageError('object size limit')
+        if budget is not None: budget(size)
         dst=self.path(digest)
         plain_path(self.staging,directory=True)
         fd,tmp=tempfile.mkstemp(prefix='asset-',dir=self.staging)
@@ -84,10 +86,13 @@ class LocalCAS:
                     if type(chunk) is not bytes or len(chunk)>CHUNK: raise StorageError('invalid source chunk')
                     n+=len(chunk)
                     if n>size: raise StorageError('size mismatch')
-                    h.update(chunk);out.write(chunk)
+                    if budget is not None: budget(len(chunk))
+                    h.update(chunk)
+                    if out.write(chunk)!=len(chunk): raise StorageError('short CAS write')
                 if n!=size or h.hexdigest()!=digest: raise StorageError('source integrity mismatch')
                 out.flush();os.fsync(out.fileno())
             fail()
+            if budget is not None: budget(0)
             if dst.exists(): self.verify(digest,size)
             else: os.replace(tmp,dst)
             return self.verify(digest,size)

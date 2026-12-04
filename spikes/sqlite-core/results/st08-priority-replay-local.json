@@ -1,0 +1,115 @@
+{
+  "schema": "vl-st08-priority-replay-summary/1",
+  "scope": "deterministic synthetic replay, not SQLite measurements",
+  "python": "3.13.5",
+  "source_base": "1d14e0ec6459235e7b7e54bb008f6ce65909664c",
+  "code_blob": "c44062ad2859da536322f5fe088d5d746552d486",
+  "test_blob": "c7b3c0051fb510d6a3bba2b4527d274b6c14fb1b",
+  "raw_report_git_blob": "d1bafec923119887ade98f9aebc218ec2cca9000",
+  "raw_report_sha256": "da86244fb271ee69aa51bdc78c805e778660f8c6dc91a605fbec9b06c42de3a5",
+  "tests_passed": 7,
+  "cases": 12,
+  "completed_saves": 1440,
+  "completed_packs": 144,
+  "burst": 4,
+  "age_us": 20000,
+  "pressure_us": [
+    [
+      20000,
+      80000
+    ]
+  ],
+  "columns": [
+    "scenario",
+    "policy",
+    "save_p95_us",
+    "pack_max_wait_us",
+    "finish_us"
+  ],
+  "rows": [
+    [
+      "nominal",
+      "fifo",
+      5000,
+      500,
+      477000
+    ],
+    [
+      "nominal",
+      "strict",
+      5000,
+      500,
+      477000
+    ],
+    [
+      "nominal",
+      "bounded",
+      5000,
+      500,
+      477000
+    ],
+    [
+      "nominal",
+      "bounded-pressure",
+      18000,
+      59500,
+      477000
+    ],
+    [
+      "burst",
+      "fifo",
+      15000,
+      11500,
+      239000
+    ],
+    [
+      "burst",
+      "strict",
+      7000,
+      22500,
+      239000
+    ],
+    [
+      "burst",
+      "bounded",
+      21000,
+      4500,
+      239000
+    ],
+    [
+      "burst",
+      "bounded-pressure",
+      59000,
+      55500,
+      239000
+    ],
+    [
+      "overload",
+      "fifo",
+      181000,
+      185500,
+      336000
+    ],
+    [
+      "overload",
+      "strict",
+      1000,
+      185500,
+      336000
+    ],
+    [
+      "overload",
+      "bounded",
+      217000,
+      74500,
+      336000
+    ],
+    [
+      "overload",
+      "bounded-pressure",
+      217000,
+      127500,
+      336000
+    ]
+  ]
+}

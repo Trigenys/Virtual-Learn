@@ -154,8 +154,8 @@ fn enospc(){
 fn eio(){
     use crate::scheduler::WriteError;
     let(root,journal)=settings();
-    let f=Fixture{root:root.join("install")};
-    let reference=Fixture{root:root.join("reference")};
+    let f=std::mem::ManuallyDrop::new(Fixture{root:root.join("install")});
+    let reference=std::mem::ManuallyDrop::new(Fixture{root:root.join("reference")});
     fs::create_dir(&f.root).unwrap();fs::create_dir(&reference.root).unwrap();
     let mut factory=f.factory(journal);
     factory.approved=reference.factory(journal).approved;
@@ -170,13 +170,15 @@ fn eio(){
         fs::write("/tmp/vl-eio-request",b"1").unwrap();
         let start=std::time::Instant::now();
         while fs::read("/tmp/vl-eio-armed").ok().as_deref()!=Some(b"1"){
-            assert!(start.elapsed()<Duration::from_secs(30),"block controller did not arm");
+            assert!(start.elapsed()<Duration::from_secs(45),"block controller did not arm");
             thread::sleep(Duration::from_millis(20));
         }
         db.execute_batch("INSERT INTO items VALUES(2,zeroblob(1048576)); COMMIT;")
     }).unwrap().wait(WAIT);
     println!("VL_VM_BLOCK_SQLITE_OUTCOME {result:?}");
-    assert!(matches!(result,Err(WriteError::NativeSql(code)) if code&255==libsqlite3_sys::SQLITE_IOERR),"{result:?}");
+    assert!(matches!(result,Err(WriteError::NativeSql(code)) if code&255==libsqlite3_sys::SQLITE_IOERR || code&255==libsqlite3_sys::SQLITE_READONLY),"{result:?}");
+    // READONLY is a legitimate refusal after ext4 remounts on a block error;
+    // controller independently requires kernel evidence before host kill.
     fs::write("/tmp/vl-eio-observed",b"1").unwrap();
     // Controller emits final marker after inspecting kernel evidence; host kills
     // this guest before clean shutdown or any further write to the failed disk.

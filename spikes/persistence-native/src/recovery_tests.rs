@@ -52,7 +52,7 @@ fn guarded_restore_on_both_journals(){
             check(&source);assert_eq!(Evidence::read(&source).unwrap(),factory.approved);
             // Use raw destination only inside exclusive maintenance, not runtime SQL.
             let destination=Connection::open_with_flags(factory.installation.path().unwrap(),OpenFlags::SQLITE_OPEN_READ_WRITE).unwrap();
-            destination.pragma_update(None,"synchronous",2).unwrap();
+            destination.pragma_update(None,"synchronous",journal.synchronous()).unwrap();
             backup(&source,&destination).unwrap();check(&destination);
             let mode:String=destination.pragma_query_value(None,"journal_mode",|r|r.get(0)).unwrap();
             assert_eq!(mode,match journal{Journal::Wal=>"wal",Journal::Delete=>"delete"});

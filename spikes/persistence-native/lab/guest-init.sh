@@ -13,7 +13,19 @@ i=0
 while [ ! -b /dev/vda ]; do
     i=$((i+1)); [ "$i" -lt 20 ]; sleep 1
 done
-mount -t ext4 -o rw /dev/vda /work
+# The sole virtual data disk may be mapped through a guest-only error target.
+device=/dev/vda
+case " $(cat /proc/cmdline) " in
+  *" vl.phase=eio "*)
+    [ "$(cat /sys/block/vda/size)" = 524288 ]
+    mkdir -p /dev/mapper /run
+    dmsetup --noudevsync --noudevrules create vl-data --table "0 524288 linear /dev/vda 0"
+    dmsetup mknodes vl-data
+    device=/dev/mapper/vl-data
+    [ -b "$device" ]
+    ;;
+esac
+mount -t ext4 -o rw "$device" /work
 # Guest-only installation owned by an ordinary user.
 chown 1000:1000 /work
 chmod 700 /work
@@ -26,6 +38,7 @@ for arg in $(cat /proc/cmdline); do
       vl.phase=seed) phase=seed;;
       vl.phase=recover) phase=recover;;
       vl.phase=enospc) phase=enospc;;
+      vl.phase=eio) phase=eio;;
       vl.journal=wal) VL_VM_JOURNAL=wal;;
       vl.journal=delete) VL_VM_JOURNAL=delete;;
       vl.boundary=before) VL_VM_BOUNDARY=before;;
@@ -41,6 +54,28 @@ echo "VL_VM_PROFILE phase=$phase journal=$VL_VM_JOURNAL boundary=$VL_VM_BOUNDARY
 grep MemTotal /proc/meminfo
 grep -c '^processor' /proc/cpuinfo
 uname -a
+if [ "$phase" = eio ]; then
+    (
+        i=0
+        while [ ! -f /tmp/vl-eio-request ]; do
+            i=$((i+1)); [ "$i" -lt 30 ]; sleep 1
+        done
+        dmsetup --noudevsync --noudevrules suspend --noflush --nolockfs vl-data
+        dmsetup --noudevsync --noudevrules reload vl-data --table "0 524288 error"
+        dmsetup --noudevsync --noudevrules resume vl-data
+        [ "$(dmsetup table vl-data)" = "0 524288 error" ]
+        echo VL_VM_DM_ERROR_ACTIVE
+        printf 1 > /tmp/vl-eio-armed
+        chmod 644 /tmp/vl-eio-armed
+        i=0
+        while [ ! -f /tmp/vl-eio-observed ]; do
+            i=$((i+1)); [ "$i" -lt 30 ]; sleep 1
+        done
+        dmesg | tail -40
+        dmesg | grep -Ei 'I/O error.*dm-0|Buffer I/O error on dev dm-0|EXT4-fs.*dm-0.*error' >/dev/null
+        echo VL_VM_EIO_BOUNDARY_READY
+    ) &
+fi
 # su starts a non-root workload; variables supplied explicitly in fixed command.
 if su vl -s /bin/sh -c "export VL_VM_ROOT=/work VL_VM_LAB=1 VL_VM_JOURNAL=$VL_VM_JOURNAL VL_VM_BOUNDARY=$VL_VM_BOUNDARY; /bin/vl-tests --exact vm_lab::$phase --ignored --nocapture"; then
     [ "$phase" = recover ] || [ "$phase" = enospc ]

@@ -1,0 +1,151 @@
+{
+  "schema": "vl-st08-normal-mip-summary/1",
+  "scope": "actual Pillow roundtrips and synthetic 1D mip probe, not GPU or KTX2",
+  "base": "2559312952b13eef92dfca32c2164af3b985d0ab",
+  "python": "3.13.5",
+  "pillow": "12.3.0",
+  "libwebp": "1.6.0",
+  "jpeg": "6.2",
+  "blobs": [
+    "752059e40eb39809e7e662dca86aae808527034e",
+    "a845e70618f0caf55f9ab2c2170ab5725a7d0eeb",
+    "96191448d8e35b7b12f90ef7180fe851d3dfc084"
+  ],
+  "raw_report_sha256": "a1f5d9ad5429196da737c08bf64d882b8c182cb3a6c2bc51d0df36a774cda7c7",
+  "tests_passed": 7,
+  "normal_fixture_pixels": 4096,
+  "experimental_limit_deg": 3,
+  "normal_columns": [
+    "codec",
+    "encoded_bytes",
+    "median_deg",
+    "p95_deg",
+    "max_deg",
+    "pixels_over_limit",
+    "accepted"
+  ],
+  "normal_rows": [
+    [
+      "PNG",
+      181,
+      0,
+      0,
+      0,
+      0,
+      true
+    ],
+    [
+      "WebP lossless",
+      70,
+      0,
+      0,
+      0,
+      0,
+      true
+    ],
+    [
+      "WebP q90",
+      306,
+      2.0274025482349,
+      20.365067843145823,
+      31.527261386488085,
+      1988,
+      false
+    ],
+    [
+      "WebP q60",
+      270,
+      4.157865622468941,
+      22.374329697691667,
+      32.694407706804974,
+      2313,
+      false
+    ],
+    [
+      "JPEG q95 4:4:4",
+      2852,
+      0.26795206742399436,
+      1.3963919308414294,
+      1.3963919308414294,
+      0,
+      true
+    ],
+    [
+      "JPEG q75",
+      1511,
+      4.264286195203832,
+      21.437840219210415,
+      29.923097300098473,
+      2484,
+      false
+    ]
+  ],
+  "mean_normal": {
+    "direction": [
+      0,
+      0.006535808113582041,
+      0.9999786413780558
+    ],
+    "resultant_length": 0.5981300935181777
+  },
+  "mip_experimental_min_contrast": 0.3,
+  "mip_columns": [
+    "scale",
+    "texels",
+    "min_contrast",
+    "retained",
+    "expected"
+  ],
+  "mip_rows": [
+    [
+      1,
+      64,
+      0.9957958827923875,
+      8,
+      8
+    ],
+    [
+      2,
+      32,
+      0.49789794139619376,
+      8,
+      8
+    ],
+    [
+      4,
+      16,
+      0.24894897069809688,
+      0,
+      8
+    ],
+    [
+      8,
+      8,
+      0,
+      0,
+      8
+    ],
+    [
+      16,
+      4,
+      0,
+      0,
+      8
+    ],
+    [
+      32,
+      2,
+      0,
+      0,
+      8
+    ],
+    [
+      64,
+      1,
+      0,
+      0,
+      8
+    ]
+  ],
+  "native_codecs": "NOT_EXECUTED"
+}

@@ -14,6 +14,7 @@ from local_cas import StorageError
 from pack_lifecycle import Packs, manifest
 from pack_archive import Limits, ArchiveIdentity
 from content_format import PackFormat, stage_pack, supported_formats
+from tholos_candidate import TholosLabBridge, stage_tholos_candidate
 from glb_preflight import preflight as glb_preflight
 import archive_quarantine
 
@@ -225,11 +226,22 @@ class TrustedPacks:
         require(type(identity) is ArchiveIdentity,'physical archive identity required')
         return self._import_archive(source,raw,metadata,now,limits,fail,archive_format,identity)
 
-    def _import_archive(self, source, raw, metadata, now, limits, fail, archive_format, identity):
+    def import_tholos_lab(self, source, raw, metadata, now, identity, bridge,
+                          limits=Limits(), fail=lambda:None):
+        """Explicit laboratory path; does not enable Tholos in the ordinary port."""
+        require(type(identity) is ArchiveIdentity, 'physical archive identity required')
+        require(type(bridge) is TholosLabBridge, 'explicit lab bridge required')
+        return self._import_archive(source,raw,metadata,now,limits,fail,
+                                    PackFormat.THOLOS_V1,identity,bridge=bridge)
+
+    def _import_archive(self, source, raw, metadata, now, limits, fail, archive_format, identity, *, bridge=None):
         with self._operation():
             # Refuse unqualified formats before trust-state changes or source reads.
             require(type(archive_format) is PackFormat, 'explicit pack format required')
-            require(archive_format in supported_formats(), 'pack format not qualified')
+            require(archive_format in supported_formats() or
+                    (archive_format is PackFormat.THOLOS_V1 and
+                     type(bridge) is TholosLabBridge and type(identity) is ArchiveIdentity),
+                    'pack format not qualified')
             limits.validate()
             # Authenticate the exact manifest closure before reading/decompressing
             # the untrusted transport. TUF state may advance even if the archive
@@ -243,8 +255,13 @@ class TrustedPacks:
                 artifact=dict(manifest=digest(raw),format=archive_format.value,
                               sha256=identity.sha256,size=identity.size)
             packs = self._verified(raw, metadata, artifact=artifact)
-            with stage_pack(source, raw, self.platform, self.cas.staging, limits,
-                            archive_format=archive_format, expected_archive=identity) as staged:
+            if bridge is None:
+                staging = stage_pack(source, raw, self.platform, self.cas.staging, limits,
+                                     archive_format=archive_format, expected_archive=identity)
+            else:
+                staging = stage_tholos_candidate(source, raw, self.platform, self.cas.staging, limits,
+                                                 expected_archive=identity, bridge=bridge)
+            with staging as staged:
                 parsed = manifest(raw, self.platform)
                 # Resolve authorized dependency closure and verify dependency assets
                 # before publishing any candidate objects.

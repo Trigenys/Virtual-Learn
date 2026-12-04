@@ -59,6 +59,23 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 writeln!(out, "{}\t{}", file.path, file.size)?;
             }
         }
+        Some("batch") if args.next().is_none() => {
+            // Fixed header + bounded inventory followed by files in table order.
+            // No caller-supplied path, no interactive protocol, one archive open.
+            let mut inventory = Vec::new();
+            for file in archive.files() {
+                writeln!(&mut inventory, "{}\t{}", file.path, file.size)?;
+            }
+            if inventory.len() > 32768 {
+                return Err("inventory too large".into());
+            }
+            out.write_all(b"VLB1")?;
+            out.write_all(&(inventory.len() as u32).to_le_bytes())?;
+            out.write_all(&inventory)?;
+            for index in 0..archive.files().len() {
+                archive.write_file_to(index, &mut out)?;
+            }
+        }
         Some("read") => {
             let name = args.next().ok_or("missing name")?;
             let size = args.next().ok_or("missing size")?.parse::<u64>()?;

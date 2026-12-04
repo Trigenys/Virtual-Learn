@@ -106,3 +106,6 @@ PR #96 merged at 86e4d8a after 15/15 checks on cc82b7f; native signed fixture ac
 Pilot c126e6a 9/9, native run 47306193281; real size/median results recorded in ST07_DIFFERENTIAL_PROTOCOL.md. New release profile, internal GLB fixture, 12 pairs, sampled process-tree RSS on both OS, logical staging high-water accounting, four actual signed-import timings (two formats/two trust sessions). Lab-only psutil 7.2.2 wheels hash-pinned; no production dependency. New CI pending. Physical allocation peak, field corpus/PC, repeated signed-import and p95/p99 remain unqualified; do not infer production performance. #53 PARTIEL.
 
 Corpus externe réel : deux GLB texturés Microsoft CC0 (Khronos e124e8d), tailles et identifiants Git vérifiés, SHA-256 dans rapport, téléchargement borné. Aucun asset propriétaire/NC ni validation E5. 7 corpus, 168 observations/OS prévues. Voir protocole, CI requise.
+
+## Batch bridge candidate
+One process/open per archive with bounded VLB1 response spool; exact inventory and SHA-256 validation before publication. Explicit legacy path retained for paired benchmark. No new parser, format, ABI or background service. Workflow YAML corrected (native run failed before jobs). See ST07_DIFFERENTIAL_PROTOCOL.md. New CI pending.

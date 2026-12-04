@@ -29,7 +29,7 @@ function fixture(t){
  const db=new DatabaseSync(anchorPath);db.exec('CREATE TABLE trust_anchor(identity TEXT PRIMARY KEY,digest TEXT NOT NULL,sequence INTEGER NOT NULL) STRICT');db.prepare('INSERT INTO trust_anchor VALUES(?,?,0)').run(identity,sha(fs.readFileSync(path.join(dir,'cache.trust-state.json'))));db.close();
  const manifest=(pack,deps=[])=>json({v:1,pack,version:'1',platform:'win-x64',sequence:1,assets:[{sha256:sha(Buffer.from('asset')),size:5,media_type:'application/octet-stream',purpose:'fixture'}],dependencies:deps});
  const base=manifest('base'),mid=manifest('mid',[sha(base)]),top=manifest('pct',[sha(mid)]),all=[base,mid,top];
- const publish=(v=1,authorized=all,expiry=expires())=>{const tt=signed('targets',v,{targets:Object.fromEntries(authorized.map(b=>['manifests/'+sha(b)+'.json',{length:b.length,hashes:{sha256:sha(b)}}]))},[targets]);const sn=signed('snapshot',v,{meta:{'targets.json':{version:v,length:tt.length,hashes:{sha256:sha(tt)}}}},[snapshot]);const ts=signed('timestamp',v,{meta:{'snapshot.json':{version:v,length:sn.length,hashes:{sha256:sha(sn)}}}},[timestamp],expiry);return {'timestamp.json':b64(ts),[v+'.snapshot.json']:b64(sn),[v+'.targets.json']:b64(tt)};};
+ const publish=(v=1,authorized=all,expiry=expires(),variants={})=>{const tt=signed('targets',v,{targets:{...Object.fromEntries(authorized.map(b=>['manifests/'+sha(b)+'.json',{length:b.length,hashes:{sha256:sha(b)}}])),...variants}},[targets]);const sn=signed('snapshot',v,{meta:{'targets.json':{version:v,length:tt.length,hashes:{sha256:sha(tt)}}}},[snapshot]);const ts=signed('timestamp',v,{meta:{'snapshot.json':{version:v,length:sn.length,hashes:{sha256:sha(sn)}}}},[timestamp],expiry);return {'timestamp.json':b64(ts),[v+'.snapshot.json']:b64(sn),[v+'.targets.json']:b64(tt)};};
  const verify=(metadata=publish(),manifests=all)=>verifyBatch({entry,cache,anchorPath,identity,metadata,manifests:manifests.map(b64)});
  const rotate=(v=2,bad=false)=>{
  const next=[key(),key(),key()];
@@ -55,6 +55,23 @@ test('existing Packs and CAS use real TUF closure on stage and activation',async
  const input=JSON.stringify({dir:f.dir,cache:f.cache,anchorPath:f.anchorPath,identity:f.identity,node:process.execPath,manifests:f.all.map(b64),m1:f.publish(1),m2:f.publish(2,[f.mid,f.top])});
  const result=spawnSync(process.env.PYTHON||'python3',[path.join(__dirname,'integration_pack.py')],{input,encoding:'utf8',timeout:90000});
  assert.equal(result.status,0,result.stderr||String(result.error));assert.match(result.stdout,/verified stage\/activate/);
+});
+
+test('physical variant and manifest closure authorized together by both trust adapters',async t=>{
+ const f=fixture(t),{spawnSync}=require('node:child_process'),python=process.env.PYTHON||'python3';
+ const script=path.join(__dirname,'test_bound_archive.py');
+ const built=spawnSync(python,[script,'build'],{input:b64(f.base),encoding:'utf8',timeout:20000});
+ assert.equal(built.status,0,built.stderr||String(built.error));
+ const archive=Buffer.from(built.stdout.trim(),'base64');
+ const descriptor=json({v:1,manifest:sha(f.base),format:'zip32',sha256:sha(archive),size:archive.length});
+ const variants={['variants/'+sha(f.base)+'/zip32.json']:{length:descriptor.length,hashes:{sha256:sha(descriptor)}}};
+ const unsigned=f.publish(1),approved=f.publish(2,f.all,expires(),variants),revoked=f.publish(3);
+ await f.verify(unsigned);
+ const initial={};for(const role of ['root','timestamp','snapshot','targets'])initial[role]=b64(fs.readFileSync(path.join(f.cache,role+'.json')));
+ const input=JSON.stringify({dir:f.dir,cache:f.cache,anchorPath:f.anchorPath,identity:f.identity,node:process.execPath,base:b64(f.base),archive:b64(archive),unsigned,approved,revoked,initial,clock:JSON.parse(fs.readFileSync(path.join(f.dir,'cache.trust-state.json'))).lastSeenMs});
+ const result=spawnSync(python,[script,'verify'],{input,encoding:'utf8',timeout:90000});
+ assert.equal(result.status,0,(result.stderr||'')+'\n'+(result.stdout||'')+'\n'+String(result.error));
+ assert.match(result.stdout,/PASS both trust adapters/);
 });
 
 test('signed GLB admission requires reference validation before CAS publication',async t=>{

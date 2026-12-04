@@ -29,6 +29,20 @@ class Limits:
               and self.object <= self.total and self.entries <= 257 and self.seconds <= 30,
               'laboratory ceiling')
 
+@dataclass(frozen=True)
+class ArchiveIdentity:
+    """Expected physical bytes, not a proof of signature or authorization."""
+    sha256: str
+    size: int
+
+    def validate(self, limits):
+        check(type(self.sha256) is str and len(self.sha256) == 64
+              and all(c in '0123456789abcdef' for c in self.sha256),
+              'invalid archive digest')
+        check(type(self.size) is int and 0 < self.size <= limits.archive,
+              'invalid archive size')
+
+
 def _canonical_layout(snapshot, allowed):
     """Small ZIP32 candidate profile, not a general-purpose ZIP validator.
 
@@ -81,7 +95,7 @@ def _canonical_layout(snapshot, allowed):
         check(next_offset == cd_offset, 'unreferenced local bytes')
 
 @contextmanager
-def staged_archive(source, raw_manifest, platform, staging_root, limits=Limits()):
+def staged_archive(source, raw_manifest, platform, staging_root, limits=Limits(), *, expected_archive=None):
     """Caller owns a private staging root and open regular source.
 
     Exact manifest bytes are supplied by caller, not trusted from ZIP. Only
@@ -91,6 +105,9 @@ def staged_archive(source, raw_manifest, platform, staging_root, limits=Limits()
     hard process isolation or disk reservation.
     """
     limits.validate()
+    if expected_archive is not None:
+        check(type(expected_archive) is ArchiveIdentity, 'invalid archive identity')
+        expected_archive.validate(limits)
     parsed = manifest(raw_manifest, platform)
     expected = {}
     for asset in parsed['assets']:
@@ -106,6 +123,8 @@ def staged_archive(source, raw_manifest, platform, staging_root, limits=Limits()
           not (getattr(initial, 'st_file_attributes', 0) & getattr(stat, 'FILE_ATTRIBUTE_REPARSE_POINT', 0)),
           'source not private regular file')
     check(0 < initial.st_size <= limits.archive, 'compressed archive limit')
+    if expected_archive is not None:
+        check(initial.st_size == expected_archive.size, 'archive size mismatch')
     deadline = time.monotonic() + limits.seconds
 
     def budget(n=0):
@@ -117,6 +136,7 @@ def staged_archive(source, raw_manifest, platform, staging_root, limits=Limits()
         # Bound and snapshot the source before parsing central directory.
         snapshot = work / 'archive.zip'
         copied = 0
+        archive_hash = hashlib.sha256() if expected_archive is not None else None
         source.seek(0)
         try:
             with snapshot.open('xb') as out:
@@ -126,7 +146,13 @@ def staged_archive(source, raw_manifest, platform, staging_root, limits=Limits()
                     check(copied <= limits.archive and copied <= initial.st_size, 'compressed archive limit')
                     budget(len(chunk))
                     out.write(chunk)
+                    if archive_hash is not None:
+                        archive_hash.update(chunk)
                 check(copied == initial.st_size, 'source size changed')
+                if archive_hash is not None:
+                    check(copied == expected_archive.size and
+                          archive_hash.hexdigest() == expected_archive.sha256,
+                          'archive digest mismatch')
                 out.flush()
                 os.fsync(out.fileno())
             budget()

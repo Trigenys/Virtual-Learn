@@ -1,0 +1,102 @@
+"""ST-07 strict variant admission: real signed fixture, both trust implementations."""
+import base64
+import hashlib
+import io
+import json
+import os
+import re
+import sqlite3
+import sys
+import zipfile
+from pathlib import Path
+from unittest.mock import patch
+
+HERE=Path(__file__).resolve().parent
+CORE=HERE.parent/'sqlite-core'
+sys.path.insert(0,str(CORE))
+from local_cas import LocalCAS,StorageError
+from pack_archive import ArchiveIdentity
+from trusted_pack_session import TrustSession,TrustedPacks
+from continuity_session import ContinuityTrustSession
+from trust_continuity import Journal
+from test_nv_binding import MemoryAnchor
+
+def sha(b): return hashlib.sha256(b).hexdigest()
+def decode(m): return {k:base64.b64decode(v,validate=True) for k,v in m.items()}
+
+def build(raw,reverse=False):
+    data=b'asset'
+    entries=[('manifest.json',raw),('assets/'+sha(data),data)]
+    if reverse: entries.reverse()
+    out=io.BytesIO()
+    with zipfile.ZipFile(out,'w') as z:
+        for name,value in entries:
+            z.writestr(zipfile.ZipInfo(name,date_time=(2020,1,1,0,0,0)),value)
+    return out.getvalue()
+
+def reject(fn):
+    try: fn()
+    except StorageError: return
+    raise AssertionError('expected rejection')
+
+def exercise(root,trust,f):
+    root.mkdir()
+    raw=base64.b64decode(f['base'],validate=True)
+    archive=base64.b64decode(f['archive'],validate=True)
+    repack=build(raw,True)
+    assert len(archive)==len(repack) and sha(archive)!=sha(repack)
+    exact=ArchiveIdentity(sha(archive),len(archive))
+    other=ArchiveIdentity(sha(repack),len(repack))
+    unsigned,approved,revoked=(decode(f[k]) for k in ('unsigned','approved','revoked'))
+    path=root/'candidate.zip'
+    path.write_bytes(archive)
+    with sqlite3.connect(root/'packs.db',cached_statements=0) as db:
+        db.execute('PRAGMA foreign_keys=ON');db.execute('PRAGMA recursive_triggers=ON')
+        ddl=(CORE/'001_autonomous_core.sql').read_text()
+        match=re.search(r'CREATE TABLE content_releases \([\s\S]*?\) STRICT;',ddl)
+        for script in (match.group(),*((CORE/n).read_text() for n in ('013_asset_registry.sql','014_pack_lifecycle.sql'))): db.executescript(script)
+        cas=LocalCAS(root/'cas')
+        packs=TrustedPacks(db,cas,'win-x64',trust)
+        def attempt(meta,identity):
+            with path.open('rb') as source:
+                return packs.import_bound_archive(source,raw,meta,1,identity)
+        def empty():
+            assert db.execute('SELECT count(*) FROM installed_packs').fetchone()==(0,)
+            assert not list(cas.staging.iterdir()) and not list(cas.objects.rglob(sha(b'asset')))
+        with patch('trusted_pack_session.stage_pack',side_effect=AssertionError('unauthorized parser invocation')) as parser:
+            reject(lambda:attempt(unsigned,exact))
+            reject(lambda:attempt(approved,other))
+            reject(lambda:attempt(approved,None))
+            parser.assert_not_called()
+        empty()
+        path.write_bytes(repack)
+        with patch('pack_archive._canonical_layout',side_effect=AssertionError('wrong physical bytes reached parser')) as parser:
+            reject(lambda:attempt(approved,exact))
+            parser.assert_not_called()
+        empty()
+        path.write_bytes(archive)
+        release=attempt(approved,exact)
+        assert attempt(approved,exact)==release
+        assert db.execute('SELECT state FROM installed_packs').fetchone()==('verified',)
+        with patch('trusted_pack_session.stage_pack',side_effect=AssertionError('revoked parser invocation')) as parser:
+            reject(lambda:attempt(revoked,exact))
+            reject(lambda:attempt(approved,exact))
+            parser.assert_not_called()
+        assert db.execute('SELECT count(*) FROM installed_packs').fetchone()==(1,)
+        assert cas.verify(sha(b'asset'),5).read_bytes()==b'asset'
+
+def main():
+    if sys.argv[1]=='build':
+        raw=base64.b64decode(sys.stdin.read(),validate=True)
+        print(base64.b64encode(build(raw)).decode())
+        return
+    f=json.load(sys.stdin);root=Path(f['dir'])
+    legacy=TrustSession(f['node'],HERE/'trust_session.cjs',os.environ['TUF_MODULE'],f['cache'],f['anchorPath'],f['identity'])
+    exercise(root/'legacy-bound',legacy,f)
+    journal=Journal(root/'bound-journal.sqlite',MemoryAnchor(),'fixture-device','fixture-repo','fixture-epoch')
+    journal.bootstrap(decode(f['initial']),f['clock'])
+    anchored=ContinuityTrustSession(f['node'],os.environ['TUF_MODULE'],journal)
+    exercise(root/'anchored-bound',anchored,f)
+    print('PASS both trust adapters: missing, wrong, valid, repacked, revoked and rollback variants')
+
+if __name__=='__main__': main()

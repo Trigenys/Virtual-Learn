@@ -289,3 +289,197 @@ fn corruption(){
     }
     println!("VL_VM_RECOVERY_OK");
 }
+
+
+// Actual DB06 profiles, independently generated from the pinned migration runner.
+// All operations below are test-only, on separate disposable guest disks.
+mod db06_lab {
+    use super::*;
+    use crate::scheduler::WriteError;
+    use std::{fs::{File,OpenOptions,Permissions},os::{fd::AsRawFd,unix::fs::PermissionsExt},io::{Seek,SeekFrom}};
+    const BASE:[u8;32]=[0xf1;32];
+    const NEXT:[u8;32]=[0xf2;32];
+    const PAYLOAD:&str=r#"{"lab":"vl-db06-payload-7b6f2a"}"#;
+    const INSERT_MANY:&str="WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<50000) INSERT INTO asset_objects SELECT CAST(printf('%032d',i) AS BLOB),i,1 FROM n;";
+    fn profile()->u8{
+        match std::env::var("VL_VM_PROFILE").unwrap().as_str(){
+            "A"=>b'A',"S"=>b'S',"T"=>b'T',_=>panic!("invalid profile")
+        }
+    }
+    fn factory(root:&std::path::Path,journal:Journal,create:bool)->Factory{
+        let profile=profile();
+        let mode=match journal{Journal::Wal=>"wal",Journal::Delete=>"delete"};
+        let source=PathBuf::from("/db06").join(format!("{}-{mode}",char::from(profile)));
+        if create{
+            fs::create_dir(root).unwrap();
+            fs::set_permissions(root,Permissions::from_mode(0o700)).unwrap();
+            fs::copy(source.join("candidate.sqlite"),root.join("candidate.sqlite")).unwrap();
+            fs::set_permissions(root.join("candidate.sqlite"),Permissions::from_mode(0o600)).unwrap();
+            fs::write(root.join(".virtual-learn-owner.lock"),b"0").unwrap();
+            fs::set_permissions(root.join(".virtual-learn-owner.lock"),Permissions::from_mode(0o600)).unwrap();
+        }
+        let reference=Connection::open_with_flags(source.join("reference.sqlite"),OpenFlags::SQLITE_OPEN_READ_ONLY|OpenFlags::SQLITE_OPEN_URI).unwrap();
+        let approved=Evidence::read(&reference).unwrap();
+        drop(reference);
+        Factory{installation:Installation{root:root.into(),relative:"candidate.sqlite".into(),application_id:i32::from_be_bytes([b'V',b'L',0,profile]),version:9,journal},approved}
+    }
+    fn seed_asset(rt:&Runtime){
+        assert_eq!(rt.read(|db|db.query_row("SELECT settings FROM policy_versions WHERE policy_id=?1",[&[b'p';16][..]],|r|r.get::<_,String>(0))),Ok("{}".into()));
+        assert_eq!(rt.read(|db|db.query_row("SELECT count(*) FROM asset_objects",[],|r|r.get::<_,i64>(0))),Ok(0));
+        assert_eq!(rt.submit(32,|db|db.execute("INSERT INTO asset_objects VALUES(?1,12,1)",[&BASE[..]])).unwrap().wait(WAIT),Ok(1));
+    }
+    fn assets(rt:&Runtime,expected:&[[u8;32]]){
+        let rows=rt.read(|db|{
+            let mut s=db.prepare("SELECT sha256 FROM asset_objects ORDER BY sha256")?;
+            let rows=s.query_map([],|r|r.get::<_,Vec<u8>>(0))?;
+            rows.collect::<rusqlite::Result<Vec<_>>>()
+        }).unwrap();
+        assert_eq!(rows,expected.iter().map(|b|b.to_vec()).collect::<Vec<_>>());
+        assert_eq!(rt.read(|db|db.query_row("SELECT settings FROM policy_versions WHERE policy_id=?1",[&[b'p';16][..]],|r|r.get::<_,String>(0))),Ok("{}".into()));
+    }
+    fn check_closed(factory:&Factory){
+        let _owner=Owner::acquire(&factory.installation.root).unwrap();
+        let db=Connection::open_with_flags(factory.installation.path().unwrap(),OpenFlags::SQLITE_OPEN_READ_WRITE).unwrap();
+        assert_eq!(db.query_row("PRAGMA integrity_check",[],|r|r.get::<_,String>(0)).unwrap(),"ok");
+        assert!(db.prepare("PRAGMA foreign_key_check").unwrap().query([]).unwrap().next().unwrap().is_none());
+        db.close().unwrap();
+    }
+    fn continue_write(rt:&Runtime){
+        assets(rt,&[BASE]);
+        assert_eq!(rt.submit(32,|db|db.execute("INSERT INTO asset_objects VALUES(?1,13,2)",[&NEXT[..]])).unwrap().wait(WAIT),Ok(1));
+        assets(rt,&[BASE,NEXT]);
+    }
+    #[test] #[ignore="actual DB06 guest fixtures only"]
+    fn enospc(){
+        let(root,journal)=settings();
+        let f=factory(&root.join("profile"),journal,true);
+        let mut rt=runtime(f.clone());seed_asset(&rt);
+        let available=rt.pressure().unwrap().available;
+        assert!(available>18*1024*1024&&available<=32*1024*1024);
+        let filler=f.installation.root.join("filler");
+        let target=filler.clone();
+        let result=rt.submit_estimated(1,1024*1024,move|db|{
+            db.execute_batch("BEGIN IMMEDIATE")?;
+            let file=OpenOptions::new().create_new(true).write(true).open(target).unwrap();
+            unsafe extern "C"{fn posix_fallocate(fd:i32,offset:i64,len:i64)->i32;}
+            let mut offset=0i64;
+            for chunk in [1024*1024i64,4096]{
+                loop{
+                    assert!(offset+chunk<=33*1024*1024);
+                    let rc=unsafe{posix_fallocate(file.as_raw_fd(),offset,chunk)};
+                    if rc==28{break}
+                    assert_eq!(rc,0);offset+=chunk;
+                }
+            }
+            file.sync_all().unwrap();drop(file);
+            println!("VL_VM_DB06_KERNEL_ENOSPC allocated={offset}");
+            db.execute_batch(INSERT_MANY)?;
+            db.execute_batch("COMMIT")
+        }).unwrap().wait(WAIT);
+        println!("VL_VM_DB06_SQLITE_OUTCOME {result:?}");
+        assert!(matches!(result,Err(WriteError::NativeSql(code)) if code&255==libsqlite3_sys::SQLITE_FULL || code&255==libsqlite3_sys::SQLITE_IOERR));
+        fs::remove_file(filler).unwrap();assert!(rt.close(WAIT));
+        let mut rt=runtime(f.clone());continue_write(&rt);assert!(rt.close(WAIT));check_closed(&f);
+        println!("VL_VM_RECOVERY_OK");
+    }
+    #[test] #[ignore="actual DB06 guest block-fault fixture only"]
+    fn eio(){
+        let(root,journal)=settings();
+        let f=factory(&root.join("profile"),journal,true);
+        let rt=runtime(f);seed_asset(&rt);
+        unsafe extern "C"{fn sync();}
+        unsafe{sync();}
+        let result=rt.submit_estimated(1,1024*1024,|db|{
+            db.execute_batch("BEGIN IMMEDIATE")?;
+            fs::write("/tmp/vl-eio-request",b"1").unwrap();
+            let start=std::time::Instant::now();
+            while fs::read("/tmp/vl-eio-armed").ok().as_deref()!=Some(b"1"){
+                assert!(start.elapsed()<Duration::from_secs(45));thread::sleep(Duration::from_millis(20));
+            }
+            db.execute_batch(INSERT_MANY)?;
+            db.execute_batch("COMMIT")
+        }).unwrap().wait(WAIT);
+        println!("VL_VM_DB06_BLOCK_OUTCOME {result:?}");
+        assert!(matches!(result,Err(WriteError::NativeSql(code)) if code&255==libsqlite3_sys::SQLITE_IOERR || code&255==libsqlite3_sys::SQLITE_READONLY));
+        fs::write("/tmp/vl-eio-observed",b"1").unwrap();
+        loop{thread::sleep(Duration::from_secs(1));}
+    }
+    #[test] #[ignore="actual DB06 guest restart only"]
+    fn recover(){
+        let(root,journal)=settings();
+        let f=factory(&root.join("profile"),journal,false);
+        let mut rt=runtime(f.clone());continue_write(&rt);assert!(rt.close(WAIT));check_closed(&f);
+        println!("VL_VM_RECOVERY_OK");
+    }
+    fn payload(rt:&Runtime)->String{
+        rt.read(|db|db.query_row("SELECT settings FROM policy_versions WHERE policy_id=?1",[&[b'q';16][..]],|r|r.get(0))).unwrap()
+    }
+    fn no_sidecars(root:&std::path::Path,name:&str){
+        for suffix in ["-wal","-shm","-journal"]{
+            assert!(!root.join(format!("{name}{suffix}")).exists(),"sidecar {name}{suffix} remains");
+        }
+    }
+    #[test] #[ignore="actual DB06 guest corruption fixtures only"]
+    fn corruption(){
+        let(root,journal)=settings();
+        for kind in ["header","payload"]{
+            let f=factory(&root.join(kind),journal,true);
+            let dir=&f.installation.root;
+            let path=f.installation.path().unwrap();
+            let mut rt=runtime(f.clone());seed_asset(&rt);
+            assert_eq!(rt.submit(128,|db|db.execute("INSERT INTO policy_versions VALUES(?1,1,'lab',?2,?3,?4,1)",rusqlite::params![&[b'q';16][..],&[b's';16][..],PAYLOAD,&[b'd';32][..]])).unwrap().wait(WAIT),Ok(1));
+            assert_eq!(payload(&rt),PAYLOAD);assert!(rt.close(WAIT));
+            let original;
+            let damaged;
+            {
+                let _guard=Owner::acquire(dir).unwrap();
+                no_sidecars(dir,"candidate.sqlite");
+                original=fs::read(&path).unwrap();
+                let snapshot=dir.join("snapshot.sqlite");
+                fs::write(&snapshot,&original).unwrap();File::open(&snapshot).unwrap().sync_all().unwrap();
+                let offset=if kind=="header"{0}else{
+                    let marker=b"vl-db06-payload-7b6f2a";
+                    let hits:Vec<_>=original.windows(marker.len()).enumerate().filter_map(|(i,b)|(b==marker).then_some(i)).collect();
+                    assert_eq!(hits.len(),1);hits[0]
+                };
+                let mut file=OpenOptions::new().write(true).open(&path).unwrap();
+                file.seek(SeekFrom::Start(offset as u64)).unwrap();
+                file.write_all(&[if kind=="header"{original[offset]^0xff}else{b'X'}]).unwrap();
+                file.sync_all().unwrap();drop(file);
+                damaged=fs::read(&path).unwrap();assert_ne!(original,damaged);
+            }
+            if kind=="header"{
+                assert!(Runtime::new(f.clone(),3,1024*1024,WAIT,1,WAIT).is_err());
+                assert_eq!(fs::read(&path).unwrap(),damaged);
+            }else{
+                let mut rt=runtime(f.clone());
+                assert_ne!(payload(&rt),PAYLOAD);assert!(rt.close(WAIT));
+                check_closed(&f); // structurally valid but incorrect application content
+            }
+            {
+                let _guard=Owner::acquire(dir).unwrap();
+                assert_eq!(fs::read(dir.join("snapshot.sqlite")).unwrap(),original);
+                let quarantine=dir.join("quarantine.sqlite");fs::write(&quarantine,&damaged).unwrap();
+                File::open(&quarantine).unwrap().sync_all().unwrap();
+                let stage=dir.join("restore.sqlite");fs::write(&stage,&original).unwrap();
+                File::open(&stage).unwrap().sync_all().unwrap();
+                let mut staged=f.clone();staged.installation.relative="restore.sqlite".into();
+                let db=staged.open(Role::Writer).unwrap();
+                assert_eq!(db.query_row("SELECT settings FROM policy_versions WHERE policy_id=?1",[&[b'q';16][..]],|r|r.get::<_,String>(0)).unwrap(),PAYLOAD);
+                db.close().unwrap();
+                let raw=Connection::open_with_flags(&stage,OpenFlags::SQLITE_OPEN_READ_WRITE).unwrap();
+                assert_eq!(raw.query_row("PRAGMA integrity_check",[],|r|r.get::<_,String>(0)).unwrap(),"ok");
+                assert!(raw.prepare("PRAGMA foreign_key_check").unwrap().query([]).unwrap().next().unwrap().is_none());
+                raw.close().unwrap();no_sidecars(dir,"restore.sqlite");no_sidecars(dir,"candidate.sqlite");
+                assert_eq!(fs::read(&stage).unwrap(),original);
+                File::open(dir).unwrap().sync_all().unwrap();
+                fs::rename(&stage,&path).unwrap();File::open(dir).unwrap().sync_all().unwrap();
+                assert_eq!(fs::read(&path).unwrap(),original);
+            }
+            let mut rt=runtime(f.clone());assert_eq!(payload(&rt),PAYLOAD);continue_write(&rt);assert!(rt.close(WAIT));
+            check_closed(&f);assert_eq!(fs::read(dir.join("quarantine.sqlite")).unwrap(),damaged);
+            println!("VL_VM_DB06_CORRUPTION_PASS {kind}");
+        }
+        println!("VL_VM_RECOVERY_OK");
+    }
+}

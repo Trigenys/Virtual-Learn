@@ -513,6 +513,80 @@ mod db06_lab {
         println!("VL_VM_RECOVERY_OK");
     }
 
+    // Explicit atomic business group, never merge independent scheduler tickets.
+    // Qualification only: existing DB06 migrated fixture, real native Runtime.
+    fn batch_keys(i:u8)->([u8;32],[u8;16]){
+        let mut hash=[0x66;32];hash[31]=i;
+        let mut id=[0x55;16];id[15]=i;
+        (hash,id)
+    }
+    fn batch_insert(db:&Connection,i:u8)->rusqlite::Result<()>{
+        let(hash,id)=batch_keys(i);
+        db.execute("INSERT INTO asset_objects VALUES(?1,4096,1)",[&hash[..]])?;
+        let payload=format!("{{\"batch\":{i}}}");
+        db.execute("INSERT INTO policy_versions VALUES(?1,1,'batch-contract',?2,?3,?4,1)",
+            rusqlite::params![&id[..],&[b's';16][..],payload,&[b'd';32][..]])?;
+        Ok(())
+    }
+    fn verify_batch(rt:&Runtime,size:u8){
+        let mut expected=(1..=size).map(|i|batch_keys(i).0).collect::<Vec<_>>();
+        expected.push(BASE);expected.sort();
+        assets(rt,&expected);
+        assert_eq!(rt.read(|db|db.query_row("SELECT count(*) FROM policy_versions WHERE kind='batch-contract'",[],|r|r.get::<_,i64>(0))),Ok(i64::from(size)));
+        for i in 1..=size{
+            let(_,id)=batch_keys(i);
+            assert_eq!(rt.read(|db|db.query_row("SELECT settings FROM policy_versions WHERE policy_id=?1",[&id[..]],|r|r.get::<_,String>(0))),Ok(format!("{{\"batch\":{i}}}")));
+        }
+    }
+    #[test] #[ignore="actual DB06 guest explicit batch contract only"]
+    fn batch_contract(){
+        let(root,journal)=settings();assert!(matches!(journal,Journal::Wal));
+        for size in [1u8,4,8]{
+            let f=factory(&root.join(format!("batch-contract-{size}")),journal,true);
+            let mut rt=runtime(f.clone());seed_asset(&rt);
+            // Pin a real read snapshot before the writer starts. The old snapshot
+            // must remain unchanged after the ticket acknowledges COMMIT.
+            rt.read(|reader|{
+                reader.execute_batch("BEGIN")?;
+                assert_eq!(reader.query_row("SELECT count(*) FROM asset_objects",[],|r|r.get::<_,i64>(0))?,1);
+                assert_eq!(reader.query_row("SELECT count(*) FROM policy_versions WHERE kind='batch-contract'",[],|r|r.get::<_,i64>(0))?,0);
+                let ticket=rt.submit_estimated(usize::from(size)*8192, u64::from(size)*128*1024,move|db|{
+                    db.execute_batch("BEGIN IMMEDIATE")?;
+                    for i in 1..=size{batch_insert(db,i)?;}
+                    db.execute_batch("COMMIT")
+                }).unwrap();
+                assert_eq!(ticket.wait(WAIT),Ok(()));
+                assert_eq!(reader.query_row("SELECT count(*) FROM asset_objects",[],|r|r.get::<_,i64>(0))?,1);
+                assert_eq!(reader.query_row("SELECT count(*) FROM policy_versions WHERE kind='batch-contract'",[],|r|r.get::<_,i64>(0))?,0);
+                reader.execute_batch("COMMIT")?;
+                Ok(())
+            }).unwrap();
+            verify_batch(&rt,size);
+            // A second explicit group first writes new rows, then fails on a
+            // duplicate seed. Existing scheduler rolls back the open transaction.
+            let bad=rt.submit_estimated(8192,128*1024,move|db|{
+                db.execute_batch("BEGIN IMMEDIATE")?;
+                batch_insert(db,99)?;
+                db.execute("INSERT INTO asset_objects VALUES(?1,4096,1)",[&BASE[..]])?;
+                db.execute_batch("COMMIT")
+            }).unwrap().wait(WAIT);
+            assert!(matches!(bad,Err(WriteError::NativeSql(code)) if code&255==libsqlite3_sys::SQLITE_CONSTRAINT),"{bad:?}");
+            verify_batch(&rt,size);
+            assert!(rt.close(WAIT));check_closed(&f);
+            let mut reopened=runtime(f.clone());verify_batch(&reopened,size);
+            // A new successful write after recovery confirms the runtime remains usable.
+            reopened.submit_estimated(8192,128*1024,move|db|{
+                db.execute_batch("BEGIN IMMEDIATE")?;
+                batch_insert(db,size+1)?;
+                db.execute_batch("COMMIT")
+            }).unwrap().wait(WAIT).unwrap();
+            verify_batch(&reopened,size+1);
+            assert!(reopened.close(WAIT));check_closed(&f);
+            println!("\nVL_BATCH_CONTRACT_PASS {} {size}",char::from(profile()));
+        }
+        println!("VL_VM_RECOVERY_OK");
+    }
+
     /// Wave 03 baseline: each invocation is a fresh process and database copy.
     /// Measurements concern the persistence workload, not end-to-end UI.
     #[test] #[ignore="actual DB06 guest benchmark only"]

@@ -154,12 +154,12 @@ def boot(work,kernel,initramfs,disk,journal,phase,boundary,profile='synthetic',r
                 print("VL_HOST_MEMORY_OBSERVED",json.dumps({"profile":profile,"sampled_peak_rss_kib":peak}),flush=True)
                 rc=process.wait(timeout=5)
             else:
-                rc=process.wait(timeout=420 if soak else 180 if phase in ("benchmark","contention","paired","endurance","keeper_recover") else 120)
+                rc=process.wait(timeout=420 if soak else 180 if phase in ("benchmark","contention","paired","endurance","keeper_recover","batch_contract") else 120)
             data=log.read_bytes()
             if rc or b"VL_VM_GUEST_PASS" not in data.splitlines() or b"VL_VM_RECOVERY_OK" not in data.splitlines():
                 raise RuntimeError(f"guest recovery failed rc={rc}")
             print("VM_RECOVERY_PASS",journal,boundary,profile,phase,flush=True)
-            if phase in ("benchmark","contention","paired","endurance","keeper_recover"):
+            if phase in ("benchmark","contention","paired","endurance","keeper_recover","batch_contract"):
                 return data.decode(errors="strict").splitlines()
         finally:
             if process.poll() is None:
@@ -173,12 +173,15 @@ def main():
     parser.add_argument('--resource',choices=tuple(RESOURCES))
     parser.add_argument('--contention',action='store_true')
     parser.add_argument('--paired',action='store_true')
+    parser.add_argument('--batch-contract',action='store_true')
     parser.add_argument('--endurance',action='store_true')
     parser.add_argument('--keeper-faults',action='store_true')
     parser.add_argument('--soak',action='store_true')
     args=parser.parse_args()
     if args.profiles and args.wave not in ('02','03'): parser.error('--profiles requires wave 02 or 03')
     if args.wave=='03' and (not args.profiles or not args.resource): parser.error('wave 03 requires --profiles and --resource')
+    if args.batch_contract and (args.wave!='03' or args.resource!='low' or any((args.contention,args.paired,args.endurance,args.keeper_faults,args.soak))):
+        parser.error('--batch-contract requires exclusive wave 03 Low-End profile mode')
     binary=P(os.environ["VL_LAB_BINARY"]).resolve(strict=True)
     kernel=P(os.environ["VL_LAB_KERNEL"]).resolve(strict=True)
     # Copy kernel with its original version name (provided by CI) outside /boot.
@@ -188,6 +191,20 @@ def main():
         initramfs=build_guest(work,binary,kernel,with_dm=args.wave=="02" or args.keeper_faults,with_profiles=args.profiles)
         run("sha256sum",str(kernel),str(initramfs),str(binary))
         run("qemu-system-x86_64","--version")
+        if args.batch_contract:
+            count=0
+            for profile in ("A","S","T"):
+                disk=work/f"{profile}-batch-contract.raw"
+                with disk.open("xb") as file:
+                    file.truncate(256*1024*1024)
+                run("mkfs.ext4","-q","-F","-m","0",str(disk))
+                lines=boot(work,kernel,initramfs,disk,"wal","batch_contract","before",profile,args.resource)
+                markers=[x for x in lines if x.startswith("VL_BATCH_CONTRACT_PASS ")]
+                assert markers==[f"VL_BATCH_CONTRACT_PASS {profile} {size}" for size in (1,4,8)],markers
+                count+=len(markers);disk.unlink()
+            assert count==9
+            print("VL_WAVE03_BATCH_CONTRACT_PASS 9/9",flush=True)
+            return
         if args.wave=="03" and args.keeper_faults:
             assert args.resource=="low"
             count=0

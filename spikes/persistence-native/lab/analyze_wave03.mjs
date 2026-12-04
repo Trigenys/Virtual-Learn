@@ -49,12 +49,13 @@ export function analyzeWave03(data){
     const key=c.profile+"/"+c.boundary;assert(!ck.has(key),"duplicate crash");ck.add(key);
   }
   assert(ck.size===6,"missing crash cases");
+  const observedMax=(xs)=>{const values=xs.filter(x=>typeof x==="number");return values.length?Math.max(...values):null;};
   const summary=[];
   for(const kind of ["baseline","contention","paired","endurance"])for(const resource of resources){
     for(const variant of kind==="paired"?["fresh","keeper"]:kind==="endurance"?["wal"]:journals){
       const rows=data.records.filter(x=>x.kind===kind&&x.resource===resource&&(kind==="paired"?x.variant===variant:kind==="endurance"?true:x.journal===variant));
       const a=rows.flatMap(x=>x.samples_us);
-      summary.push({kind,resource,variant,records:rows.length,n:a.length,p50_us:percentile(a,.5),p95_us:percentile(a,.95),p99_us:percentile(a,.99),max_us:Math.max(...a),above100ms:a.filter(x=>x>100000).length,above250ms:a.filter(x=>x>250000).length,peak_rss_kib:Math.max(...rows.map(x=>x.peak_rss_kib||0)),peak_wal_bytes:Math.max(...rows.map(x=>x.peak_wal_bytes||x.wal_bytes_before_close||0))});
+      summary.push({kind,resource,variant,records:rows.length,n:a.length,p50_us:percentile(a,.5),p95_us:percentile(a,.95),p99_us:percentile(a,.99),max_us:Math.max(...a),above100ms:a.filter(x=>x>100000).length,above250ms:a.filter(x=>x>250000).length,peak_rss_kib:observedMax(rows.map(x=>x.peak_rss_kib)),peak_wal_bytes:observedMax(rows.map(x=>x.peak_wal_bytes??x.wal_bytes_before_close))});
     }
   }
   return {record_count:actual.size,crash_count:ck.size,sample_count:data.records.reduce((n,x)=>n+x.samples_us.length,0),summary};

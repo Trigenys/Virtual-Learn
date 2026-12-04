@@ -197,12 +197,12 @@ impl Runtime{
     }
 }
 #[cfg(test)]
-mod tests{
+pub(crate) mod tests{
     use super::*;
     use crate::admission::{tests::Fixture,Journal};
     use std::{sync::mpsc,thread};
     const WAIT:Duration=Duration::from_secs(8);
-    fn provision(f:&Fixture){
+    pub(crate) fn provision(f:&Fixture){
         #[cfg(windows)] crate::windows_security::tests::provision_root(&f.root);
         fs::write(f.root.join(MARKER),b"0").unwrap();
         #[cfg(unix)] {

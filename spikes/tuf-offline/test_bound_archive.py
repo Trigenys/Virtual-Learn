@@ -6,6 +6,8 @@ import json
 import os
 import re
 import sqlite3
+import subprocess
+import tempfile
 import sys
 import zipfile
 from pathlib import Path
@@ -16,6 +18,7 @@ CORE=HERE.parent/'sqlite-core'
 sys.path.insert(0,str(CORE))
 from local_cas import LocalCAS,StorageError
 from pack_archive import ArchiveIdentity
+from tholos_candidate import TholosLabBridge
 from trusted_pack_session import TrustSession,TrustedPacks
 from continuity_session import ContinuityTrustSession
 from trust_continuity import Journal
@@ -34,6 +37,17 @@ def build(raw,reverse=False):
             z.writestr(zipfile.ZipInfo(name,date_time=(2020,1,1,0,0,0)),value)
     return out.getvalue()
 
+def build_tholos(raw, extra=False):
+    with tempfile.TemporaryDirectory() as work:
+        root=Path(work); src=root/'src'; src.mkdir(); (src/'assets').mkdir()
+        (src/'manifest.json').write_bytes(raw)
+        (src/'assets'/sha(b'asset')).write_bytes(b'asset')
+        if extra: (src/'assets'/sha(b'extra')).write_bytes(b'extra')
+        out=root/'fixture.tholos'
+        subprocess.run([os.environ['VL_THOLOS_WRITER'],'pack',str(src),str(out),'--parity','0'],
+                       check=True,timeout=30,stdout=subprocess.DEVNULL)
+        return out.read_bytes()
+
 def reject(fn):
     try: fn()
     except StorageError: return
@@ -43,8 +57,10 @@ def exercise(root,trust,f):
     root.mkdir()
     raw=base64.b64decode(f['base'],validate=True)
     archive=base64.b64decode(f['archive'],validate=True)
-    repack=build(raw,True)
-    assert len(archive)==len(repack) and sha(archive)!=sha(repack)
+    tholos=f.get('format')=='tholos-v1'
+    repack=base64.b64decode(f['extra'],validate=True) if tholos else build(raw,True)
+    assert sha(archive)!=sha(repack)
+    if not tholos: assert len(archive)==len(repack)
     exact=ArchiveIdentity(sha(archive),len(archive))
     other=ArchiveIdentity(sha(repack),len(repack))
     unsigned,approved,revoked=(decode(f[k]) for k in ('unsigned','approved','revoked'))
@@ -59,18 +75,27 @@ def exercise(root,trust,f):
         packs=TrustedPacks(db,cas,'win-x64',trust)
         def attempt(meta,identity):
             with path.open('rb') as source:
+                if tholos:
+                    return packs.import_tholos_lab(source,raw,meta,1,identity,
+                        TholosLabBridge(Path(os.environ['VL_THOLOS_BRIDGE'])))
                 return packs.import_bound_archive(source,raw,meta,1,identity)
         def empty():
             assert db.execute('SELECT count(*) FROM installed_packs').fetchone()==(0,)
             assert not list(cas.staging.iterdir()) and not list(cas.objects.rglob(sha(b'asset')))
-        with patch('trusted_pack_session.stage_pack',side_effect=AssertionError('unauthorized parser invocation')) as parser:
+        stage_name='trusted_pack_session.stage_tholos_candidate' if tholos else 'trusted_pack_session.stage_pack'
+        with patch(stage_name,side_effect=AssertionError('unauthorized parser invocation')) as parser:
             reject(lambda:attempt(unsigned,exact))
-            reject(lambda:attempt(approved,other))
+            if not tholos: reject(lambda:attempt(approved,other))
             reject(lambda:attempt(approved,None))
             parser.assert_not_called()
         empty()
+        if tholos:
+            path.write_bytes(repack)
+            reject(lambda:attempt(decode(f['extraApproved']),other))
+            empty()
         path.write_bytes(repack)
-        with patch('pack_archive._canonical_layout',side_effect=AssertionError('wrong physical bytes reached parser')) as parser:
+        parser_name='tholos_candidate.TholosLabBridge.run' if tholos else 'pack_archive._canonical_layout'
+        with patch(parser_name,side_effect=AssertionError('wrong physical bytes reached parser')) as parser:
             reject(lambda:attempt(approved,exact))
             parser.assert_not_called()
         empty()
@@ -78,7 +103,7 @@ def exercise(root,trust,f):
         release=attempt(approved,exact)
         assert attempt(approved,exact)==release
         assert db.execute('SELECT state FROM installed_packs').fetchone()==('verified',)
-        with patch('trusted_pack_session.stage_pack',side_effect=AssertionError('revoked parser invocation')) as parser:
+        with patch(stage_name,side_effect=AssertionError('revoked parser invocation')) as parser:
             reject(lambda:attempt(revoked,exact))
             reject(lambda:attempt(approved,exact))
             parser.assert_not_called()
@@ -86,9 +111,10 @@ def exercise(root,trust,f):
         assert cas.verify(sha(b'asset'),5).read_bytes()==b'asset'
 
 def main():
-    if sys.argv[1]=='build':
+    if sys.argv[1] in ('build','build-tholos','build-tholos-extra'):
         raw=base64.b64decode(sys.stdin.read(),validate=True)
-        print(base64.b64encode(build(raw)).decode())
+        data=build(raw) if sys.argv[1]=='build' else build_tholos(raw,sys.argv[1]=='build-tholos-extra')
+        print(base64.b64encode(data).decode())
         return
     f=json.load(sys.stdin);root=Path(f['dir'])
     legacy=TrustSession(f['node'],HERE/'trust_session.cjs',os.environ['TUF_MODULE'],f['cache'],f['anchorPath'],f['identity'])

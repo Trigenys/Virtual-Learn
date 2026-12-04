@@ -182,3 +182,99 @@ fn eio(){
     // this guest before clean shutdown or any further write to the failed disk.
     loop{thread::sleep(Duration::from_secs(1));}
 }
+
+/// Test-only corruption/restore on closed synthetic databases. Never repairs
+/// a live installation or guesses missing data.
+#[test]
+#[ignore="QEMU guest only: closed database corruption and explicit restore"]
+fn corruption(){
+    use std::{io::{Seek,SeekFrom},fs::{File,OpenOptions}};
+    let(root,journal)=settings();
+    for kind in ["header","payload"]{
+        let f=Fixture{root:root.join(format!("install-{kind}"))};
+        let reference=Fixture{root:root.join(format!("reference-{kind}"))};
+        fs::create_dir(&f.root).unwrap();fs::create_dir(&reference.root).unwrap();
+        let mut factory=f.factory(journal);
+        factory.approved=reference.factory(journal).approved;
+        provision(&f);
+        let mut rt=runtime(factory.clone());
+        let payload=b"vl-lab-expected-payload-4b280c5f";
+        rt.submit(64,move|db|db.execute("INSERT INTO items VALUES(1,?1)",[&payload[..]])).unwrap().wait(WAIT).unwrap();
+        assert!(rt.close(WAIT));
+        let path=factory.installation.path().unwrap();
+        let snapshot=reference.root.join("snapshot.sqlite");
+        let quarantine=f.root.join("quarantined.sqlite");
+        let candidate=f.root.join("restore.sqlite");
+        {
+            let _guard=Owner::acquire(&f.root).unwrap();
+            // Last connection closed; a clean, self-contained file is required.
+            assert!(!f.root.join("db.sqlite-wal").exists());
+            assert!(!f.root.join("db.sqlite-journal").exists());
+            fs::copy(&path,&snapshot).unwrap();
+            File::open(&snapshot).unwrap().sync_all().unwrap();
+            let clean=fs::read(&snapshot).unwrap();
+            let offset=if kind=="header"{0}else{
+                let matches:Vec<_>=clean.windows(payload.len()).enumerate()
+                    .filter_map(|(i,b)|(b==payload).then_some(i)).collect();
+                assert_eq!(matches.len(),1);matches[0]
+            };
+            let mut file=OpenOptions::new().write(true).open(&path).unwrap();
+            file.seek(SeekFrom::Start(offset as u64)).unwrap();
+            file.write_all(&[clean[offset]^0xff]).unwrap();
+            file.sync_all().unwrap();drop(file);
+            assert_ne!(fs::read(&path).unwrap(),clean);
+            println!("VL_VM_CORRUPTION_INJECTED {kind}");
+        }
+        let corrupt=fs::read(&path).unwrap();
+        if kind=="header"{
+            // Structural damage must fail admission, not silently create a new DB.
+            assert!(Runtime::new(factory.clone(),3,1024*1024,WAIT,1,WAIT).is_err());
+            assert_eq!(fs::read(&path).unwrap(),corrupt);
+        }else{
+            // SQLite integrity_check alone does not detect arbitrary changed BLOBs.
+            // Compare against a separately retained known value; no general
+            // application-level checksum mechanism is claimed by this test.
+            let mut rt=runtime(factory.clone());
+            assert_ne!(rt.read(|db|db.query_row("SELECT payload FROM items WHERE id=1",[],|r|r.get::<_,Vec<u8>>(0))).unwrap(),payload);
+            assert!(rt.close(WAIT));
+            let _guard=Owner::acquire(&f.root).unwrap();
+            let raw=Connection::open_with_flags(&path,OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+            assert_eq!(raw.query_row("PRAGMA integrity_check",[],|r|r.get::<_,String>(0)).unwrap(),"ok");
+        }
+        {
+            let _guard=Owner::acquire(&f.root).unwrap();
+            fs::copy(&path,&quarantine).unwrap();
+            File::open(&quarantine).unwrap().sync_all().unwrap();
+            assert_eq!(fs::read(&quarantine).unwrap(),corrupt);
+            fs::copy(&snapshot,&candidate).unwrap();
+            File::open(&candidate).unwrap().sync_all().unwrap();
+            let mut staged=factory.clone();
+            staged.installation.relative="restore.sqlite".into();
+            let admitted=staged.open(Role::Reader).unwrap();
+            assert_eq!(admitted.query_row("SELECT payload FROM items WHERE id=1",[],|r|r.get::<_,Vec<u8>>(0)).unwrap(),payload);
+            drop(admitted);
+            let raw=Connection::open_with_flags(&candidate,OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+            assert_eq!(raw.query_row("PRAGMA integrity_check",[],|r|r.get::<_,String>(0)).unwrap(),"ok");
+            assert!(raw.prepare("PRAGMA foreign_key_check").unwrap().query([]).unwrap().next().unwrap().is_none());
+            drop(raw);
+            assert!(!f.root.join("db.sqlite-wal").exists()&&!f.root.join("db.sqlite-journal").exists());
+            // Atomic rename on guest ext4; preserve the separately synced
+            // quarantine before publication, and sync parent for durability.
+            File::open(&f.root).unwrap().sync_all().unwrap();
+            fs::rename(&candidate,&path).unwrap();
+            File::open(&f.root).unwrap().sync_all().unwrap();
+        }
+        let mut rt=runtime(factory.clone());
+        assert_eq!(rt.read(|db|db.query_row("SELECT payload FROM items WHERE id=1",[],|r|r.get::<_,Vec<u8>>(0))).unwrap(),payload);
+        rt.submit(1,|db|db.execute("INSERT INTO items VALUES(3,X'03')",[])).unwrap().wait(WAIT).unwrap();
+        assert!(rt.close(WAIT));
+        assert_eq!(fs::read(&quarantine).unwrap(),corrupt);
+        let _guard=Owner::acquire(&f.root).unwrap();
+        let db=Connection::open_with_flags(&path,OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+        assert_eq!(db.query_row("PRAGMA integrity_check",[],|r|r.get::<_,String>(0)).unwrap(),"ok");
+        assert!(db.prepare("PRAGMA foreign_key_check").unwrap().query([]).unwrap().next().unwrap().is_none());
+        assert_eq!(db.query_row("SELECT count(*) FROM items",[],|r|r.get::<_,i64>(0)).unwrap(),2);
+        println!("VL_VM_CORRUPTION_RESTORE_PASS {kind}");
+    }
+    println!("VL_VM_RECOVERY_OK");
+}

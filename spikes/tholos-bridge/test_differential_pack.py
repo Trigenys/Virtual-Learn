@@ -39,7 +39,7 @@ class ProtocolTests(unittest.TestCase):
         data = b'fixture'
         digest = hashlib.sha256(data).hexdigest()
         allowed = {'manifest.json':len(raw), 'assets/'+digest:len(data)}
-        inventory = ''.join(f'{name}\\t{allowed[name]}\\n' for name in sorted(allowed)).encode('ascii')
+        inventory = ''.join(f'{name}\t{allowed[name]}\n' for name in sorted(allowed)).encode('ascii')
         prefix = b'VLB1' + struct.pack('<I', len(inventory)) + inventory
         for payload, good in ((prefix+raw+data,True),
                               (prefix+b'x'*len(raw)+data,False),

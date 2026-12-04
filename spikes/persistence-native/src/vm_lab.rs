@@ -432,6 +432,10 @@ mod db06_lab {
             let mut rt=runtime(f.clone());seed_asset(&rt);
             assert_eq!(rt.submit(128,|db|db.execute("INSERT INTO policy_versions VALUES(?1,1,'lab',?2,?3,?4,1)",rusqlite::params![&[b'q';16][..],&[b's';16][..],PAYLOAD,&[b'd';32][..]])).unwrap().wait(WAIT),Ok(1));
             assert_eq!(payload(&rt),PAYLOAD);assert!(rt.close(WAIT));
+            // The final read-only lease can leave empty WAL/SHM sidecars.
+            // Close a maintenance RW connection after drain, under Owner,
+            // so SQLite itself finalizes them before a standalone snapshot.
+            check_closed(&f);
             let original;
             let damaged;
             {

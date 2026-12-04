@@ -1,0 +1,68 @@
+{
+  "schema": "vl-st08-adaptive-baseline-summary/1",
+  "scope": "local baseline only; no meshopt/public assets execution",
+  "source_base": "cabfdccc63e64dbe467f8c95465e21621c090213",
+  "node": "v22.16.0",
+  "python": "3.13.5",
+  "platform": "linux",
+  "tests": 7,
+  "samples": 48,
+  "header_bytes": 28,
+  "raw_report_sha256": "59959376f1bed2bf1e9a3d5b307cebf65f5fd2d3fdc60fcee2af60a0c0f218b0",
+  "blobs": [
+    "d1ef66ada4c8ed649009a07abff84b49f498f7c8",
+    "70a3dac64085850d9e392bf7d5d4e01534d02c35",
+    "19c3802a56c5ab28bdfda79de21d5b77a2a83254"
+  ],
+  "columns": [
+    "fixture",
+    "mode",
+    "frame_bytes",
+    "median_encode_ns",
+    "median_decode_ns"
+  ],
+  "rows": [
+    [
+      "small",
+      "raw",
+      100,
+      4652.5,
+      4286.5
+    ],
+    [
+      "small",
+      "deflate",
+      63,
+      38916,
+      17557
+    ],
+    [
+      "grid",
+      "raw",
+      144436,
+      140035.5,
+      9510
+    ],
+    [
+      "grid",
+      "deflate",
+      35169,
+      5610533.5,
+      496888
+    ],
+    [
+      "irregular",
+      "raw",
+      144436,
+      136006,
+      7644
+    ],
+    [
+      "irregular",
+      "deflate",
+      49224,
+      3894220.5,
+      596956.5
+    ]
+  ]
+}

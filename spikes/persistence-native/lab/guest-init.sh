@@ -25,6 +25,7 @@ for arg in $(cat /proc/cmdline); do
     case "$arg" in
       vl.phase=seed) phase=seed;;
       vl.phase=recover) phase=recover;;
+      vl.phase=enospc) phase=enospc;;
       vl.journal=wal) VL_VM_JOURNAL=wal;;
       vl.journal=delete) VL_VM_JOURNAL=delete;;
       vl.boundary=before) VL_VM_BOUNDARY=before;;
@@ -42,7 +43,7 @@ grep -c '^processor' /proc/cpuinfo
 uname -a
 # su starts a non-root workload; variables supplied explicitly in fixed command.
 if su vl -s /bin/sh -c "export VL_VM_ROOT=/work VL_VM_LAB=1 VL_VM_JOURNAL=$VL_VM_JOURNAL VL_VM_BOUNDARY=$VL_VM_BOUNDARY; /bin/vl-tests --exact vm_lab::$phase --ignored --nocapture"; then
-    [ "$phase" = recover ]
+    [ "$phase" = recover ] || [ "$phase" = enospc ]
     sync
     umount /work
     echo VL_VM_GUEST_PASS

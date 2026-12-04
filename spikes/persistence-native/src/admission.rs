@@ -16,7 +16,12 @@ type Result<T> = std::result::Result<T, AdmissionError>;
 pub(crate) enum Role { Reader, Writer }
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Journal { Wal, Delete }
-impl Journal { fn name(self) -> &'static str { match self { Self::Wal=>"wal", Self::Delete=>"delete" } } }
+impl Journal {
+    fn name(self) -> &'static str { match self { Self::Wal=>"wal", Self::Delete=>"delete" } }
+    // FULL is durable in WAL under SQLite's VFS assumptions; DELETE needs
+    // EXTRA to sync the directory after unlinking the rollback journal.
+    pub(crate) fn synchronous(self)->i64 { match self { Self::Wal=>2, Self::Delete=>3 } }
+}
 #[derive(Clone)]
 pub(crate) struct Installation {
     pub root: PathBuf,
@@ -120,7 +125,7 @@ impl Factory {
         }
         let settings = [
             ("foreign_keys",1),("recursive_triggers",1),("trusted_schema",0),
-            ("busy_timeout",3000),("synchronous",2),("cache_size",-8192),
+            ("busy_timeout",3000),("synchronous",inst.journal.synchronous()),("cache_size",-8192),
             ("query_only",i64::from(role==Role::Reader)),
         ];
         for (name,value) in settings {
@@ -174,9 +179,12 @@ pub(crate) mod tests {
         for journal in [Journal::Wal,Journal::Delete] {
             let f=Fixture::new(); let factory=f.factory(journal);
             let db=factory.open(Role::Writer).unwrap();
+            assert_eq!(db.pragma_query_value(None,"synchronous",|r|r.get::<_,i64>(0)).unwrap(),journal.synchronous());
+            assert!(db.execute_batch("PRAGMA synchronous=OFF").is_err());
             db.execute("INSERT INTO items VALUES(1,zeroblob(16))",[]).unwrap();
             drop(db);
             let db=factory.open(Role::Reader).unwrap();
+            assert_eq!(db.pragma_query_value(None,"synchronous",|r|r.get::<_,i64>(0)).unwrap(),journal.synchronous());
             assert_eq!(db.query_row("SELECT count(*) FROM items",[],|r|r.get::<_,i64>(0)).unwrap(),1);
             assert!(db.execute("DELETE FROM items",[]).is_err());
         }

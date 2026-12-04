@@ -40,3 +40,7 @@ Banc `storage_sqlite_calibration.py` : 72 transactions mesurées sur DB jetables
 
 ## Pression WAL — recherche verticale et horizontale (2026-12-04)
 Voir [ST08_WAL_PRESSURE.md](ST08_WAL_PRESSURE.md). Réutilisation DC-03 #85 (Checkpoint, âge des lecteurs, maintenance_tick), aucun second owner ni checkpoint dans l'import. Politique pure consultative : séparer réserve/capacité, dette frames et validité de l'observation. 7/7 tests locaux exécutés sur code exact, WAL réel : 16/16 après libération lecteur sans réduction du fichier de 65952 octets ; integrity_check OK. Pas de branchement runtime, seuils de test non ratifiés, CI précédente 9 failure/1 skipped. Prochaine étape : intégration coordonnée et mesure charge mixte, puis pannes contrôlées et compression. #54 PARTIEL.
+
+
+## Charge mixte (2026-12-04)
+[ST08_MIXED_WORKLOAD.md](ST08_MIXED_WORKLOAD.md) : 18 cas locaux vrai Packs.stage/CAS/catalogue avec fixture trust et saves synthétiques, 720 sauvegardes vérifiées, 72 packs supplémentaires, 480 lectures, 18/18 intégrité et FK. Deux tests locaux supplémentaires 2/2. Latences médianes save seules/mixte/pinned 0,545/5,288/5,588 ms, p95 descriptifs 1,101/11,006/12,240 ms ; maxima WAL 70072/449112/1474992 octets. Pas de SLA ni quota effectif. Pas de ZIP/TUF réel ou writer DC-03 intégré ; CI 3784fb5 9 échecs et SQL skipped. Prochaine comparaison de politiques d'admission sous calendrier identique, sans second scheduler. #54 PARTIEL.

@@ -5,6 +5,23 @@ on:
     paths:
       - 'spikes/tholos-bridge/**'
       - 'spikes/sqlite-core/tholos_candidate.py'
+      - 'spikes/sqlite-core/pack_archive.py'
+      - 'spikes/sqlite-core/pack_lifecycle.py'
+      - 'spikes/tuf-offline/trust_session.cjs'
+      - 'spikes/tuf-offline/continuity_candidate.cjs'
+      - 'spikes/tuf-offline/test_bound_archive.py'
+      - 'spikes/tuf-offline/test_trust_session.cjs'
+      - 'spikes/tuf-offline/trusted_pack_session.py'
+      - '.github/workflows/st07-tholos-lab.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'spikes/tholos-bridge/**'
+      - 'spikes/sqlite-core/tholos_candidate.py'
+      - 'spikes/sqlite-core/pack_archive.py'
+      - 'spikes/sqlite-core/pack_lifecycle.py'
+      - 'spikes/tuf-offline/trust_session.cjs'
+      - 'spikes/tuf-offline/continuity_candidate.cjs'
       - 'spikes/tuf-offline/test_bound_archive.py'
       - 'spikes/tuf-offline/test_trust_session.cjs'
       - 'spikes/tuf-offline/trusted_pack_session.py'
@@ -69,7 +86,7 @@ jobs:
           export VL_THOLOS_WRITER="$(python -c 'from pathlib import Path; import os; print(Path(".tholos-lab/target/debug/tholos"+(".exe" if os.name=="nt" else "")).resolve())')"
           python -m unittest discover -s spikes/tholos-bridge -p 'test_differential_pack.py' -v
           python spikes/tholos-bridge/differential_pack.py run --writer "$VL_THOLOS_WRITER" --bridge "$VL_THOLOS_BRIDGE" --build-profile debug --repetitions 5 --output .st07-differential/pilot.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: st07-differential-${{ matrix.os }}
           path: .st07-differential/pilot.json

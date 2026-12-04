@@ -102,8 +102,23 @@ def boot(work,kernel,initramfs,disk,journal,phase,boundary,profile='synthetic',r
          "-serial","stdio","-nic","none","-no-reboot","-kernel",str(kernel),"-initrd",str(initramfs),
          "-append",f"console=ttyS0 rdinit=/init panic=1 quiet vl.phase={phase} vl.journal={journal} vl.boundary={boundary} vl.profile={profile} vl.resource={resource}",
          "-drive",f"file={disk},format=raw,if=virtio,cache=none,aio=threads,bps={bps},iops={iops}"]
+    # Only for the light Standard paired workload: expose the same guest
+    # address-space size without promising 8 GiB of physical host RAM.
+    # Do not change host overcommit settings, use swap, or downscale the guest.
+    sparse=(resource=="standard" and phase=="paired")
+    def kib_field(path,name):
+        return int(next(line.split()[1] for line in P(path).read_text().splitlines() if line.startswith(name+":")))
+    if sparse:
+        host_available=kib_field("/proc/meminfo","MemAvailable")
+        mode=P("/proc/sys/vm/overcommit_memory").read_text().strip()
+        print("VL_HOST_MEMORY_PREFLIGHT",json.dumps({"available_kib":host_available,"overcommit_mode":mode,
+              "qemu_rss_limit_kib":2097152}),flush=True)
+        if host_available<3*1024*1024 or mode=="2":
+            raise RuntimeError("host does not support bounded light sparse-memory experiment")
+        cmd[cmd.index("q35")]="q35,memory-backend=vlmem"
+        cmd.extend(["-object",f"memory-backend-ram,id=vlmem,size={ram}M,reserve=off,prealloc=off"])
     print("QEMU_PROFILE",json.dumps({"journal":journal,"phase":phase,"boundary":boundary,"profile":profile,"resource":resource,"ram_mib":ram,
-          "vcpus":cpu,"accel":"tcg","max_bps":bps,"max_iops":iops}),flush=True)
+          "vcpus":cpu,"accel":"tcg","max_bps":bps,"max_iops":iops,"sparse_host_memory":sparse}),flush=True)
     with log.open("wb") as stream:
         process=sp.Popen(cmd,stdout=stream,stderr=sp.STDOUT)
         try:
@@ -120,7 +135,25 @@ def boot(work,kernel,initramfs,disk,journal,phase,boundary,profile='synthetic',r
                         raise RuntimeError("guest exited before commit boundary")
                     time.sleep(.15)
                 raise TimeoutError("guest boundary not observed")
-            rc=process.wait(timeout=180 if phase in ("benchmark","contention","paired") else 120)
+            if sparse:
+                peak=0
+                deadline=time.monotonic()+180
+                while process.poll() is None:
+                    if time.monotonic()>=deadline:
+                        raise TimeoutError("bounded Standard comparison timed out")
+                    try:
+                        rss=kib_field(f"/proc/{process.pid}/status","VmRSS")
+                    except (FileNotFoundError,StopIteration):
+                        if process.poll() is not None: break
+                        time.sleep(.05);continue
+                    peak=max(peak,rss)
+                    if rss>2097152 or kib_field("/proc/meminfo","MemAvailable")<1024*1024:
+                        raise RuntimeError("host headroom guard refused lightweight Standard guest")
+                    time.sleep(.1)
+                print("VL_HOST_MEMORY_OBSERVED",json.dumps({"profile":profile,"sampled_peak_rss_kib":peak}),flush=True)
+                rc=process.wait(timeout=5)
+            else:
+                rc=process.wait(timeout=180 if phase in ("benchmark","contention","paired") else 120)
             data=log.read_bytes()
             if rc or b"VL_VM_GUEST_PASS" not in data.splitlines() or b"VL_VM_RECOVERY_OK" not in data.splitlines():
                 raise RuntimeError(f"guest recovery failed rc={rc}")

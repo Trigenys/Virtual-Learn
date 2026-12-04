@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: 4c773ffcecc81bf42f4ac563e5e98deaf566cb89
+          ref: fcc1c16b7aea4d844c1c382ce3a38babe49c8d7e
           persist-credentials: false
       - name: Compile the exact locked native test executable
         run: |
@@ -75,7 +75,7 @@ jobs:
           grep -F 'wrote 4096/4096 bytes' "$dir/log"
           grep -F 'read 4096/4096 bytes' "$dir/log"
           echo "BLKDEBUG_PROBE_PASS qemu_io_exit=$rc"
-      - name: Boot, force-stop and recover four isolated guest scenarios
+      - name: Boot, force-stop and recover four isolated guest scenarios after durability fix
         run: |
           set -euo pipefail
           python -B lab/run_qemu.py

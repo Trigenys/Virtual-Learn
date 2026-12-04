@@ -498,12 +498,19 @@ mod db06_lab {
         let(root,journal)=settings();
         let repetition:u32=std::env::var("VL_VM_REPEAT").unwrap().parse().unwrap();
         assert!((1..=3).contains(&repetition));
-        let f=factory(&root.join(format!("bench-{repetition}")),journal,true);
+        let variant=std::env::var("VL_VM_VARIANT").unwrap_or_else(|_|"baseline".into());
+        assert!(["baseline","fresh","keeper"].contains(&variant.as_str()));
+        if variant!="baseline"{assert!(matches!(journal,Journal::Wal));}
+        let f=factory(&root.join(format!("bench-{variant}-{repetition}")),journal,true);
         let mode=match journal{Journal::Wal=>"wal",Journal::Delete=>"delete"};
-        let label=std::env::var("VL_VM_RESOURCE").unwrap();
+        let resource=std::env::var("VL_VM_RESOURCE").unwrap();
+        let label=if variant=="baseline"{resource}else{format!("{resource}-{variant}")};
         let profile=char::from(profile());
         let initial=Instant::now();
         let mut rt=runtime(f.clone());
+        // Experiment only: one idle admitted RW handle, no transaction and no work callbacks.
+        // Runtime still holds the owner; all operations retain fresh admission.
+        let keeper=if variant=="keeper"{Some(f.open(Role::Writer).unwrap())}else{None};
         println!("\nVL_BENCH_STARTUP {label} {profile} {mode} {repetition} {}",initial.elapsed().as_micros());
         let payload=format!("{{\"data\":\"{}\"}}","x".repeat(4096));
         let warmup=4u32;
@@ -531,6 +538,7 @@ mod db06_lab {
         for (i,s) in stats.samples.iter().enumerate(){
             assert!(s.outcome.is_none());
             println!("VL_BENCH_WORKER {label} {profile} {mode} {repetition} {} {} {}",i+1,s.queue.as_micros(),s.service.as_micros());
+            println!("VL_BENCH_PHASE {label} {profile} {mode} {repetition} {} {} {} {}",i+1,s.admission.as_micros(),s.operation.as_micros(),s.finish.as_micros());
         }
         assert_eq!(rt.read(|db|db.query_row("SELECT count(*) FROM asset_objects",[],|r|r.get::<_,i64>(0))),Ok(i64::from(warmup+measured)));
         assert_eq!(rt.read(|db|db.query_row("SELECT count(*) FROM policy_versions WHERE kind='benchmark'",[],|r|r.get::<_,i64>(0))),Ok(i64::from(warmup+measured)));
@@ -547,7 +555,12 @@ mod db06_lab {
         let rc=unsafe{libsqlite3_sys::sqlite3_status64(libsqlite3_sys::SQLITE_STATUS_MEMORY_USED,&mut current,&mut high,0)};
         assert_eq!(rc,libsqlite3_sys::SQLITE_OK);assert!(high>0&&high>=current);
         println!("VL_BENCH_MEMORY {label} {profile} {mode} {repetition} {hwm} {pss} {high}");
-        assert!(rt.close(WAIT));check_closed(&f);
+        let wal=rt.pressure().unwrap().wal_bytes;
+        let shutdown=Instant::now();
+        if let Some(db)=keeper {assert!(db.is_autocommit());db.close().unwrap();}
+        assert!(rt.close(WAIT));
+        println!("VL_BENCH_FINAL {label} {profile} {mode} {repetition} {} {wal}",shutdown.elapsed().as_micros());
+        check_closed(&f);
         println!("VL_BENCH_CASE_PASS {label} {profile} {mode} {repetition}");
         println!("VL_VM_RECOVERY_OK");
     }
@@ -646,6 +659,7 @@ mod db06_lab {
         assert_eq!(rt.read(|db|db.query_row("SELECT count(*) FROM asset_objects",[],|r|r.get::<_,i64>(0))),Ok(i64::from(2+ROUNDS*2)));
         assert!(rt.close(WAIT));check_closed(&f);
         // Exact per-operation samples; second ticket includes deliberate queue time.
+        println!();
         for (i,t) in elapsed.iter().enumerate(){println!("VL_CONTENTION_SAMPLE {label} {p} {mode} {} {t}",i+1);}
         println!("VL_CONTENTION_PASS {label} {p} {mode} {ROUNDS} {}",elapsed.len());
         println!("VL_VM_RECOVERY_OK");

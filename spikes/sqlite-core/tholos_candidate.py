@@ -54,7 +54,8 @@ def _stage_batch(bridge, snapshot, work, allowed, raw_manifest, budget, deadline
     budget(8 + len(expected) + 2 * sum(allowed.values()))
     staged = {}
     with tempfile.TemporaryFile(mode='w+b', dir=work) as response:
-        bridge.run(snapshot, response, ['batch'], deadline)
+        check(len(expected) <= 24576, 'batch inventory budget')
+        bridge.run(snapshot, response, ['batch', expected.decode('ascii')], deadline)
         response.seek(0, os.SEEK_END)
         check(response.tell() == 8 + len(expected) + sum(allowed.values()), 'batch length mismatch')
         response.seek(0)
@@ -62,7 +63,7 @@ def _stage_batch(bridge, snapshot, work, allowed, raw_manifest, budget, deadline
         header = response.read(4)
         check(len(header) == 4 and struct.unpack('<I', header)[0] == len(expected), 'batch inventory size')
         check(response.read(len(expected)) == expected, 'archive inventory mismatch')
-        for name in sorted(allowed):
+        for name in ['manifest.json'] + sorted(n for n in allowed if n != 'manifest.json'):
             size = allowed[name]
             budget(size)
             dst = work / ('manifest.bin' if name == 'manifest.json' else name[7:])

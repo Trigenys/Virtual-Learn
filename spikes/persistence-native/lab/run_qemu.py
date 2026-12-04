@@ -2,6 +2,7 @@
 """Build a minimal guest from signed Ubuntu apt packages and run an isolated QEMU lab.
 Run only on a disposable Linux CI runner. No host files mounted in the guest.
 """
+import argparse
 import json
 import os
 import pathlib
@@ -107,6 +108,9 @@ def boot(work,kernel,initramfs,disk,journal,phase,boundary):
             print(log.read_text(errors="replace")[-20000:],flush=True)
 
 def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--wave', choices=('01','02'),default='01')
+    args=parser.parse_args()
     binary=P(os.environ["VL_LAB_BINARY"]).resolve(strict=True)
     kernel=P(os.environ["VL_LAB_KERNEL"]).resolve(strict=True)
     # Copy kernel with its original version name (provided by CI) outside /boot.
@@ -116,6 +120,16 @@ def main():
         initramfs=build_guest(work,binary,kernel)
         run("sha256sum",str(kernel),str(initramfs),str(binary))
         run("qemu-system-x86_64","--version")
+        if args.wave=="02":
+            for journal in ("wal","delete"):
+                disk=work/f"{journal}-enospc.raw"
+                with disk.open("xb") as file:
+                    file.truncate(32*1024*1024)
+                run("mkfs.ext4","-q","-F","-m","0",str(disk))
+                boot(work,kernel,initramfs,disk,journal,"enospc","before")
+                disk.unlink()
+            print("VL_WAVE02_ENOSPC_PASS 2/2",flush=True)
+            return
         for journal in ("wal","delete"):
             for boundary in ("before","after"):
                 disk=work/f"{journal}-{boundary}.raw"

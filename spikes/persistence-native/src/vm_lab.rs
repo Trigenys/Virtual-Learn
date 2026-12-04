@@ -146,3 +146,39 @@ fn enospc(){
     assert_eq!(db.query_row("SELECT group_concat(id) FROM items",[],|r|r.get::<_,String>(0)).unwrap(),"1,3");
     println!("VL_VM_RECOVERY_OK");
 }
+
+/// Test-only physical block-layer failure inside the disposable guest.
+/// A privileged lab controller changes the device mapping only after BEGIN.
+#[test]
+#[ignore="QEMU guest only: block error during transaction"]
+fn eio(){
+    use crate::scheduler::WriteError;
+    let(root,journal)=settings();
+    let f=Fixture{root:root.join("install")};
+    let reference=Fixture{root:root.join("reference")};
+    fs::create_dir(&f.root).unwrap();fs::create_dir(&reference.root).unwrap();
+    let mut factory=f.factory(journal);
+    factory.approved=reference.factory(journal).approved;
+    provision(&f);
+    let rt=runtime(factory);
+    rt.submit(1,|db|db.execute_batch("BEGIN IMMEDIATE; INSERT INTO items VALUES(1,X'01'); COMMIT;")).unwrap().wait(WAIT).unwrap();
+    unsafe extern "C"{fn sync();}
+    unsafe{sync();}
+    let result=rt.submit_estimated(1,2*1024*1024,|db|{
+        db.execute_batch("BEGIN IMMEDIATE")?;
+        assert!(!db.is_autocommit());
+        fs::write("/tmp/vl-eio-request",b"1").unwrap();
+        let start=std::time::Instant::now();
+        while fs::read("/tmp/vl-eio-armed").ok().as_deref()!=Some(b"1"){
+            assert!(start.elapsed()<Duration::from_secs(30),"block controller did not arm");
+            thread::sleep(Duration::from_millis(20));
+        }
+        db.execute_batch("INSERT INTO items VALUES(2,zeroblob(1048576)); COMMIT;")
+    }).unwrap().wait(WAIT);
+    println!("VL_VM_BLOCK_SQLITE_OUTCOME {result:?}");
+    assert!(matches!(result,Err(WriteError::NativeSql(code)) if code&255==libsqlite3_sys::SQLITE_IOERR),"{result:?}");
+    fs::write("/tmp/vl-eio-observed",b"1").unwrap();
+    // Controller emits final marker after inspecting kernel evidence; host kills
+    // this guest before clean shutdown or any further write to the failed disk.
+    loop{thread::sleep(Duration::from_secs(1));}
+}

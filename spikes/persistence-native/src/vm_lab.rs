@@ -88,3 +88,61 @@ fn recover(){
     assert_eq!(raw.query_row("SELECT count(*) FROM items",[],|r|r.get::<_,i64>(0)).unwrap(),if committed(){3}else{2});
     println!("VL_VM_RECOVERY_OK");
 }
+
+/// Dedicated 32 MiB ext4 guest disk, never host storage. Actual allocation
+/// failures from guest kernel, after the runtime's advisory admission checks.
+#[test]
+#[ignore="QEMU guest only: actual ext4 ENOSPC"]
+fn enospc(){
+    use crate::scheduler::WriteError;
+    use std::{os::fd::AsRawFd,fs::OpenOptions};
+    let(root,journal)=settings();
+    let f=Fixture{root:root.join("install")};
+    let reference=Fixture{root:root.join("reference")};
+    fs::create_dir(&f.root).unwrap();fs::create_dir(&reference.root).unwrap();
+    let mut factory=f.factory(journal);
+    factory.approved=reference.factory(journal).approved;
+    provision(&f);
+    let mut rt=runtime(factory.clone());
+    let available=rt.pressure().unwrap().available;
+    assert!(available>20*1024*1024 && available<=32*1024*1024,"unexpected disk capacity {available}");
+    rt.submit(1,|db|db.execute("INSERT INTO items VALUES(1,X'01')",[])).unwrap().wait(WAIT).unwrap();
+    let filler=f.root.join("filler");
+    let target=filler.clone();
+    let result=rt.submit_estimated(1,1024*1024,move|db|{
+        db.execute_batch("BEGIN IMMEDIATE")?;
+        assert!(!db.is_autocommit());
+        let file=OpenOptions::new().create_new(true).write(true).open(target).unwrap();
+        // Allocate real ext4 extents, not a sparse set_len or a simulated return.
+        // POSIX returns errno directly. Qualified Linux x86_64 GNU guest only.
+        unsafe extern "C"{fn posix_fallocate(fd:i32,offset:i64,len:i64)->i32;}
+        let mut offset=0i64;
+        for chunk in [1024*1024i64,4096]{
+            loop{
+                assert!(offset+chunk<=33*1024*1024,"unexpected allocation beyond bounded disk");
+                let rc=unsafe{posix_fallocate(file.as_raw_fd(),offset,chunk)};
+                if rc==28{break}
+                assert_eq!(rc,0,"unexpected allocation failure");
+                offset+=chunk;
+            }
+        }
+        file.sync_all().unwrap();drop(file);
+        println!("VL_VM_KERNEL_ENOSPC allocated={offset}");
+        // No cache shortcut: a large blob must allocate more pages at commit.
+        db.execute_batch("INSERT INTO items VALUES(2,zeroblob(2097152)); COMMIT;")
+    }).unwrap().wait(WAIT);
+    println!("VL_VM_SQLITE_OUTCOME {result:?}");
+    assert!(matches!(result,Err(WriteError::NativeSql(code)) if code&255==libsqlite3_sys::SQLITE_FULL || code&255==libsqlite3_sys::SQLITE_IOERR),"{result:?}");
+    fs::remove_file(filler).unwrap();
+    assert!(rt.close(WAIT));
+    let mut rt=runtime(factory.clone());
+    assert_eq!(rt.read(|db|db.query_row("SELECT group_concat(id) FROM items",[],|r|r.get::<_,String>(0))),Ok("1".into()));
+    rt.submit(1,|db|db.execute("INSERT INTO items VALUES(3,X'03')",[])).unwrap().wait(WAIT).unwrap();
+    assert!(rt.close(WAIT));
+    let _guard=Owner::acquire(&factory.installation.root).unwrap();
+    let db=Connection::open_with_flags(factory.installation.path().unwrap(),OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+    assert_eq!(db.query_row("PRAGMA integrity_check",[],|r|r.get::<_,String>(0)).unwrap(),"ok");
+    assert!(db.prepare("PRAGMA foreign_key_check").unwrap().query([]).unwrap().next().unwrap().is_none());
+    assert_eq!(db.query_row("SELECT group_concat(id) FROM items",[],|r|r.get::<_,String>(0)).unwrap(),"1,3");
+    println!("VL_VM_RECOVERY_OK");
+}

@@ -8,10 +8,18 @@ fn settings()->(PathBuf,Journal){
     let root=PathBuf::from(std::env::var_os("VL_VM_ROOT").expect("lab root"));
     assert_eq!(root,PathBuf::from("/work"));
     assert_eq!(std::env::var("VL_VM_LAB").as_deref(),Ok("1"));
+    unsafe extern "C" {fn geteuid()->u32;fn getuid()->u32;}
+    assert_eq!(unsafe{geteuid()},1000);
+    assert_eq!(unsafe{getuid()},1000);
     let journal=match std::env::var("VL_VM_JOURNAL").unwrap().as_str(){
         "wal"=>Journal::Wal,"delete"=>Journal::Delete,_=>panic!("invalid journal")
     };
     (root,journal)
+}
+fn committed()->bool{
+    match std::env::var("VL_VM_BOUNDARY").unwrap().as_str(){
+        "before"=>false,"after"=>true,_=>panic!("invalid boundary")
+    }
 }
 fn runtime(factory:Factory)->Runtime{Runtime::new(factory,3,1024*1024,WAIT,1,WAIT).unwrap()}
 #[test]
@@ -32,8 +40,14 @@ fn seed(){
     // deliberately not followed by a guest sync or a clean shutdown.
     unsafe extern "C"{fn sync();}
     unsafe{sync();}
-    let ticket=rt.submit_estimated(1,128*1024,|db|{
+    let after=committed();
+    let ticket=rt.submit_estimated(1,128*1024,move|db|{
         db.execute_batch("BEGIN IMMEDIATE; INSERT INTO items VALUES(2,zeroblob(65536));")?;
+        // Force eligible dirty pages out of the SQLite cache before the crash.
+        let rc=unsafe{libsqlite3_sys::sqlite3_db_cacheflush(db.handle())};
+        if rc!=libsqlite3_sys::SQLITE_OK{return Err(rusqlite::Error::SqliteFailure(libsqlite3_sys::Error::new(rc),None))}
+        if after{db.execute_batch("COMMIT")?;}
+        assert_eq!(db.is_autocommit(),after);
         println!("VL_VM_BOUNDARY_READY");
         std::io::stdout().flush().unwrap();
         loop{thread::sleep(Duration::from_secs(1));}
@@ -55,7 +69,8 @@ fn recover(){
         let rows=stmt.query_map([],|r|r.get::<_,i64>(0))?;
         rows.collect::<rusqlite::Result<Vec<_>>>()
     }).unwrap();
-    assert_eq!(ids,vec![1]);
+    let expected=if committed(){vec![1,2]}else{vec![1]};
+    assert_eq!(ids,expected);
     rt.submit(1,|db|db.execute("INSERT INTO items VALUES(3,X'03')",[])).unwrap().wait(WAIT).unwrap();
     assert!(rt.close(WAIT));
     let _guard=Owner::acquire(&factory.installation.root).unwrap();
@@ -66,6 +81,6 @@ fn recover(){
     let raw=Connection::open_with_flags(factory.installation.path().unwrap(),OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
     assert_eq!(raw.query_row("PRAGMA integrity_check",[],|r|r.get::<_,String>(0)).unwrap(),"ok");
     assert!(raw.prepare("PRAGMA foreign_key_check").unwrap().query([]).unwrap().next().unwrap().is_none());
-    assert_eq!(raw.query_row("SELECT count(*) FROM items",[],|r|r.get::<_,i64>(0)).unwrap(),2);
+    assert_eq!(raw.query_row("SELECT count(*) FROM items",[],|r|r.get::<_,i64>(0)).unwrap(),if committed(){3}else{2});
     println!("VL_VM_RECOVERY_OK");
 }

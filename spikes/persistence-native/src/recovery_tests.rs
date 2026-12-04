@@ -128,3 +128,98 @@ fn process_kill_recovery(){
         }
     }
 }
+
+// Test-only VFS method injection on the private connection's specific file.
+// No global VFS registration, no mutation of the shared native method table.
+// The private replacement lives until SQLite closes that file.
+mod io_fault {
+    use super::*;
+    use std::{ffi::c_void,ptr,sync::{Arc,atomic::{AtomicBool,Ordering}}};
+    use crate::scheduler::WriteError;
+    #[derive(Clone,Copy,PartialEq,Eq,Debug)]
+    enum Fault { Write, Sync }
+    #[repr(C)]
+    struct Hook {
+        methods:sys::sqlite3_io_methods,
+        original:*const sys::sqlite3_io_methods,
+        fault:Fault,
+        fired:Arc<AtomicBool>,
+    }
+    unsafe extern "C" fn close(file:*mut sys::sqlite3_file)->i32{
+        // SAFETY: installed only by install, methods is the first field.
+        unsafe {
+            let hook=Box::from_raw((*file).pMethods.cast_mut().cast::<Hook>());
+            (*file).pMethods=hook.original;
+            ((*hook.original).xClose.unwrap())(file)
+        }
+    }
+    unsafe extern "C" fn write(file:*mut sys::sqlite3_file,buf:*const c_void,n:i32,offset:i64)->i32{
+        unsafe {
+            let hook=&*(*file).pMethods.cast::<Hook>();
+            if hook.fault==Fault::Write && !hook.fired.swap(true,Ordering::AcqRel){
+                return sys::SQLITE_IOERR_WRITE;
+            }
+            ((*hook.original).xWrite.unwrap())(file,buf,n,offset)
+        }
+    }
+    unsafe extern "C" fn sync(file:*mut sys::sqlite3_file,flags:i32)->i32{
+        unsafe {
+            let hook=&*(*file).pMethods.cast::<Hook>();
+            if hook.fault==Fault::Sync && !hook.fired.swap(true,Ordering::AcqRel){
+                return sys::SQLITE_IOERR_FSYNC;
+            }
+            ((*hook.original).xSync.unwrap())(file,flags)
+        }
+    }
+    fn install(db:&Connection,journal:Journal,fault:Fault,fired:Arc<AtomicBool>)->rusqlite::Result<()>{
+        let opcode=match journal {Journal::Wal=>sys::SQLITE_FCNTL_JOURNAL_POINTER,Journal::Delete=>sys::SQLITE_FCNTL_FILE_POINTER};
+        let mut file: *mut sys::sqlite3_file=ptr::null_mut();
+        // SAFETY: only called on a fixture's owned connection on its writer thread.
+        // The SQLite file is already open; the method table is replaced per file,
+        // with original close restored before freeing our private copy.
+        unsafe{
+            let rc=sys::sqlite3_file_control(db.handle(),c"main".as_ptr(),opcode,(&mut file as *mut *mut sys::sqlite3_file).cast());
+            if rc!=sys::SQLITE_OK||file.is_null(){return Err(rusqlite::Error::InvalidQuery)}
+            let original=(*file).pMethods;
+            if original.is_null() || (*original).xClose.is_none() || (*original).xWrite.is_none() || (*original).xSync.is_none(){
+                return Err(rusqlite::Error::InvalidQuery)
+            }
+            let mut hook=Box::new(Hook{methods:ptr::read(original),original,fault,fired});
+            hook.methods.xClose=Some(close);hook.methods.xWrite=Some(write);hook.methods.xSync=Some(sync);
+            (*file).pMethods=Box::into_raw(hook).cast::<sys::sqlite3_io_methods>();
+        }
+        Ok(())
+    }
+    #[test]fn injected_write_and_sync_failures(){
+        for journal in [Journal::Wal,Journal::Delete] {
+            for fault in [Fault::Write,Fault::Sync] {
+                let f=Fixture::new();let factory=f.factory(journal);provision(&f);
+                let mut rt=runtime(factory.clone());
+                rt.submit(1,|db|db.execute("INSERT INTO items VALUES(1,X'01')",[])).unwrap().wait(WAIT).unwrap();
+                let fired=Arc::new(AtomicBool::new(false));let observed=fired.clone();
+                let result=rt.submit_estimated(1,128*1024,move|db|{
+                    db.execute_batch("BEGIN IMMEDIATE; INSERT INTO items VALUES(2,zeroblob(8192)); INSERT INTO items VALUES(3,zeroblob(8192));")?;
+                    install(db,journal,fault,observed)?;
+                    db.execute_batch("COMMIT")
+                }).unwrap().wait(WAIT);
+                assert!(fired.load(Ordering::Acquire),"fault not reached: {journal:?}/{fault:?}: {result:?}");
+                let expected=match fault {Fault::Write=>sys::SQLITE_IOERR_WRITE,Fault::Sync=>sys::SQLITE_IOERR_FSYNC};
+                assert_eq!(result,Err(WriteError::NativeSql(expected)),"{journal:?}/{fault:?}");
+                assert!(rt.close(WAIT));
+                let mut rt=runtime(factory.clone());
+                // Failed commit may be ambiguous. Never retry; verify all-or-none.
+                let ids=rt.read(|db|{
+                    let mut s=db.prepare("SELECT id FROM items ORDER BY id")?;
+                    let rows=s.query_map([],|r|r.get::<_,i64>(0))?;
+                    rows.collect::<rusqlite::Result<Vec<_>>>()
+                }).unwrap();
+                assert!(ids==vec![1]||ids==vec![1,2,3],"{journal:?}/{fault:?}: {ids:?}");
+                rt.submit(1,|db|db.execute("INSERT INTO items VALUES(4,X'04')",[])).unwrap().wait(WAIT).unwrap();
+                assert!(rt.close(WAIT));
+                let _guard=Owner::acquire(&f.root).unwrap();
+                let db=Connection::open_with_flags(factory.installation.path().unwrap(),OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+                check(&db);
+            }
+        }
+    }
+}

@@ -2,7 +2,7 @@
 
 Laboratoire numérique de sciences expérimentales pour le secondaire camerounais (sous-système francophone, programmes MINESEC). V1 : Physique-Chimie-Technologie, collège (6e à 3e), version PC hors ligne avec mode classe en réseau local (complet en octobre 2027) ; 10 TP déployés sur l'année scolaire 2027-2028 (4-5 dès septembre 2027, les 10 en mars 2028).
 
-**Phase actuelle : cadrage rédigé (note v1.3 à relire et valider par les deux cofondateurs ; projet porté par Trigenys), 5 points à trancher, aucun code.** Prochaine étape : fiche de l'expérience E5, puis POC comparatif Babylon.js / Unity (janv.-fév. 2027).
+**Phase actuelle : cadrage rédigé et prototypes Database & Storage (pas de backend métier de production).** Prochaine étape : fiche de l'expérience E5, puis POC comparatif Babylon.js / Unity (janv.-fév. 2027).
 
 ## Documents
 
@@ -27,3 +27,7 @@ Laboratoire numérique de sciences expérimentales pour le secondaire camerounai
 ## Confidentialité
 
 Dépôt privé : contient des fiches de terrain et des éléments commerciaux confidentiels. Ne pas le rendre public ni diffuser son contenu hors de l'équipe. Les fiches remplies sur le terrain (noms, contacts, prix) ne sont pas versionnées : les conserver hors du dépôt.
+
+## Stockage — suivi interne
+
+[Roadmap canonique Database & Storage](docs/architecture/data/DATABASE_STORAGE_ROADMAP.md) : 34 critères et 12 sous-jalons ST. ZIP32 référence laboratoire, CAS/SQLite et TUF ; TholosVault candidat expérimental découplé, pas de choix final. ST-06/ST-07 restent partiels/bloqués par les gates documentés ; reprise bornée ST-08 quotas et compression. Voir [port de format](docs/architecture/data/CONTENT_FORMAT_PORT.md) et [quota ST-08](docs/architecture/data/ST08_QUOTA_ADMISSION.md).

@@ -61,19 +61,25 @@ if [ "$phase" = eio ]; then
         while [ ! -f /tmp/vl-eio-request ]; do
             i=$((i+1)); [ "$i" -lt 30 ]; sleep 1
         done
+        echo VL_VM_DM_REQUEST_OBSERVED
         dmsetup --noudevsync --noudevrules suspend --noflush --nolockfs vl-data
+        echo VL_VM_DM_SUSPENDED
         dmsetup --noudevsync --noudevrules reload vl-data --table "0 524288 error"
+        echo VL_VM_DM_TABLE_LOADED
         dmsetup --noudevsync --noudevrules resume vl-data
-        [ "$(dmsetup table vl-data)" = "0 524288 error" ]
+        echo VL_VM_DM_RESUMED
+        dmsetup table vl-data
+        dmsetup table vl-data | awk 'NF==3 && $1==0 && $2==524288 && $3=="error" {ok=1} END{exit !ok}'
         echo VL_VM_DM_ERROR_ACTIVE
-        printf 1 > /tmp/vl-eio-armed
-        chmod 644 /tmp/vl-eio-armed
+        printf 1 > /tmp/vl-eio-armed.tmp
+        chmod 644 /tmp/vl-eio-armed.tmp
+        mv /tmp/vl-eio-armed.tmp /tmp/vl-eio-armed
         i=0
         while [ ! -f /tmp/vl-eio-observed ]; do
             i=$((i+1)); [ "$i" -lt 30 ]; sleep 1
         done
         dmesg | tail -40
-        dmesg | grep -Ei 'I/O error.*dm-0|Buffer I/O error on dev dm-0|EXT4-fs.*dm-0.*error' >/dev/null
+        dmesg | grep -Ei 'I/O error.*dm-0|Buffer I/O error on dev dm-0|EXT4-fs.*dm-0.*(error|aborted|read-only)'
         echo VL_VM_EIO_BOUNDARY_READY
     ) &
 fi

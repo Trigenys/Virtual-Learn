@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: 9d7d9fc736d06881ed11388f71d4e87d65bffc4c
+          ref: 149e6cc9953f45e35908e7930d70825fc7d8b044
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -75,17 +75,16 @@ jobs:
           fi
           for cmd in qemu-system-x86_64 qemu-io busybox cpio zstd mkfs.ext4 dmsetup; do command -v "$cmd"; done
           dpkg-query -W qemu-system-x86 qemu-utils busybox-static cpio zstd
-      - name: Benchmark DB06 on verified virtual resource profile
-        env:
-          VL_RESOURCE: ${{ matrix.resource }}
-        run: |
-          set -euo pipefail
-          if [ "$VL_RESOURCE" = stress ]; then
-            python -B lab/run_qemu.py --wave 03 --profiles --resource "$VL_RESOURCE"
-          fi
-      - name: Mixed reader writer contention on all actual DB06 profiles
+      - name: Corrected stress contention
+        if: matrix.resource == 'stress'
         env:
           VL_RESOURCE: ${{ matrix.resource }}
         run: |
           set -euo pipefail
           python -B lab/run_qemu.py --wave 03 --profiles --resource "$VL_RESOURCE" --contention
+      - name: Paired fresh vs idle WAL handle release benchmark
+        env:
+          VL_RESOURCE: ${{ matrix.resource }}
+        run: |
+          set -euo pipefail
+          python -B lab/run_qemu.py --wave 03 --profiles --resource "$VL_RESOURCE" --paired

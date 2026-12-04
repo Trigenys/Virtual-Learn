@@ -13,6 +13,8 @@ import tempfile
 import time
 import zipfile
 import zlib
+from urllib.request import urlopen
+from itertools import chain
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -23,6 +25,11 @@ from tree_sampler import TreeSampler
 
 UPSTREAM = '6c4a09d8e80ec97e1213580bc2ca4af60d2c8682'
 SEED = 7026
+PUBLIC_REF = 'e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea'
+PUBLIC_MODELS = (
+    ('Avocado', 8110040, 'dd79cb8043a835f8589bf9f8e55c9a2c672360b5'),
+    ('WaterBottle', 8966700, '27894ec0ce010ba689e04e4801520ebb5ccc849f'),
+)
 
 
 def sha(data):
@@ -51,6 +58,22 @@ def corpus():
     from qualify import model
     yield 'geometry-glb', [model(vertices=((0.,0.,0.),(1.,0.,0.),(0.,1.,0.)))]
 
+
+
+def public_corpora():
+    # Separate archives keep each input below the existing 16 MiB ceiling.
+    for name, size, blob in PUBLIC_MODELS:
+        url = ('https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/'
+               + PUBLIC_REF + '/Models/' + name + '/glTF-Binary/' + name + '.glb')
+        with urlopen(url, timeout=30) as response:
+            data = response.read(size+1)
+        if len(data) != size or data[:4] != b'glTF':
+            raise ValueError('public asset length or format mismatch')
+        git_hash = hashlib.sha1(f'blob {size}\0'.encode('ascii') + data,
+                               usedforsecurity=False).hexdigest()
+        if git_hash != blob:
+            raise ValueError('public asset Git identity mismatch')
+        yield 'khronos-' + name.lower(), [data]
 
 
 def materialize(root, data):
@@ -159,10 +182,11 @@ def run(args):
         writer_sha256=file_sha(writer), zip_level=6, zstd_level=6, parity_percent=0,
         repetitions=args.repetitions, order_seed=SEED, warmup_pairs=1,
         cache_state='uncontrolled; paired order randomized; no cold-cache claim',
+        public_source={'repository':'KhronosGroup/glTF-Sample-Assets','commit':PUBLIC_REF,'models':PUBLIC_MODELS,'license':'CC0-1.0','credit':'Microsoft'} if args.public_assets else None,
         build_profile=args.build_profile, rss_method='sampled process-tree RSS/working set sum; shared pages may be counted twice',
         staging_disk_method='logical bytes by verified lifetime, not allocated blocks or whole-volume peak', corpora=[])
     with tempfile.TemporaryDirectory(prefix='vl-bench-') as work:
-        for name, data in corpus():
+        for name, data in chain(corpus(), public_corpora() if args.public_assets else ()):
             root = Path(work) / name
             root.mkdir()
             src, raw, assets = materialize(root, data)
@@ -212,6 +236,7 @@ def main():
     p.add_argument('--bridge', required=True)
     p.add_argument('--output', required=True)
     p.add_argument('--repetitions', type=int, default=5)
+    p.add_argument('--public-assets', action='store_true')
     p.add_argument('--build-profile', choices=['debug', 'release'], required=True)
     p = subs.add_parser('worker')
     p.add_argument('--format', choices=['zip32', 'tholos-v1'], required=True)

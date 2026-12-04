@@ -255,10 +255,10 @@ class TrustedPacks:
                 for descriptor in parsed['assets']:
                     self._validate_media(descriptor,staged[descriptor['sha256']])
                 sizes = {asset['sha256']: asset['size'] for asset in parsed['assets']}
-                for digest, path in sorted(staged.items()):
+                for asset_digest, path in sorted(staged.items()):
                     self._before_commit(lambda: None)
                     with path.open('rb') as asset:
-                        self.cas.put(asset, digest, sizes[digest])
+                        self.cas.put(asset, asset_digest, sizes[asset_digest])
                 # CAS files have already been checked; SQL only records verified state.
                 return packs.stage(raw, now, fail=lambda: self._before_commit(fail))
 

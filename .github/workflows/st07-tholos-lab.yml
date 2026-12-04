@@ -5,6 +5,23 @@ on:
     paths:
       - 'spikes/tholos-bridge/**'
       - 'spikes/sqlite-core/tholos_candidate.py'
+      - 'spikes/sqlite-core/pack_archive.py'
+      - 'spikes/sqlite-core/pack_lifecycle.py'
+      - 'spikes/tuf-offline/trust_session.cjs'
+      - 'spikes/tuf-offline/continuity_candidate.cjs'
+      - 'spikes/tuf-offline/test_bound_archive.py'
+      - 'spikes/tuf-offline/test_trust_session.cjs'
+      - 'spikes/tuf-offline/trusted_pack_session.py'
+      - '.github/workflows/st07-tholos-lab.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'spikes/tholos-bridge/**'
+      - 'spikes/sqlite-core/tholos_candidate.py'
+      - 'spikes/sqlite-core/pack_archive.py'
+      - 'spikes/sqlite-core/pack_lifecycle.py'
+      - 'spikes/tuf-offline/trust_session.cjs'
+      - 'spikes/tuf-offline/continuity_candidate.cjs'
       - 'spikes/tuf-offline/test_bound_archive.py'
       - 'spikes/tuf-offline/test_trust_session.cjs'
       - 'spikes/tuf-offline/trusted_pack_session.py'
@@ -22,7 +39,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     defaults:
       run:
         shell: bash
@@ -52,14 +69,32 @@ jobs:
           cp spikes/tholos-bridge/vl_pack_bridge.rs .tholos-lab/crates/vault-core/examples/vl_pack_bridge.rs
           cd .tholos-lab
           cargo fmt --all --check
-          cargo build --locked -p vault-core --example vl_pack_bridge
-          cargo build --locked -p vault-cli --bin tholos
+          cargo build --release --locked -p vault-core --example vl_pack_bridge
+          cargo build --release --locked -p vault-cli --bin tholos
+      - name: Install hash-pinned lab-only sampler
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: --no-deps -r spikes/tholos-bridge/requirements-lab.txt
       - name: Real signed import fixture
         run: |
           cd spikes/tuf-offline
           npm ci --ignore-scripts --no-audit --no-fund
           cd ../..
           export TUF_MODULE="$(node -p "require('node:path').resolve('spikes/tuf-offline/node_modules/tuf-js')")"
-          export VL_THOLOS_BRIDGE="$(python -c 'from pathlib import Path; import os; print(Path(".tholos-lab/target/debug/examples/vl_pack_bridge"+(".exe" if os.name=="nt" else "")).resolve())')"
-          export VL_THOLOS_WRITER="$(python -c 'from pathlib import Path; import os; print(Path(".tholos-lab/target/debug/tholos"+(".exe" if os.name=="nt" else "")).resolve())')"
-          node --test --test-name-pattern='Tholos laboratory signed import' spikes/tuf-offline/test_trust_session.cjs
+          export VL_THOLOS_BRIDGE="$(python -c 'from pathlib import Path; import os; print(Path(".tholos-lab/target/release/examples/vl_pack_bridge"+(".exe" if os.name=="nt" else "")).resolve())')"
+          export VL_THOLOS_WRITER="$(python -c 'from pathlib import Path; import os; print(Path(".tholos-lab/target/release/tholos"+(".exe" if os.name=="nt" else "")).resolve())')"
+          export VL_SIGNED_REPORT_DIR="$(python -c 'from pathlib import Path; print(Path(".st07-differential/signed").resolve())')"
+          node --test --test-name-pattern='physical variant and manifest closure|Tholos laboratory signed import' spikes/tuf-offline/test_trust_session.cjs
+          python -c "from pathlib import Path; assert len(list(Path('.st07-differential/signed').glob('*.json')))==4"
+      - name: Differential release staging (paired synthetic and GLB fixtures)
+        run: |
+          export VL_THOLOS_BRIDGE="$(python -c 'from pathlib import Path; import os; print(Path(".tholos-lab/target/release/examples/vl_pack_bridge"+(".exe" if os.name=="nt" else "")).resolve())')"
+          export VL_THOLOS_WRITER="$(python -c 'from pathlib import Path; import os; print(Path(".tholos-lab/target/release/tholos"+(".exe" if os.name=="nt" else "")).resolve())')"
+          python -m unittest discover -s spikes/tholos-bridge -p 'test_differential_pack.py' -v
+          python spikes/tholos-bridge/differential_pack.py run --writer "$VL_THOLOS_WRITER" --bridge "$VL_THOLOS_BRIDGE" --build-profile release --repetitions 12 --public-assets --output .st07-differential/release.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: st07-differential-${{ matrix.os }}
+          path: .st07-differential/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7

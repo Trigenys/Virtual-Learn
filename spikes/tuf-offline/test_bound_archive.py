@@ -8,6 +8,7 @@ import re
 import sqlite3
 import subprocess
 import tempfile
+import time
 import sys
 import zipfile
 from pathlib import Path
@@ -100,7 +101,26 @@ def exercise(root,trust,f):
             parser.assert_not_called()
         empty()
         path.write_bytes(archive)
-        release=attempt(approved,exact)
+        # Timed positive import, not setup or prior negative cases.
+        # Only the dedicated lab job opts in to the sampling dependency.
+        report_dir=os.environ.get('VL_SIGNED_REPORT_DIR')
+        if report_dir:
+            sys.path.insert(0,str(HERE.parent/'tholos-bridge'))
+            from tree_sampler import TreeSampler
+            with TreeSampler() as sampler:
+                started=time.perf_counter_ns()
+                release=attempt(approved,exact)
+                import_ns=time.perf_counter_ns()-started
+            result=dict(schema='vl-st07-signed-import/1',format='tholos-v1' if tholos else 'zip32',
+                        trust_adapter=type(trust).__name__,archive_bytes=len(archive),
+                        manifest_sha256=sha(raw),import_wall_ns=import_ns,
+                        stage='verified',**sampler.result())
+            out=Path(report_dir)/(result['format']+'-'+result['trust_adapter']+'.json')
+            out.parent.mkdir(parents=True,exist_ok=True)
+            out.write_text(json.dumps(result,sort_keys=True)+'\n',encoding='utf-8')
+            print('SIGNED_IMPORT',json.dumps(result,sort_keys=True))
+        else:
+            release=attempt(approved,exact)
         assert attempt(approved,exact)==release
         assert db.execute('SELECT state FROM installed_packs').fetchone()==('verified',)
         with patch(stage_name,side_effect=AssertionError('revoked parser invocation')) as parser:

@@ -1,0 +1,81 @@
+name: Persistence native virtual lab - wave 02
+on:
+  push:
+    branches: [qualify/persistence-native-20261203]
+    paths: ['.github/workflows/persistence-native-virtual-lab-wave02.yml']
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    defaults:
+      run:
+        shell: bash
+        working-directory: spikes/persistence-native
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: e9d64d65ce3166f2fd09d15af607a4f17de2ae69
+          persist-credentials: false
+      - name: Compile the exact locked native test executable
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.96.1 --profile minimal
+          cargo +1.96.1 test --locked --no-run --message-format=json > "$RUNNER_TEMP/vl-cargo.json"
+          python - <<'PY'
+          import json, os
+          with open(os.environ["RUNNER_TEMP"]+"/vl-cargo.json") as f:
+              xs=[x["executable"] for l in f if (x:=json.loads(l)).get("reason")=="compiler-artifact" and x.get("executable") and x["profile"]["test"] and "lib" in x["target"]["kind"]]
+          if len(xs)!=1:
+              # crate-type rlib/cdylib can replace lib in target.kind.
+              with open(os.environ["RUNNER_TEMP"]+"/vl-cargo.json") as f:
+                  xs=[x["executable"] for l in f if (x:=json.loads(l)).get("reason")=="compiler-artifact" and x.get("executable") and x["profile"]["test"]]
+          assert len(xs)==1, xs
+          with open(os.environ["GITHUB_ENV"],"a") as out:
+              out.write("VL_LAB_BINARY="+xs[0]+"\n")
+          PY
+      - name: Reuse runner kernel and provision only missing lab tools
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          version="$(uname -r)"
+          test -d "/lib/modules/$version"
+          sudo test -s "/boot/vmlinuz-$version"
+          for module in virtio_pci virtio_blk ext4; do
+            modprobe -S "$version" --show-depends "$module"
+          done
+          sudo install -m 0644 "/boot/vmlinuz-$version" "$RUNNER_TEMP/vmlinuz-$version"
+          echo "VL_LAB_KERNEL=$RUNNER_TEMP/vmlinuz-$version" >> "$GITHUB_ENV"
+          sha256sum "$RUNNER_TEMP/vmlinuz-$version"
+          # Limit download time; retain Ubuntu signed archive verification.
+          # Reuse the runner's installed kernel and tools, never install a second kernel.
+          if ! command -v qemu-system-x86_64 >/dev/null || ! command -v qemu-io >/dev/null; then
+            sources="$RUNNER_TEMP/vl-ubuntu.list"
+            printf '%s\n' 'deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu noble main universe' 'deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu noble-updates main universe' 'deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://security.ubuntu.com/ubuntu noble-security main universe' > "$sources"
+            apt_opts=(-o "Dir::Etc::sourcelist=$sources" -o Dir::Etc::sourceparts=- -o Acquire::Languages=none -o Acquire::Retries=1 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20)
+            sudo timeout 90s apt-get "${apt_opts[@]}" update -qq
+            sudo timeout 180s apt-get "${apt_opts[@]}" install -y --no-install-recommends qemu-system-x86 qemu-utils busybox-static cpio zstd
+          fi
+          for cmd in qemu-system-x86_64 qemu-io busybox cpio zstd mkfs.ext4; do command -v "$cmd"; done
+          dpkg-query -W qemu-system-x86 qemu-utils busybox-static cpio zstd
+      - name: Validate block fault injection with a disposable probe image
+        run: |
+          set -euo pipefail
+          dir="$(mktemp -d "$RUNNER_TEMP/vl-block-probe.XXXXXX")"
+          trap 'rm -rf -- "$dir"' EXIT
+          truncate -s 1M "$dir/probe.raw"
+          printf '%s\n' '[inject-error]' 'event = "write_aio"' 'errno = "5"' 'once = "on"' > "$dir/fault.conf"
+          set +e
+          qemu-io -f raw -c 'write -P 90 0 4096' -c 'write -P 90 0 4096' -c 'read -P 90 0 4096' "blkdebug:$dir/fault.conf:$dir/probe.raw" > "$dir/log" 2>&1
+          rc=$?
+          set -e
+          cat "$dir/log"
+          grep -F 'Input/output error' "$dir/log"
+          grep -F 'wrote 4096/4096 bytes' "$dir/log"
+          grep -F 'read 4096/4096 bytes' "$dir/log"
+          echo "BLKDEBUG_PROBE_PASS qemu_io_exit=$rc"
+      - name: Guest ext4 ENOSPC and transaction recovery
+        run: |
+          set -euo pipefail
+          python -B lab/run_qemu.py --wave 02

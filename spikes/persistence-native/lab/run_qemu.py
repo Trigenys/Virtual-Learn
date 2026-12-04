@@ -2,7 +2,6 @@
 """Build a minimal guest from signed Ubuntu apt packages and run an isolated QEMU lab.
 Run only on a disposable Linux CI runner. No host files mounted in the guest.
 """
-import gzip
 import json
 import os
 import pathlib
@@ -67,20 +66,20 @@ def build_guest(work, binary, kernel):
     archive = work/"initramfs.cpio"
     with archive.open("wb") as out:
         names = b"\0".join(os.fsencode(str(x.relative_to(root))) for x in sorted(root.rglob("*")))+b"\0"
-        run("cpio","--null","-o","-H","newc","--quiet",cwd=root,input=names,stdout=out)
+        run("cpio","--null","-o","-H","newc","--quiet","--owner=0:0",cwd=root,input=names,stdout=out)
     compressed=work/"initramfs.cpio.gz"
     with compressed.open("wb") as out:
         run("gzip","-n","-c",str(archive),stdout=out)
     return compressed
 
-def boot(work,kernel,initramfs,disk,journal,phase):
-    log=work/f"{journal}-{phase}.log"
+def boot(work,kernel,initramfs,disk,journal,phase,boundary):
+    log=work/f"{journal}-{boundary}-{phase}.log"
     cmd=["qemu-system-x86_64","-machine","q35","-accel","tcg,thread=multi",
          "-cpu","qemu64","-smp","2","-m","4096","-display","none","-monitor","none",
          "-serial","stdio","-nic","none","-no-reboot","-kernel",str(kernel),"-initrd",str(initramfs),
-         "-append",f"console=ttyS0 rdinit=/init panic=1 quiet vl.phase={phase} vl.journal={journal}",
+         "-append",f"console=ttyS0 rdinit=/init panic=1 quiet vl.phase={phase} vl.journal={journal} vl.boundary={boundary}",
          "-drive",f"file={disk},format=raw,if=virtio,cache=none,aio=threads,bps=31457280,iops=150"]
-    print("QEMU_PROFILE",json.dumps({"journal":journal,"phase":phase,"ram_mib":4096,
+    print("QEMU_PROFILE",json.dumps({"journal":journal,"phase":phase,"boundary":boundary,"ram_mib":4096,
           "vcpus":2,"accel":"tcg","max_bps":31457280,"max_iops":150}),flush=True)
     with log.open("wb") as stream:
         process=sp.Popen(cmd,stdout=stream,stderr=sp.STDOUT)
@@ -91,7 +90,7 @@ def boot(work,kernel,initramfs,disk,journal,phase):
                     if b"VL_VM_BOUNDARY_READY" in log.read_bytes().splitlines():
                         process.kill()
                         assert process.wait(timeout=10)==-signal.SIGKILL
-                        print("HOST_SIGKILL_CONFIRMED",journal,flush=True)
+                        print("HOST_SIGKILL_CONFIRMED",journal,boundary,flush=True)
                         return
                     if process.poll() is not None:
                         raise RuntimeError("guest exited before commit boundary")
@@ -101,7 +100,7 @@ def boot(work,kernel,initramfs,disk,journal,phase):
             data=log.read_bytes()
             if rc or b"VL_VM_GUEST_PASS" not in data.splitlines() or b"VL_VM_RECOVERY_OK" not in data.splitlines():
                 raise RuntimeError(f"guest recovery failed rc={rc}")
-            print("VM_RECOVERY_PASS",journal,flush=True)
+            print("VM_RECOVERY_PASS",journal,boundary,flush=True)
         finally:
             if process.poll() is None:
                 process.kill();process.wait(timeout=10)
@@ -118,12 +117,14 @@ def main():
         run("sha256sum",str(kernel),str(initramfs),str(binary))
         run("qemu-system-x86_64","--version")
         for journal in ("wal","delete"):
-            disk=work/f"{journal}.raw"
-            with disk.open("xb") as file:
-                file.truncate(256*1024*1024)
-            run("mkfs.ext4","-q","-F","-m","0",str(disk))
-            boot(work,kernel,initramfs,disk,journal,"seed")
-            boot(work,kernel,initramfs,disk,journal,"recover")
-        print("VL_VIRTUAL_LAB_PASS 2/2",flush=True)
+            for boundary in ("before","after"):
+                disk=work/f"{journal}-{boundary}.raw"
+                with disk.open("xb") as file:
+                    file.truncate(256*1024*1024)
+                run("mkfs.ext4","-q","-F","-m","0",str(disk))
+                boot(work,kernel,initramfs,disk,journal,"seed",boundary)
+                boot(work,kernel,initramfs,disk,journal,"recover",boundary)
+                disk.unlink()
+        print("VL_VIRTUAL_LAB_PASS 4/4",flush=True)
 if __name__=="__main__":
     main()

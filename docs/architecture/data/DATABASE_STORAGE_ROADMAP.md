@@ -400,3 +400,5 @@ Preuve finale : 179 SQL/CAS + 44 TUF/intégration + 4 concurrence = 227/227 sur 
 
 
 **ST-08 — benchmark adaptatif avec enveloppe et corpus public (2026-12-04).** [ST08_ADAPTIVE_COMPRESSION.md](ST08_ADAPTIVE_COMPRESSION.md) : quatre modes, framing 28 octets, index sequence pour égalité exacte, mesure de chaîne complète en mémoire, corpus Avocado/WaterBottle épinglé réutilisé. 7/7 tests locaux, 48 observations raw/deflate réelles : petite 100/63, grille 144436/35169, irrégulière 144436/49224 octets. Modes meshopt/combiné et GLB publics non exécutés dans le conteneur ; handoff Windows prêt. Pas de format de production. #54 PARTIEL.
+
+**ST-08 — reprise adaptive, 2026-12-05.** [ST08_ADAPTIVE_COMPRESSION.md](ST08_ADAPTIVE_COMPRESSION.md) : laboratoire portable reproduit avec trois blobs exacts, baseline réelle 48 observations, contrôleur de cohérence et tests 3/3 (6 mutations). CI 47415067237 en échec sans étapes. Archive Windows remise ; rapport brut quatre modes + Avocado/WaterBottle attendu. Aucun résultat combiné nouveau, aucune validation scientifique, Draco/KTX2 et mémoire/GPU ouverts. #54 PARTIEL ; D-027 et critères inchangés.

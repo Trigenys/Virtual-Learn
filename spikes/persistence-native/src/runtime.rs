@@ -261,9 +261,22 @@ pub(crate) mod tests{
         }
     }
     #[test]fn missing_marker_refused(){
-        let f=Fixture::new();assert!(matches!(Owner::acquire(&f.root),Err(RuntimeError::Path)));
-        provision(&f);fs::write(f.root.join(MARKER),b"").unwrap();
-        assert!(matches!(Owner::acquire(&f.root),Err(RuntimeError::Path)));
+        // Isolate the marker contract from root admission: on Windows a newly
+        // created fixture may inherit ACLs that must be refused before the
+        // marker is inspected. Use the same private fixture as other tests.
+        let f=Fixture::new();provision(&f);
+        let marker=f.root.join(MARKER);
+        drop(Owner::acquire(&f.root).expect("valid provisioned fixture"));
+        fs::remove_file(&marker).unwrap();
+        let absent=Owner::acquire(&f.root);
+        assert!(matches!(&absent,Err(RuntimeError::Path)),"absent marker: {:?}",absent.as_ref().err());
+        assert!(!marker.exists(),"admission must not create a marker");
+        provision(&f);fs::write(&marker,b"").unwrap();
+        let empty=Owner::acquire(&f.root);
+        assert!(matches!(&empty,Err(RuntimeError::Path)),"empty marker: {:?}",empty.as_ref().err());
+        assert_eq!(fs::metadata(&marker).unwrap().len(),0);
+        provision(&f);
+        drop(Owner::acquire(&f.root).expect("valid marker restored"));
     }
     #[test]fn timeout_does_not_discard_ticket(){
         let f=Fixture::new();let mut rt=make(&f,Journal::Delete);

@@ -1,0 +1,1527 @@
+{
+  "schema": "vl-st08-ktx/1",
+  "status": "EXECUTED",
+  "pillow": "13.0.0",
+  "cases": [
+    {
+      "name": "opaque",
+      "tf": "srgb",
+      "size": [
+        256,
+        256
+      ],
+      "reference_sha256": "4fbc83ce4f9511db06945734f22e10512913ac0d5c5b44b780f17af9f96247f4",
+      "rows": [
+        {
+          "mode": "png",
+          "status": "EXECUTED",
+          "samples": [
+            {
+              "bytes": 964,
+              "sha256": "559e90aebd10caffdab02fdfaa7ea284421732753b6585c8d9e03a3d7995332f",
+              "decoded_sha256": "4fbc83ce4f9511db06945734f22e10512913ac0d5c5b44b780f17af9f96247f4",
+              "encode_ns": 26139900,
+              "decode_ns": 550900,
+              "fidelity": {
+                "rgb_psnr_db": null,
+                "rgb_exact": true,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": true
+              }
+            },
+            {
+              "bytes": 964,
+              "sha256": "559e90aebd10caffdab02fdfaa7ea284421732753b6585c8d9e03a3d7995332f",
+              "decoded_sha256": "4fbc83ce4f9511db06945734f22e10512913ac0d5c5b44b780f17af9f96247f4",
+              "encode_ns": 1324000,
+              "decode_ns": 567100,
+              "fidelity": {
+                "rgb_psnr_db": null,
+                "rgb_exact": true,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": true
+              }
+            },
+            {
+              "bytes": 964,
+              "sha256": "559e90aebd10caffdab02fdfaa7ea284421732753b6585c8d9e03a3d7995332f",
+              "decoded_sha256": "4fbc83ce4f9511db06945734f22e10512913ac0d5c5b44b780f17af9f96247f4",
+              "encode_ns": 1310000,
+              "decode_ns": 557600,
+              "fidelity": {
+                "rgb_psnr_db": null,
+                "rgb_exact": true,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": true
+              }
+            }
+          ]
+        },
+        {
+          "mode": "webp",
+          "status": "EXECUTED",
+          "samples": [
+            {
+              "bytes": 184,
+              "sha256": "fc70eec4d633e6456c3ca93646d04a685713ebe2079a11dc7a16ee0a3de7e893",
+              "decoded_sha256": "4fbc83ce4f9511db06945734f22e10512913ac0d5c5b44b780f17af9f96247f4",
+              "encode_ns": 77837400,
+              "decode_ns": 1963200,
+              "fidelity": {
+                "rgb_psnr_db": null,
+                "rgb_exact": true,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": true
+              }
+            },
+            {
+              "bytes": 184,
+              "sha256": "fc70eec4d633e6456c3ca93646d04a685713ebe2079a11dc7a16ee0a3de7e893",
+              "decoded_sha256": "4fbc83ce4f9511db06945734f22e10512913ac0d5c5b44b780f17af9f96247f4",
+              "encode_ns": 17389600,
+              "decode_ns": 1217100,
+              "fidelity": {
+                "rgb_psnr_db": null,
+                "rgb_exact": true,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": true
+              }
+            },
+            {
+              "bytes": 184,
+              "sha256": "fc70eec4d633e6456c3ca93646d04a685713ebe2079a11dc7a16ee0a3de7e893",
+              "decoded_sha256": "4fbc83ce4f9511db06945734f22e10512913ac0d5c5b44b780f17af9f96247f4",
+              "encode_ns": 17016600,
+              "decode_ns": 1113600,
+              "fidelity": {
+                "rgb_psnr_db": null,
+                "rgb_exact": true,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": true
+              }
+            }
+          ]
+        },
+        {
+          "mode": "rgba8",
+          "status": "EXECUTED",
+          "samples": [
+            {
+              "bytes": 262388,
+              "sha256": "e9b024c60f5ba8a299cb0ee9724f3d53e19a4b1396fdca4f574ce7e204bcb3ae",
+              "decoded_sha256": "4fbc83ce4f9511db06945734f22e10512913ac0d5c5b44b780f17af9f96247f4",
+              "encode_ns": 19510400,
+              "decode_ns": 22774100,
+              "fidelity": {
+                "rgb_psnr_db": null,
+                "rgb_exact": true,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": true
+              }
+            },
+            {
+              "bytes": 262388,
+              "sha256": "e9b024c60f5ba8a299cb0ee9724f3d53e19a4b1396fdca4f574ce7e204bcb3ae",
+              "decoded_sha256": "4fbc83ce4f9511db06945734f22e10512913ac0d5c5b44b780f17af9f96247f4",
+              "encode_ns": 18590500,
+              "decode_ns": 19759100,
+              "fidelity": {
+                "rgb_psnr_db": null,
+                "rgb_exact": true,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": true
+              }
+            },
+            {
+              "bytes": 262388,
+              "sha256": "e9b024c60f5ba8a299cb0ee9724f3d53e19a4b1396fdca4f574ce7e204bcb3ae",
+              "decoded_sha256": "4fbc83ce4f9511db06945734f22e10512913ac0d5c5b44b780f17af9f96247f4",
+              "encode_ns": 20773200,
+              "decode_ns": 20484200,
+              "fidelity": {
+                "rgb_psnr_db": null,
+                "rgb_exact": true,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": true
+              }
+            }
+          ]
+        },
+        {
+          "mode": "etc1s",
+          "status": "EXECUTED",
+          "samples": [
+            {
+              "bytes": 596,
+              "sha256": "41ac572cfcf0ea6d66cb5833073fb85f9d8b232cdc28edc1c93e29bfd2f6af8e",
+              "decoded_sha256": "4854aebe10d0988bbcec23c22c34a6401e0be17479ce27cfde62a3bc5a1bf496",
+              "encode_ns": 59552600,
+              "decode_ns": 43767600,
+              "fidelity": {
+                "rgb_psnr_db": 44.21551832736454,
+                "rgb_exact": false,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 8,
+                    "pixels_over_limit": 473,
+                    "accepted": false
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 1,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": false
+              }
+            },
+            {
+              "bytes": 596,
+              "sha256": "41ac572cfcf0ea6d66cb5833073fb85f9d8b232cdc28edc1c93e29bfd2f6af8e",
+              "decoded_sha256": "4854aebe10d0988bbcec23c22c34a6401e0be17479ce27cfde62a3bc5a1bf496",
+              "encode_ns": 55940900,
+              "decode_ns": 43904400,
+              "fidelity": {
+                "rgb_psnr_db": 44.21551832736454,
+                "rgb_exact": false,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 8,
+                    "pixels_over_limit": 473,
+                    "accepted": false
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 1,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": false
+              }
+            },
+            {
+              "bytes": 596,
+              "sha256": "41ac572cfcf0ea6d66cb5833073fb85f9d8b232cdc28edc1c93e29bfd2f6af8e",
+              "decoded_sha256": "4854aebe10d0988bbcec23c22c34a6401e0be17479ce27cfde62a3bc5a1bf496",
+              "encode_ns": 59435100,
+              "decode_ns": 41966000,
+              "fidelity": {
+                "rgb_psnr_db": 44.21551832736454,
+                "rgb_exact": false,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 8,
+                    "pixels_over_limit": 473,
+                    "accepted": false
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 1,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": false
+              }
+            }
+          ]
+        },
+        {
+          "mode": "uastc",
+          "status": "EXECUTED",
+          "samples": [
+            {
+              "bytes": 65744,
+              "sha256": "32f9f169b734da9753cfb7bab5605c11e0b10be0a8dc65646f97874e8748d39e",
+              "decoded_sha256": "4fbc83ce4f9511db06945734f22e10512913ac0d5c5b44b780f17af9f96247f4",
+              "encode_ns": 71923800,
+              "decode_ns": 47177700,
+              "fidelity": {
+                "rgb_psnr_db": null,
+                "rgb_exact": true,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": true
+              }
+            },
+            {
+              "bytes": 65744,
+              "sha256": "32f9f169b734da9753cfb7bab5605c11e0b10be0a8dc65646f97874e8748d39e",
+              "decoded_sha256": "4fbc83ce4f9511db06945734f22e10512913ac0d5c5b44b780f17af9f96247f4",
+              "encode_ns": 68485600,
+              "decode_ns": 44541300,
+              "fidelity": {
+                "rgb_psnr_db": null,
+                "rgb_exact": true,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": true
+              }
+            },
+            {
+              "bytes": 65744,
+              "sha256": "32f9f169b734da9753cfb7bab5605c11e0b10be0a8dc65646f97874e8748d39e",
+              "decoded_sha256": "4fbc83ce4f9511db06945734f22e10512913ac0d5c5b44b780f17af9f96247f4",
+              "encode_ns": 79451600,
+              "decode_ns": 41035800,
+              "fidelity": {
+                "rgb_psnr_db": null,
+                "rgb_exact": true,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": true
+              }
+            }
+          ]
+        },
+        {
+          "mode": "uastc-zstd",
+          "status": "EXECUTED",
+          "samples": [
+            {
+              "bytes": 451,
+              "sha256": "e231c2bf8bb7e82ddbcb34a22ba86b4e7eb0be028bd93311e4d83e73ae4fada1",
+              "decoded_sha256": "4fbc83ce4f9511db06945734f22e10512913ac0d5c5b44b780f17af9f96247f4",
+              "encode_ns": 73963100,
+              "decode_ns": 39156900,
+              "fidelity": {
+                "rgb_psnr_db": null,
+                "rgb_exact": true,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": true
+              }
+            },
+            {
+              "bytes": 451,
+              "sha256": "e231c2bf8bb7e82ddbcb34a22ba86b4e7eb0be028bd93311e4d83e73ae4fada1",
+              "decoded_sha256": "4fbc83ce4f9511db06945734f22e10512913ac0d5c5b44b780f17af9f96247f4",
+              "encode_ns": 76178400,
+              "decode_ns": 44643600,
+              "fidelity": {
+                "rgb_psnr_db": null,
+                "rgb_exact": true,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": true
+              }
+            },
+            {
+              "bytes": 451,
+              "sha256": "e231c2bf8bb7e82ddbcb34a22ba86b4e7eb0be028bd93311e4d83e73ae4fada1",
+              "decoded_sha256": "4fbc83ce4f9511db06945734f22e10512913ac0d5c5b44b780f17af9f96247f4",
+              "encode_ns": 74557500,
+              "decode_ns": 45504900,
+              "fidelity": {
+                "rgb_psnr_db": null,
+                "rgb_exact": true,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "alpha",
+      "tf": "srgb",
+      "size": [
+        256,
+        256
+      ],
+      "reference_sha256": "4266ca8ae7f34e7f826827e890e552faa68450eebd46292adf5fef4514d2ba84",
+      "rows": [
+        {
+          "mode": "png",
+          "status": "EXECUTED",
+          "samples": [
+            {
+              "bytes": 967,
+              "sha256": "3a28d5a50141ed0aa9eec42d967aa08ab708e5a824cc6063d66334395461addc",
+              "decoded_sha256": "4266ca8ae7f34e7f826827e890e552faa68450eebd46292adf5fef4514d2ba84",
+              "encode_ns": 1363200,
+              "decode_ns": 526900,
+              "fidelity": {
+                "rgb_psnr_db": null,
+                "rgb_exact": true,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": true
+              }
+            },
+            {
+              "bytes": 967,
+              "sha256": "3a28d5a50141ed0aa9eec42d967aa08ab708e5a824cc6063d66334395461addc",
+              "decoded_sha256": "4266ca8ae7f34e7f826827e890e552faa68450eebd46292adf5fef4514d2ba84",
+              "encode_ns": 1381800,
+              "decode_ns": 581300,
+              "fidelity": {
+                "rgb_psnr_db": null,
+                "rgb_exact": true,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": true
+              }
+            },
+            {
+              "bytes": 967,
+              "sha256": "3a28d5a50141ed0aa9eec42d967aa08ab708e5a824cc6063d66334395461addc",
+              "decoded_sha256": "4266ca8ae7f34e7f826827e890e552faa68450eebd46292adf5fef4514d2ba84",
+              "encode_ns": 1215400,
+              "decode_ns": 540000,
+              "fidelity": {
+                "rgb_psnr_db": null,
+                "rgb_exact": true,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": true
+              }
+            }
+          ]
+        },
+        {
+          "mode": "webp",
+          "status": "EXECUTED",
+          "samples": [
+            {
+              "bytes": 198,
+              "sha256": "06bc8321399cf319104d8821c7e2f53ef2069e95c9e5d0a7aab9a395720329cc",
+              "decoded_sha256": "4266ca8ae7f34e7f826827e890e552faa68450eebd46292adf5fef4514d2ba84",
+              "encode_ns": 15639600,
+              "decode_ns": 1028100,
+              "fidelity": {
+                "rgb_psnr_db": null,
+                "rgb_exact": true,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": true
+              }
+            },
+            {
+              "bytes": 198,
+              "sha256": "06bc8321399cf319104d8821c7e2f53ef2069e95c9e5d0a7aab9a395720329cc",
+              "decoded_sha256": "4266ca8ae7f34e7f826827e890e552faa68450eebd46292adf5fef4514d2ba84",
+              "encode_ns": 16553300,
+              "decode_ns": 1188300,
+              "fidelity": {
+                "rgb_psnr_db": null,
+                "rgb_exact": true,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": true
+              }
+            },
+            {
+              "bytes": 198,
+              "sha256": "06bc8321399cf319104d8821c7e2f53ef2069e95c9e5d0a7aab9a395720329cc",
+              "decoded_sha256": "4266ca8ae7f34e7f826827e890e552faa68450eebd46292adf5fef4514d2ba84",
+              "encode_ns": 16147000,
+              "decode_ns": 1057900,
+              "fidelity": {
+                "rgb_psnr_db": null,
+                "rgb_exact": true,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": true
+              }
+            }
+          ]
+        },
+        {
+          "mode": "rgba8",
+          "status": "EXECUTED",
+          "samples": [
+            {
+              "bytes": 262388,
+              "sha256": "fb50ef49bcba1bcfaaec1c3f991e497bbaf5538983938997574963bce657b819",
+              "decoded_sha256": "4266ca8ae7f34e7f826827e890e552faa68450eebd46292adf5fef4514d2ba84",
+              "encode_ns": 17395400,
+              "decode_ns": 21219200,
+              "fidelity": {
+                "rgb_psnr_db": null,
+                "rgb_exact": true,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": true
+              }
+            },
+            {
+              "bytes": 262388,
+              "sha256": "fb50ef49bcba1bcfaaec1c3f991e497bbaf5538983938997574963bce657b819",
+              "decoded_sha256": "4266ca8ae7f34e7f826827e890e552faa68450eebd46292adf5fef4514d2ba84",
+              "encode_ns": 18010400,
+              "decode_ns": 24860700,
+              "fidelity": {
+                "rgb_psnr_db": null,
+                "rgb_exact": true,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": true
+              }
+            },
+            {
+              "bytes": 262388,
+              "sha256": "fb50ef49bcba1bcfaaec1c3f991e497bbaf5538983938997574963bce657b819",
+              "decoded_sha256": "4266ca8ae7f34e7f826827e890e552faa68450eebd46292adf5fef4514d2ba84",
+              "encode_ns": 17745100,
+              "decode_ns": 22408900,
+              "fidelity": {
+                "rgb_psnr_db": null,
+                "rgb_exact": true,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": true
+              }
+            }
+          ]
+        },
+        {
+          "mode": "etc1s",
+          "status": "EXECUTED",
+          "samples": [
+            {
+              "bytes": 715,
+              "sha256": "cecdbb0b692b5c679cf9e5d11b5574966877372180d42993a08167b0dda64c02",
+              "decoded_sha256": "00becb9b77c519274b10d35b0ff1f3e81f0ef08410d7577392679f4eca42c11b",
+              "encode_ns": 64705800,
+              "decode_ns": 41283100,
+              "fidelity": {
+                "rgb_psnr_db": 44.21551832736454,
+                "rgb_exact": false,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 8,
+                    "pixels_over_limit": 473,
+                    "accepted": false
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 1,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": false
+              }
+            },
+            {
+              "bytes": 715,
+              "sha256": "cecdbb0b692b5c679cf9e5d11b5574966877372180d42993a08167b0dda64c02",
+              "decoded_sha256": "00becb9b77c519274b10d35b0ff1f3e81f0ef08410d7577392679f4eca42c11b",
+              "encode_ns": 67039200,
+              "decode_ns": 44058800,
+              "fidelity": {
+                "rgb_psnr_db": 44.21551832736454,
+                "rgb_exact": false,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 8,
+                    "pixels_over_limit": 473,
+                    "accepted": false
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 1,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": false
+              }
+            },
+            {
+              "bytes": 715,
+              "sha256": "cecdbb0b692b5c679cf9e5d11b5574966877372180d42993a08167b0dda64c02",
+              "decoded_sha256": "00becb9b77c519274b10d35b0ff1f3e81f0ef08410d7577392679f4eca42c11b",
+              "encode_ns": 61795500,
+              "decode_ns": 40324200,
+              "fidelity": {
+                "rgb_psnr_db": 44.21551832736454,
+                "rgb_exact": false,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 8,
+                    "pixels_over_limit": 473,
+                    "accepted": false
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 1,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": false
+              }
+            }
+          ]
+        },
+        {
+          "mode": "uastc",
+          "status": "EXECUTED",
+          "samples": [
+            {
+              "bytes": 65744,
+              "sha256": "440e35fa1c26e5212a9a002052912f1fb6c463c829004b7f51b6baac9a81562e",
+              "decoded_sha256": "4266ca8ae7f34e7f826827e890e552faa68450eebd46292adf5fef4514d2ba84",
+              "encode_ns": 75229600,
+              "decode_ns": 38408400,
+              "fidelity": {
+                "rgb_psnr_db": null,
+                "rgb_exact": true,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": true
+              }
+            },
+            {
+              "bytes": 65744,
+              "sha256": "440e35fa1c26e5212a9a002052912f1fb6c463c829004b7f51b6baac9a81562e",
+              "decoded_sha256": "4266ca8ae7f34e7f826827e890e552faa68450eebd46292adf5fef4514d2ba84",
+              "encode_ns": 70218700,
+              "decode_ns": 42295700,
+              "fidelity": {
+                "rgb_psnr_db": null,
+                "rgb_exact": true,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": true
+              }
+            },
+            {
+              "bytes": 65744,
+              "sha256": "440e35fa1c26e5212a9a002052912f1fb6c463c829004b7f51b6baac9a81562e",
+              "decoded_sha256": "4266ca8ae7f34e7f826827e890e552faa68450eebd46292adf5fef4514d2ba84",
+              "encode_ns": 70813100,
+              "decode_ns": 53449200,
+              "fidelity": {
+                "rgb_psnr_db": null,
+                "rgb_exact": true,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": true
+              }
+            }
+          ]
+        },
+        {
+          "mode": "uastc-zstd",
+          "status": "EXECUTED",
+          "samples": [
+            {
+              "bytes": 461,
+              "sha256": "1f810fde50903abfd343e8ad05ebae9f2dc7962b63f83c55b703992120bf7e6f",
+              "decoded_sha256": "4266ca8ae7f34e7f826827e890e552faa68450eebd46292adf5fef4514d2ba84",
+              "encode_ns": 104063000,
+              "decode_ns": 50898500,
+              "fidelity": {
+                "rgb_psnr_db": null,
+                "rgb_exact": true,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": true
+              }
+            },
+            {
+              "bytes": 461,
+              "sha256": "1f810fde50903abfd343e8ad05ebae9f2dc7962b63f83c55b703992120bf7e6f",
+              "decoded_sha256": "4266ca8ae7f34e7f826827e890e552faa68450eebd46292adf5fef4514d2ba84",
+              "encode_ns": 88012600,
+              "decode_ns": 44830900,
+              "fidelity": {
+                "rgb_psnr_db": null,
+                "rgb_exact": true,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": true
+              }
+            },
+            {
+              "bytes": 461,
+              "sha256": "1f810fde50903abfd343e8ad05ebae9f2dc7962b63f83c55b703992120bf7e6f",
+              "decoded_sha256": "4266ca8ae7f34e7f826827e890e552faa68450eebd46292adf5fef4514d2ba84",
+              "encode_ns": 80981600,
+              "decode_ns": 44754700,
+              "fidelity": {
+                "rgb_psnr_db": null,
+                "rgb_exact": true,
+                "alpha_changes": 0,
+                "regions": [
+                  {
+                    "name": "graduations",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  },
+                  {
+                    "name": "indicators",
+                    "max_rgb_error": 0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                ],
+                "accepted": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "normal",
+      "tf": "linear",
+      "size": [
+        64,
+        64
+      ],
+      "reference_sha256": "c3e62956ad9f18516de597ccc2e086f6e217416aa64697a21f134e8251fcebd8",
+      "rows": [
+        {
+          "mode": "png",
+          "status": "EXECUTED",
+          "samples": [
+            {
+              "bytes": 210,
+              "sha256": "8ffc5e2bc825809437733e81623e69113dcd73102b3cd3c068980ed2973a0adf",
+              "decoded_sha256": "c3e62956ad9f18516de597ccc2e086f6e217416aa64697a21f134e8251fcebd8",
+              "encode_ns": 417200,
+              "decode_ns": 227400,
+              "fidelity": {
+                "pixels": 4096,
+                "median_deg": 0.0,
+                "p95_deg": 0.0,
+                "max_deg": 0.0,
+                "pixels_over_limit": 0,
+                "accepted": true
+              }
+            },
+            {
+              "bytes": 210,
+              "sha256": "8ffc5e2bc825809437733e81623e69113dcd73102b3cd3c068980ed2973a0adf",
+              "decoded_sha256": "c3e62956ad9f18516de597ccc2e086f6e217416aa64697a21f134e8251fcebd8",
+              "encode_ns": 407100,
+              "decode_ns": 224400,
+              "fidelity": {
+                "pixels": 4096,
+                "median_deg": 0.0,
+                "p95_deg": 0.0,
+                "max_deg": 0.0,
+                "pixels_over_limit": 0,
+                "accepted": true
+              }
+            },
+            {
+              "bytes": 210,
+              "sha256": "8ffc5e2bc825809437733e81623e69113dcd73102b3cd3c068980ed2973a0adf",
+              "decoded_sha256": "c3e62956ad9f18516de597ccc2e086f6e217416aa64697a21f134e8251fcebd8",
+              "encode_ns": 428900,
+              "decode_ns": 451800,
+              "fidelity": {
+                "pixels": 4096,
+                "median_deg": 0.0,
+                "p95_deg": 0.0,
+                "max_deg": 0.0,
+                "pixels_over_limit": 0,
+                "accepted": true
+              }
+            }
+          ]
+        },
+        {
+          "mode": "webp",
+          "status": "EXECUTED",
+          "samples": [
+            {
+              "bytes": 70,
+              "sha256": "e8e1eff86450d9d0eca19b06f1d0a783a8c5d80942ab7c06e5dc512605e5d484",
+              "decoded_sha256": "c3e62956ad9f18516de597ccc2e086f6e217416aa64697a21f134e8251fcebd8",
+              "encode_ns": 2628500,
+              "decode_ns": 433700,
+              "fidelity": {
+                "pixels": 4096,
+                "median_deg": 0.0,
+                "p95_deg": 0.0,
+                "max_deg": 0.0,
+                "pixels_over_limit": 0,
+                "accepted": true
+              }
+            },
+            {
+              "bytes": 70,
+              "sha256": "e8e1eff86450d9d0eca19b06f1d0a783a8c5d80942ab7c06e5dc512605e5d484",
+              "decoded_sha256": "c3e62956ad9f18516de597ccc2e086f6e217416aa64697a21f134e8251fcebd8",
+              "encode_ns": 2288300,
+              "decode_ns": 279400,
+              "fidelity": {
+                "pixels": 4096,
+                "median_deg": 0.0,
+                "p95_deg": 0.0,
+                "max_deg": 0.0,
+                "pixels_over_limit": 0,
+                "accepted": true
+              }
+            },
+            {
+              "bytes": 70,
+              "sha256": "e8e1eff86450d9d0eca19b06f1d0a783a8c5d80942ab7c06e5dc512605e5d484",
+              "decoded_sha256": "c3e62956ad9f18516de597ccc2e086f6e217416aa64697a21f134e8251fcebd8",
+              "encode_ns": 2522100,
+              "decode_ns": 453200,
+              "fidelity": {
+                "pixels": 4096,
+                "median_deg": 0.0,
+                "p95_deg": 0.0,
+                "max_deg": 0.0,
+                "pixels_over_limit": 0,
+                "accepted": true
+              }
+            }
+          ]
+        },
+        {
+          "mode": "rgba8",
+          "status": "EXECUTED",
+          "samples": [
+            {
+              "bytes": 16628,
+              "sha256": "fa8121f1ff6a81dcb69c9c56dd178581d30ef9c13ad755892e91c5f0416d553e",
+              "decoded_sha256": "c3e62956ad9f18516de597ccc2e086f6e217416aa64697a21f134e8251fcebd8",
+              "encode_ns": 21835300,
+              "decode_ns": 23718400,
+              "fidelity": {
+                "pixels": 4096,
+                "median_deg": 0.0,
+                "p95_deg": 0.0,
+                "max_deg": 0.0,
+                "pixels_over_limit": 0,
+                "accepted": true
+              }
+            },
+            {
+              "bytes": 16628,
+              "sha256": "fa8121f1ff6a81dcb69c9c56dd178581d30ef9c13ad755892e91c5f0416d553e",
+              "decoded_sha256": "c3e62956ad9f18516de597ccc2e086f6e217416aa64697a21f134e8251fcebd8",
+              "encode_ns": 23555100,
+              "decode_ns": 22704200,
+              "fidelity": {
+                "pixels": 4096,
+                "median_deg": 0.0,
+                "p95_deg": 0.0,
+                "max_deg": 0.0,
+                "pixels_over_limit": 0,
+                "accepted": true
+              }
+            },
+            {
+              "bytes": 16628,
+              "sha256": "fa8121f1ff6a81dcb69c9c56dd178581d30ef9c13ad755892e91c5f0416d553e",
+              "decoded_sha256": "c3e62956ad9f18516de597ccc2e086f6e217416aa64697a21f134e8251fcebd8",
+              "encode_ns": 23151500,
+              "decode_ns": 22071100,
+              "fidelity": {
+                "pixels": 4096,
+                "median_deg": 0.0,
+                "p95_deg": 0.0,
+                "max_deg": 0.0,
+                "pixels_over_limit": 0,
+                "accepted": true
+              }
+            }
+          ]
+        },
+        {
+          "mode": "etc1s",
+          "status": "EXECUTED",
+          "samples": [
+            {
+              "bytes": 349,
+              "sha256": "465060d006e1d2fcb65d914d8c903fd6e6ea09749bdf94cf317f26c8b1a717d6",
+              "decoded_sha256": "ad5c69214d3dc66740300949153a3e0e5fbaf42ea31d26b28019e3421237ee84",
+              "encode_ns": 70366600,
+              "decode_ns": 42673400,
+              "fidelity": {
+                "pixels": 4096,
+                "median_deg": 1.0601973778173708,
+                "p95_deg": 1.1781502815601537,
+                "max_deg": 1.1781502815601537,
+                "pixels_over_limit": 0,
+                "accepted": true
+              }
+            },
+            {
+              "bytes": 349,
+              "sha256": "465060d006e1d2fcb65d914d8c903fd6e6ea09749bdf94cf317f26c8b1a717d6",
+              "decoded_sha256": "ad5c69214d3dc66740300949153a3e0e5fbaf42ea31d26b28019e3421237ee84",
+              "encode_ns": 49469400,
+              "decode_ns": 38130800,
+              "fidelity": {
+                "pixels": 4096,
+                "median_deg": 1.0601973778173708,
+                "p95_deg": 1.1781502815601537,
+                "max_deg": 1.1781502815601537,
+                "pixels_over_limit": 0,
+                "accepted": true
+              }
+            },
+            {
+              "bytes": 349,
+              "sha256": "465060d006e1d2fcb65d914d8c903fd6e6ea09749bdf94cf317f26c8b1a717d6",
+              "decoded_sha256": "ad5c69214d3dc66740300949153a3e0e5fbaf42ea31d26b28019e3421237ee84",
+              "encode_ns": 41389200,
+              "decode_ns": 35030500,
+              "fidelity": {
+                "pixels": 4096,
+                "median_deg": 1.0601973778173708,
+                "p95_deg": 1.1781502815601537,
+                "max_deg": 1.1781502815601537,
+                "pixels_over_limit": 0,
+                "accepted": true
+              }
+            }
+          ]
+        },
+        {
+          "mode": "uastc",
+          "status": "EXECUTED",
+          "samples": [
+            {
+              "bytes": 4304,
+              "sha256": "1d016c845082beffa6e2e6d2ac3799650a6207d584996c999c02ef0f76f4bba0",
+              "decoded_sha256": "c3e62956ad9f18516de597ccc2e086f6e217416aa64697a21f134e8251fcebd8",
+              "encode_ns": 46503600,
+              "decode_ns": 47951300,
+              "fidelity": {
+                "pixels": 4096,
+                "median_deg": 0.0,
+                "p95_deg": 0.0,
+                "max_deg": 0.0,
+                "pixels_over_limit": 0,
+                "accepted": true
+              }
+            },
+            {
+              "bytes": 4304,
+              "sha256": "1d016c845082beffa6e2e6d2ac3799650a6207d584996c999c02ef0f76f4bba0",
+              "decoded_sha256": "c3e62956ad9f18516de597ccc2e086f6e217416aa64697a21f134e8251fcebd8",
+              "encode_ns": 47609100,
+              "decode_ns": 40734200,
+              "fidelity": {
+                "pixels": 4096,
+                "median_deg": 0.0,
+                "p95_deg": 0.0,
+                "max_deg": 0.0,
+                "pixels_over_limit": 0,
+                "accepted": true
+              }
+            },
+            {
+              "bytes": 4304,
+              "sha256": "1d016c845082beffa6e2e6d2ac3799650a6207d584996c999c02ef0f76f4bba0",
+              "decoded_sha256": "c3e62956ad9f18516de597ccc2e086f6e217416aa64697a21f134e8251fcebd8",
+              "encode_ns": 51458000,
+              "decode_ns": 41088800,
+              "fidelity": {
+                "pixels": 4096,
+                "median_deg": 0.0,
+                "p95_deg": 0.0,
+                "max_deg": 0.0,
+                "pixels_over_limit": 0,
+                "accepted": true
+              }
+            }
+          ]
+        },
+        {
+          "mode": "uastc-zstd",
+          "status": "EXECUTED",
+          "samples": [
+            {
+              "bytes": 285,
+              "sha256": "92058dd92459e7454a43f239e5bae83078ac78a4d30cf662150c63771c6955e9",
+              "decoded_sha256": "c3e62956ad9f18516de597ccc2e086f6e217416aa64697a21f134e8251fcebd8",
+              "encode_ns": 51460100,
+              "decode_ns": 45941200,
+              "fidelity": {
+                "pixels": 4096,
+                "median_deg": 0.0,
+                "p95_deg": 0.0,
+                "max_deg": 0.0,
+                "pixels_over_limit": 0,
+                "accepted": true
+              }
+            },
+            {
+              "bytes": 285,
+              "sha256": "92058dd92459e7454a43f239e5bae83078ac78a4d30cf662150c63771c6955e9",
+              "decoded_sha256": "c3e62956ad9f18516de597ccc2e086f6e217416aa64697a21f134e8251fcebd8",
+              "encode_ns": 44787500,
+              "decode_ns": 34261900,
+              "fidelity": {
+                "pixels": 4096,
+                "median_deg": 0.0,
+                "p95_deg": 0.0,
+                "max_deg": 0.0,
+                "pixels_over_limit": 0,
+                "accepted": true
+              }
+            },
+            {
+              "bytes": 285,
+              "sha256": "92058dd92459e7454a43f239e5bae83078ac78a4d30cf662150c63771c6955e9",
+              "decoded_sha256": "c3e62956ad9f18516de597ccc2e086f6e217416aa64697a21f134e8251fcebd8",
+              "encode_ns": 56006300,
+              "decode_ns": 40267400,
+              "fidelity": {
+                "pixels": 4096,
+                "median_deg": 0.0,
+                "p95_deg": 0.0,
+                "max_deg": 0.0,
+                "pixels_over_limit": 0,
+                "accepted": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "mips": [
+    {
+      "mode": "rgba8",
+      "status": "EXECUTED",
+      "bytes": 22232,
+      "encode_ns": 25404200,
+      "extract_four_levels_ns": 66367600,
+      "levels": [
+        {
+          "level": 0,
+          "retained": 8,
+          "expected": 8,
+          "min_contrast": 0.9957958827923875
+        },
+        {
+          "level": 1,
+          "retained": 8,
+          "expected": 8,
+          "min_contrast": 0.4528735171909566
+        },
+        {
+          "level": 2,
+          "retained": 0,
+          "expected": 8,
+          "min_contrast": 0.10117871427256236
+        },
+        {
+          "level": 3,
+          "retained": 0,
+          "expected": 8,
+          "min_contrast": 0
+        }
+      ]
+    },
+    {
+      "mode": "etc1s",
+      "status": "EXECUTED",
+      "bytes": 694,
+      "encode_ns": 50264400,
+      "extract_four_levels_ns": 158294600,
+      "levels": [
+        {
+          "level": 0,
+          "retained": 8,
+          "expected": 8,
+          "min_contrast": 1.0
+        },
+        {
+          "level": 1,
+          "retained": 8,
+          "expected": 8,
+          "min_contrast": 0.5128027738350798
+        },
+        {
+          "level": 2,
+          "retained": 0,
+          "expected": 8,
+          "min_contrast": 0.11151361105765834
+        },
+        {
+          "level": 3,
+          "retained": 0,
+          "expected": 8,
+          "min_contrast": 0
+        }
+      ]
+    },
+    {
+      "mode": "uastc",
+      "status": "EXECUTED",
+      "bytes": 5840,
+      "encode_ns": 67134400,
+      "extract_four_levels_ns": 152357600,
+      "levels": [
+        {
+          "level": 0,
+          "retained": 8,
+          "expected": 8,
+          "min_contrast": 0.9957958827923875
+        },
+        {
+          "level": 1,
+          "retained": 8,
+          "expected": 8,
+          "min_contrast": 0.4528735171909566
+        },
+        {
+          "level": 2,
+          "retained": 0,
+          "expected": 8,
+          "min_contrast": 0.10117871427256236
+        },
+        {
+          "level": 3,
+          "retained": 0,
+          "expected": 8,
+          "min_contrast": 0
+        }
+      ]
+    },
+    {
+      "mode": "uastc-zstd",
+      "status": "EXECUTED",
+      "bytes": 577,
+      "encode_ns": 70080500,
+      "extract_four_levels_ns": 158320000,
+      "levels": [
+        {
+          "level": 0,
+          "retained": 8,
+          "expected": 8,
+          "min_contrast": 0.9957958827923875
+        },
+        {
+          "level": 1,
+          "retained": 8,
+          "expected": 8,
+          "min_contrast": 0.4528735171909566
+        },
+        {
+          "level": 2,
+          "retained": 0,
+          "expected": 8,
+          "min_contrast": 0.10117871427256236
+        },
+        {
+          "level": 3,
+          "retained": 0,
+          "expected": 8,
+          "min_contrast": 0
+        }
+      ]
+    }
+  ],
+  "ktx_version": "ktx version: v4.4.2",
+  "ktx_exe_sha256": "9718ed380605db33e18a74621978434cedaf119fa4fe25e142a30cabe02c34ef",
+  "harness_sha256": "1596a924fcd3ad9f8266fdc3f55cba42e344a8ff9bb5a8f36b67f67139d4f0b3"
+}

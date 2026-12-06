@@ -1,0 +1,1140 @@
+{
+  "arch": "x64",
+  "cases": [
+    {
+      "index_count": 6,
+      "name": "small",
+      "raw_bytes": 72,
+      "rows": [
+        {
+          "mode": "raw",
+          "samples": [
+            {
+              "bytes": 100,
+              "decode_ns": 6200,
+              "encode_ns": 6600,
+              "sha256": "da0d309cb2f049fffae03cd1f9beb7f305d2316939d8e169f5f5c157d0cfdb8d"
+            },
+            {
+              "bytes": 100,
+              "decode_ns": 5600,
+              "encode_ns": 4900,
+              "sha256": "da0d309cb2f049fffae03cd1f9beb7f305d2316939d8e169f5f5c157d0cfdb8d"
+            },
+            {
+              "bytes": 100,
+              "decode_ns": 4800,
+              "encode_ns": 4200,
+              "sha256": "da0d309cb2f049fffae03cd1f9beb7f305d2316939d8e169f5f5c157d0cfdb8d"
+            },
+            {
+              "bytes": 100,
+              "decode_ns": 5400,
+              "encode_ns": 4700,
+              "sha256": "da0d309cb2f049fffae03cd1f9beb7f305d2316939d8e169f5f5c157d0cfdb8d"
+            },
+            {
+              "bytes": 100,
+              "decode_ns": 5100,
+              "encode_ns": 4100,
+              "sha256": "da0d309cb2f049fffae03cd1f9beb7f305d2316939d8e169f5f5c157d0cfdb8d"
+            },
+            {
+              "bytes": 100,
+              "decode_ns": 5600,
+              "encode_ns": 4700,
+              "sha256": "da0d309cb2f049fffae03cd1f9beb7f305d2316939d8e169f5f5c157d0cfdb8d"
+            },
+            {
+              "bytes": 100,
+              "decode_ns": 4700,
+              "encode_ns": 4200,
+              "sha256": "da0d309cb2f049fffae03cd1f9beb7f305d2316939d8e169f5f5c157d0cfdb8d"
+            },
+            {
+              "bytes": 100,
+              "decode_ns": 4600,
+              "encode_ns": 3600,
+              "sha256": "da0d309cb2f049fffae03cd1f9beb7f305d2316939d8e169f5f5c157d0cfdb8d"
+            }
+          ]
+        },
+        {
+          "mode": "deflate",
+          "samples": [
+            {
+              "bytes": 63,
+              "decode_ns": 24900,
+              "encode_ns": 33400,
+              "sha256": "3258262cbdc6da141acf7c2953227d5c24b11a5d14d07beea88a4ece8bbaed46"
+            },
+            {
+              "bytes": 63,
+              "decode_ns": 28600,
+              "encode_ns": 60100,
+              "sha256": "3258262cbdc6da141acf7c2953227d5c24b11a5d14d07beea88a4ece8bbaed46"
+            },
+            {
+              "bytes": 63,
+              "decode_ns": 20700,
+              "encode_ns": 23800,
+              "sha256": "3258262cbdc6da141acf7c2953227d5c24b11a5d14d07beea88a4ece8bbaed46"
+            },
+            {
+              "bytes": 63,
+              "decode_ns": 18500,
+              "encode_ns": 59100,
+              "sha256": "3258262cbdc6da141acf7c2953227d5c24b11a5d14d07beea88a4ece8bbaed46"
+            },
+            {
+              "bytes": 63,
+              "decode_ns": 15300,
+              "encode_ns": 38000,
+              "sha256": "3258262cbdc6da141acf7c2953227d5c24b11a5d14d07beea88a4ece8bbaed46"
+            },
+            {
+              "bytes": 63,
+              "decode_ns": 16900,
+              "encode_ns": 52200,
+              "sha256": "3258262cbdc6da141acf7c2953227d5c24b11a5d14d07beea88a4ece8bbaed46"
+            },
+            {
+              "bytes": 63,
+              "decode_ns": 14500,
+              "encode_ns": 58400,
+              "sha256": "3258262cbdc6da141acf7c2953227d5c24b11a5d14d07beea88a4ece8bbaed46"
+            },
+            {
+              "bytes": 63,
+              "decode_ns": 21000,
+              "encode_ns": 41400,
+              "sha256": "3258262cbdc6da141acf7c2953227d5c24b11a5d14d07beea88a4ece8bbaed46"
+            }
+          ]
+        },
+        {
+          "mode": "meshopt",
+          "samples": [
+            {
+              "bytes": 119,
+              "decode_ns": 23300,
+              "encode_ns": 30200,
+              "sha256": "f0643053ec7a7cc82c362c84e54a2ab7995386481c45b45806a681121ea9bbf2"
+            },
+            {
+              "bytes": 119,
+              "decode_ns": 9200,
+              "encode_ns": 21100,
+              "sha256": "f0643053ec7a7cc82c362c84e54a2ab7995386481c45b45806a681121ea9bbf2"
+            },
+            {
+              "bytes": 119,
+              "decode_ns": 9500,
+              "encode_ns": 17200,
+              "sha256": "f0643053ec7a7cc82c362c84e54a2ab7995386481c45b45806a681121ea9bbf2"
+            },
+            {
+              "bytes": 119,
+              "decode_ns": 10500,
+              "encode_ns": 15000,
+              "sha256": "f0643053ec7a7cc82c362c84e54a2ab7995386481c45b45806a681121ea9bbf2"
+            },
+            {
+              "bytes": 119,
+              "decode_ns": 7400,
+              "encode_ns": 12000,
+              "sha256": "f0643053ec7a7cc82c362c84e54a2ab7995386481c45b45806a681121ea9bbf2"
+            },
+            {
+              "bytes": 119,
+              "decode_ns": 9900,
+              "encode_ns": 41200,
+              "sha256": "f0643053ec7a7cc82c362c84e54a2ab7995386481c45b45806a681121ea9bbf2"
+            },
+            {
+              "bytes": 119,
+              "decode_ns": 19400,
+              "encode_ns": 11700,
+              "sha256": "f0643053ec7a7cc82c362c84e54a2ab7995386481c45b45806a681121ea9bbf2"
+            },
+            {
+              "bytes": 119,
+              "decode_ns": 9400,
+              "encode_ns": 11200,
+              "sha256": "f0643053ec7a7cc82c362c84e54a2ab7995386481c45b45806a681121ea9bbf2"
+            }
+          ]
+        },
+        {
+          "mode": "meshopt-deflate",
+          "samples": [
+            {
+              "bytes": 82,
+              "decode_ns": 31300,
+              "encode_ns": 82700,
+              "sha256": "f8e45d20fcb08e49468b8df53d97b5134346062056a8b84fccc0f46dba06f57d"
+            },
+            {
+              "bytes": 82,
+              "decode_ns": 25200,
+              "encode_ns": 66900,
+              "sha256": "f8e45d20fcb08e49468b8df53d97b5134346062056a8b84fccc0f46dba06f57d"
+            },
+            {
+              "bytes": 82,
+              "decode_ns": 29800,
+              "encode_ns": 59000,
+              "sha256": "f8e45d20fcb08e49468b8df53d97b5134346062056a8b84fccc0f46dba06f57d"
+            },
+            {
+              "bytes": 82,
+              "decode_ns": 23900,
+              "encode_ns": 30800,
+              "sha256": "f8e45d20fcb08e49468b8df53d97b5134346062056a8b84fccc0f46dba06f57d"
+            },
+            {
+              "bytes": 82,
+              "decode_ns": 25500,
+              "encode_ns": 88500,
+              "sha256": "f8e45d20fcb08e49468b8df53d97b5134346062056a8b84fccc0f46dba06f57d"
+            },
+            {
+              "bytes": 82,
+              "decode_ns": 18100,
+              "encode_ns": 36500,
+              "sha256": "f8e45d20fcb08e49468b8df53d97b5134346062056a8b84fccc0f46dba06f57d"
+            },
+            {
+              "bytes": 82,
+              "decode_ns": 18400,
+              "encode_ns": 36400,
+              "sha256": "f8e45d20fcb08e49468b8df53d97b5134346062056a8b84fccc0f46dba06f57d"
+            },
+            {
+              "bytes": 82,
+              "decode_ns": 29100,
+              "encode_ns": 50500,
+              "sha256": "f8e45d20fcb08e49468b8df53d97b5134346062056a8b84fccc0f46dba06f57d"
+            }
+          ]
+        }
+      ],
+      "source": null,
+      "vertex_count": 4
+    },
+    {
+      "index_count": 23814,
+      "name": "grid",
+      "raw_bytes": 144408,
+      "rows": [
+        {
+          "mode": "raw",
+          "samples": [
+            {
+              "bytes": 144436,
+              "decode_ns": 6400,
+              "encode_ns": 85300,
+              "sha256": "6d7051ad7e510699188da5fcf1fe173eccf2afdffb64d09df24fef4aa2960495"
+            },
+            {
+              "bytes": 144436,
+              "decode_ns": 8100,
+              "encode_ns": 172700,
+              "sha256": "6d7051ad7e510699188da5fcf1fe173eccf2afdffb64d09df24fef4aa2960495"
+            },
+            {
+              "bytes": 144436,
+              "decode_ns": 6900,
+              "encode_ns": 75000,
+              "sha256": "6d7051ad7e510699188da5fcf1fe173eccf2afdffb64d09df24fef4aa2960495"
+            },
+            {
+              "bytes": 144436,
+              "decode_ns": 6500,
+              "encode_ns": 78500,
+              "sha256": "6d7051ad7e510699188da5fcf1fe173eccf2afdffb64d09df24fef4aa2960495"
+            },
+            {
+              "bytes": 144436,
+              "decode_ns": 6500,
+              "encode_ns": 77900,
+              "sha256": "6d7051ad7e510699188da5fcf1fe173eccf2afdffb64d09df24fef4aa2960495"
+            },
+            {
+              "bytes": 144436,
+              "decode_ns": 7500,
+              "encode_ns": 124300,
+              "sha256": "6d7051ad7e510699188da5fcf1fe173eccf2afdffb64d09df24fef4aa2960495"
+            },
+            {
+              "bytes": 144436,
+              "decode_ns": 5700,
+              "encode_ns": 107000,
+              "sha256": "6d7051ad7e510699188da5fcf1fe173eccf2afdffb64d09df24fef4aa2960495"
+            },
+            {
+              "bytes": 144436,
+              "decode_ns": 6800,
+              "encode_ns": 77100,
+              "sha256": "6d7051ad7e510699188da5fcf1fe173eccf2afdffb64d09df24fef4aa2960495"
+            }
+          ]
+        },
+        {
+          "mode": "deflate",
+          "samples": [
+            {
+              "bytes": 35169,
+              "decode_ns": 315400,
+              "encode_ns": 4436100,
+              "sha256": "f783d05199016d05fdd9172edf6558e120ec83b482e54008229cb9cdaab7c1c7"
+            },
+            {
+              "bytes": 35169,
+              "decode_ns": 376400,
+              "encode_ns": 4478600,
+              "sha256": "f783d05199016d05fdd9172edf6558e120ec83b482e54008229cb9cdaab7c1c7"
+            },
+            {
+              "bytes": 35169,
+              "decode_ns": 378600,
+              "encode_ns": 4580300,
+              "sha256": "f783d05199016d05fdd9172edf6558e120ec83b482e54008229cb9cdaab7c1c7"
+            },
+            {
+              "bytes": 35169,
+              "decode_ns": 324800,
+              "encode_ns": 4453500,
+              "sha256": "f783d05199016d05fdd9172edf6558e120ec83b482e54008229cb9cdaab7c1c7"
+            },
+            {
+              "bytes": 35169,
+              "decode_ns": 322900,
+              "encode_ns": 4453700,
+              "sha256": "f783d05199016d05fdd9172edf6558e120ec83b482e54008229cb9cdaab7c1c7"
+            },
+            {
+              "bytes": 35169,
+              "decode_ns": 286000,
+              "encode_ns": 4371500,
+              "sha256": "f783d05199016d05fdd9172edf6558e120ec83b482e54008229cb9cdaab7c1c7"
+            },
+            {
+              "bytes": 35169,
+              "decode_ns": 306500,
+              "encode_ns": 4381500,
+              "sha256": "f783d05199016d05fdd9172edf6558e120ec83b482e54008229cb9cdaab7c1c7"
+            },
+            {
+              "bytes": 35169,
+              "decode_ns": 378000,
+              "encode_ns": 4546600,
+              "sha256": "f783d05199016d05fdd9172edf6558e120ec83b482e54008229cb9cdaab7c1c7"
+            }
+          ]
+        },
+        {
+          "mode": "meshopt",
+          "samples": [
+            {
+              "bytes": 43583,
+              "decode_ns": 118700,
+              "encode_ns": 332600,
+              "sha256": "c65259fc1ff552f4645f7a0f5dc5e44ae61d14e378c16f555303642a79092903"
+            },
+            {
+              "bytes": 43583,
+              "decode_ns": 144700,
+              "encode_ns": 367900,
+              "sha256": "c65259fc1ff552f4645f7a0f5dc5e44ae61d14e378c16f555303642a79092903"
+            },
+            {
+              "bytes": 43583,
+              "decode_ns": 142800,
+              "encode_ns": 308500,
+              "sha256": "c65259fc1ff552f4645f7a0f5dc5e44ae61d14e378c16f555303642a79092903"
+            },
+            {
+              "bytes": 43583,
+              "decode_ns": 193700,
+              "encode_ns": 303600,
+              "sha256": "c65259fc1ff552f4645f7a0f5dc5e44ae61d14e378c16f555303642a79092903"
+            },
+            {
+              "bytes": 43583,
+              "decode_ns": 109500,
+              "encode_ns": 294300,
+              "sha256": "c65259fc1ff552f4645f7a0f5dc5e44ae61d14e378c16f555303642a79092903"
+            },
+            {
+              "bytes": 43583,
+              "decode_ns": 134800,
+              "encode_ns": 308700,
+              "sha256": "c65259fc1ff552f4645f7a0f5dc5e44ae61d14e378c16f555303642a79092903"
+            },
+            {
+              "bytes": 43583,
+              "decode_ns": 135200,
+              "encode_ns": 309000,
+              "sha256": "c65259fc1ff552f4645f7a0f5dc5e44ae61d14e378c16f555303642a79092903"
+            },
+            {
+              "bytes": 43583,
+              "decode_ns": 138700,
+              "encode_ns": 304600,
+              "sha256": "c65259fc1ff552f4645f7a0f5dc5e44ae61d14e378c16f555303642a79092903"
+            }
+          ]
+        },
+        {
+          "mode": "meshopt-deflate",
+          "samples": [
+            {
+              "bytes": 719,
+              "decode_ns": 133000,
+              "encode_ns": 568300,
+              "sha256": "613e07f1d4e925affd6314ce5de04e2c7a418353455bac2d9738509c64558487"
+            },
+            {
+              "bytes": 719,
+              "decode_ns": 125200,
+              "encode_ns": 569000,
+              "sha256": "613e07f1d4e925affd6314ce5de04e2c7a418353455bac2d9738509c64558487"
+            },
+            {
+              "bytes": 719,
+              "decode_ns": 138400,
+              "encode_ns": 600700,
+              "sha256": "613e07f1d4e925affd6314ce5de04e2c7a418353455bac2d9738509c64558487"
+            },
+            {
+              "bytes": 719,
+              "decode_ns": 141900,
+              "encode_ns": 584300,
+              "sha256": "613e07f1d4e925affd6314ce5de04e2c7a418353455bac2d9738509c64558487"
+            },
+            {
+              "bytes": 719,
+              "decode_ns": 197600,
+              "encode_ns": 654500,
+              "sha256": "613e07f1d4e925affd6314ce5de04e2c7a418353455bac2d9738509c64558487"
+            },
+            {
+              "bytes": 719,
+              "decode_ns": 136400,
+              "encode_ns": 602300,
+              "sha256": "613e07f1d4e925affd6314ce5de04e2c7a418353455bac2d9738509c64558487"
+            },
+            {
+              "bytes": 719,
+              "decode_ns": 2120900,
+              "encode_ns": 654400,
+              "sha256": "613e07f1d4e925affd6314ce5de04e2c7a418353455bac2d9738509c64558487"
+            },
+            {
+              "bytes": 719,
+              "decode_ns": 181300,
+              "encode_ns": 586800,
+              "sha256": "613e07f1d4e925affd6314ce5de04e2c7a418353455bac2d9738509c64558487"
+            }
+          ]
+        }
+      ],
+      "source": null,
+      "vertex_count": 4096
+    },
+    {
+      "index_count": 23814,
+      "name": "irregular",
+      "raw_bytes": 144408,
+      "rows": [
+        {
+          "mode": "raw",
+          "samples": [
+            {
+              "bytes": 144436,
+              "decode_ns": 5300,
+              "encode_ns": 88400,
+              "sha256": "214e321a81389902ee43e692e9eb016404423e3476f20f76a0814d550b76be97"
+            },
+            {
+              "bytes": 144436,
+              "decode_ns": 5600,
+              "encode_ns": 84600,
+              "sha256": "214e321a81389902ee43e692e9eb016404423e3476f20f76a0814d550b76be97"
+            },
+            {
+              "bytes": 144436,
+              "decode_ns": 4200,
+              "encode_ns": 65200,
+              "sha256": "214e321a81389902ee43e692e9eb016404423e3476f20f76a0814d550b76be97"
+            },
+            {
+              "bytes": 144436,
+              "decode_ns": 6100,
+              "encode_ns": 86400,
+              "sha256": "214e321a81389902ee43e692e9eb016404423e3476f20f76a0814d550b76be97"
+            },
+            {
+              "bytes": 144436,
+              "decode_ns": 5600,
+              "encode_ns": 99600,
+              "sha256": "214e321a81389902ee43e692e9eb016404423e3476f20f76a0814d550b76be97"
+            },
+            {
+              "bytes": 144436,
+              "decode_ns": 6200,
+              "encode_ns": 134500,
+              "sha256": "214e321a81389902ee43e692e9eb016404423e3476f20f76a0814d550b76be97"
+            },
+            {
+              "bytes": 144436,
+              "decode_ns": 5000,
+              "encode_ns": 137800,
+              "sha256": "214e321a81389902ee43e692e9eb016404423e3476f20f76a0814d550b76be97"
+            },
+            {
+              "bytes": 144436,
+              "decode_ns": 5300,
+              "encode_ns": 83800,
+              "sha256": "214e321a81389902ee43e692e9eb016404423e3476f20f76a0814d550b76be97"
+            }
+          ]
+        },
+        {
+          "mode": "deflate",
+          "samples": [
+            {
+              "bytes": 49224,
+              "decode_ns": 370300,
+              "encode_ns": 2973500,
+              "sha256": "e564670f90d3984db7462d80efb107cdb6d22dfea2e8642d969873d9ad2c51e3"
+            },
+            {
+              "bytes": 49224,
+              "decode_ns": 367300,
+              "encode_ns": 3092000,
+              "sha256": "e564670f90d3984db7462d80efb107cdb6d22dfea2e8642d969873d9ad2c51e3"
+            },
+            {
+              "bytes": 49224,
+              "decode_ns": 340500,
+              "encode_ns": 3032600,
+              "sha256": "e564670f90d3984db7462d80efb107cdb6d22dfea2e8642d969873d9ad2c51e3"
+            },
+            {
+              "bytes": 49224,
+              "decode_ns": 348600,
+              "encode_ns": 3045600,
+              "sha256": "e564670f90d3984db7462d80efb107cdb6d22dfea2e8642d969873d9ad2c51e3"
+            },
+            {
+              "bytes": 49224,
+              "decode_ns": 357100,
+              "encode_ns": 3062600,
+              "sha256": "e564670f90d3984db7462d80efb107cdb6d22dfea2e8642d969873d9ad2c51e3"
+            },
+            {
+              "bytes": 49224,
+              "decode_ns": 372100,
+              "encode_ns": 3071900,
+              "sha256": "e564670f90d3984db7462d80efb107cdb6d22dfea2e8642d969873d9ad2c51e3"
+            },
+            {
+              "bytes": 49224,
+              "decode_ns": 343700,
+              "encode_ns": 2995300,
+              "sha256": "e564670f90d3984db7462d80efb107cdb6d22dfea2e8642d969873d9ad2c51e3"
+            },
+            {
+              "bytes": 49224,
+              "decode_ns": 314000,
+              "encode_ns": 2839300,
+              "sha256": "e564670f90d3984db7462d80efb107cdb6d22dfea2e8642d969873d9ad2c51e3"
+            }
+          ]
+        },
+        {
+          "mode": "meshopt",
+          "samples": [
+            {
+              "bytes": 50967,
+              "decode_ns": 112900,
+              "encode_ns": 392400,
+              "sha256": "f255693bde85aa09bf809ee40078bc7b95d5fbd690ae6d7ca672eb10195bdaa2"
+            },
+            {
+              "bytes": 50967,
+              "decode_ns": 120900,
+              "encode_ns": 321800,
+              "sha256": "f255693bde85aa09bf809ee40078bc7b95d5fbd690ae6d7ca672eb10195bdaa2"
+            },
+            {
+              "bytes": 50967,
+              "decode_ns": 104900,
+              "encode_ns": 316100,
+              "sha256": "f255693bde85aa09bf809ee40078bc7b95d5fbd690ae6d7ca672eb10195bdaa2"
+            },
+            {
+              "bytes": 50967,
+              "decode_ns": 141800,
+              "encode_ns": 341700,
+              "sha256": "f255693bde85aa09bf809ee40078bc7b95d5fbd690ae6d7ca672eb10195bdaa2"
+            },
+            {
+              "bytes": 50967,
+              "decode_ns": 156600,
+              "encode_ns": 341900,
+              "sha256": "f255693bde85aa09bf809ee40078bc7b95d5fbd690ae6d7ca672eb10195bdaa2"
+            },
+            {
+              "bytes": 50967,
+              "decode_ns": 153600,
+              "encode_ns": 325900,
+              "sha256": "f255693bde85aa09bf809ee40078bc7b95d5fbd690ae6d7ca672eb10195bdaa2"
+            },
+            {
+              "bytes": 50967,
+              "decode_ns": 135400,
+              "encode_ns": 327500,
+              "sha256": "f255693bde85aa09bf809ee40078bc7b95d5fbd690ae6d7ca672eb10195bdaa2"
+            },
+            {
+              "bytes": 50967,
+              "decode_ns": 96800,
+              "encode_ns": 282900,
+              "sha256": "f255693bde85aa09bf809ee40078bc7b95d5fbd690ae6d7ca672eb10195bdaa2"
+            }
+          ]
+        },
+        {
+          "mode": "meshopt-deflate",
+          "samples": [
+            {
+              "bytes": 11626,
+              "decode_ns": 158200,
+              "encode_ns": 833200,
+              "sha256": "7e15ba890fef05b80dbf8b613a5bdca99457c27c1a67bcc9311801cc48a426c7"
+            },
+            {
+              "bytes": 11626,
+              "decode_ns": 174600,
+              "encode_ns": 854300,
+              "sha256": "7e15ba890fef05b80dbf8b613a5bdca99457c27c1a67bcc9311801cc48a426c7"
+            },
+            {
+              "bytes": 11626,
+              "decode_ns": 240900,
+              "encode_ns": 853400,
+              "sha256": "7e15ba890fef05b80dbf8b613a5bdca99457c27c1a67bcc9311801cc48a426c7"
+            },
+            {
+              "bytes": 11626,
+              "decode_ns": 205700,
+              "encode_ns": 880600,
+              "sha256": "7e15ba890fef05b80dbf8b613a5bdca99457c27c1a67bcc9311801cc48a426c7"
+            },
+            {
+              "bytes": 11626,
+              "decode_ns": 172500,
+              "encode_ns": 857200,
+              "sha256": "7e15ba890fef05b80dbf8b613a5bdca99457c27c1a67bcc9311801cc48a426c7"
+            },
+            {
+              "bytes": 11626,
+              "decode_ns": 167400,
+              "encode_ns": 862500,
+              "sha256": "7e15ba890fef05b80dbf8b613a5bdca99457c27c1a67bcc9311801cc48a426c7"
+            },
+            {
+              "bytes": 11626,
+              "decode_ns": 178800,
+              "encode_ns": 811100,
+              "sha256": "7e15ba890fef05b80dbf8b613a5bdca99457c27c1a67bcc9311801cc48a426c7"
+            },
+            {
+              "bytes": 11626,
+              "decode_ns": 156100,
+              "encode_ns": 782600,
+              "sha256": "7e15ba890fef05b80dbf8b613a5bdca99457c27c1a67bcc9311801cc48a426c7"
+            }
+          ]
+        }
+      ],
+      "source": null,
+      "vertex_count": 4096
+    },
+    {
+      "index_count": 2046,
+      "name": "Avocado-0-0.json",
+      "raw_bytes": 13056,
+      "rows": [
+        {
+          "mode": "raw",
+          "samples": [
+            {
+              "bytes": 13084,
+              "decode_ns": 3300,
+              "encode_ns": 4600,
+              "sha256": "8d6d0717474a95f7c8cc3f705104131f619d0e9958676452adaabf754db0f2a8"
+            },
+            {
+              "bytes": 13084,
+              "decode_ns": 4500,
+              "encode_ns": 5200,
+              "sha256": "8d6d0717474a95f7c8cc3f705104131f619d0e9958676452adaabf754db0f2a8"
+            },
+            {
+              "bytes": 13084,
+              "decode_ns": 2700,
+              "encode_ns": 4000,
+              "sha256": "8d6d0717474a95f7c8cc3f705104131f619d0e9958676452adaabf754db0f2a8"
+            },
+            {
+              "bytes": 13084,
+              "decode_ns": 3600,
+              "encode_ns": 5700,
+              "sha256": "8d6d0717474a95f7c8cc3f705104131f619d0e9958676452adaabf754db0f2a8"
+            },
+            {
+              "bytes": 13084,
+              "decode_ns": 3500,
+              "encode_ns": 4000,
+              "sha256": "8d6d0717474a95f7c8cc3f705104131f619d0e9958676452adaabf754db0f2a8"
+            },
+            {
+              "bytes": 13084,
+              "decode_ns": 3400,
+              "encode_ns": 3800,
+              "sha256": "8d6d0717474a95f7c8cc3f705104131f619d0e9958676452adaabf754db0f2a8"
+            },
+            {
+              "bytes": 13084,
+              "decode_ns": 2700,
+              "encode_ns": 3200,
+              "sha256": "8d6d0717474a95f7c8cc3f705104131f619d0e9958676452adaabf754db0f2a8"
+            },
+            {
+              "bytes": 13084,
+              "decode_ns": 3300,
+              "encode_ns": 5000,
+              "sha256": "8d6d0717474a95f7c8cc3f705104131f619d0e9958676452adaabf754db0f2a8"
+            }
+          ]
+        },
+        {
+          "mode": "deflate",
+          "samples": [
+            {
+              "bytes": 6754,
+              "decode_ns": 41900,
+              "encode_ns": 213600,
+              "sha256": "2967fd928ee4ce9ddf124db18e7a89bcdf4c4f0fe41ad824c2d9e5aa5bac51c1"
+            },
+            {
+              "bytes": 6754,
+              "decode_ns": 52500,
+              "encode_ns": 242600,
+              "sha256": "2967fd928ee4ce9ddf124db18e7a89bcdf4c4f0fe41ad824c2d9e5aa5bac51c1"
+            },
+            {
+              "bytes": 6754,
+              "decode_ns": 45000,
+              "encode_ns": 208000,
+              "sha256": "2967fd928ee4ce9ddf124db18e7a89bcdf4c4f0fe41ad824c2d9e5aa5bac51c1"
+            },
+            {
+              "bytes": 6754,
+              "decode_ns": 45700,
+              "encode_ns": 211700,
+              "sha256": "2967fd928ee4ce9ddf124db18e7a89bcdf4c4f0fe41ad824c2d9e5aa5bac51c1"
+            },
+            {
+              "bytes": 6754,
+              "decode_ns": 44700,
+              "encode_ns": 238200,
+              "sha256": "2967fd928ee4ce9ddf124db18e7a89bcdf4c4f0fe41ad824c2d9e5aa5bac51c1"
+            },
+            {
+              "bytes": 6754,
+              "decode_ns": 42000,
+              "encode_ns": 220400,
+              "sha256": "2967fd928ee4ce9ddf124db18e7a89bcdf4c4f0fe41ad824c2d9e5aa5bac51c1"
+            },
+            {
+              "bytes": 6754,
+              "decode_ns": 54500,
+              "encode_ns": 243300,
+              "sha256": "2967fd928ee4ce9ddf124db18e7a89bcdf4c4f0fe41ad824c2d9e5aa5bac51c1"
+            },
+            {
+              "bytes": 6754,
+              "decode_ns": 44900,
+              "encode_ns": 225000,
+              "sha256": "2967fd928ee4ce9ddf124db18e7a89bcdf4c4f0fe41ad824c2d9e5aa5bac51c1"
+            }
+          ]
+        },
+        {
+          "mode": "meshopt",
+          "samples": [
+            {
+              "bytes": 6133,
+              "decode_ns": 12600,
+              "encode_ns": 33800,
+              "sha256": "62801fd3f6111489f15504180d44017d5f5f94c4e55f7f6a053eb386122b5de4"
+            },
+            {
+              "bytes": 6133,
+              "decode_ns": 17500,
+              "encode_ns": 41400,
+              "sha256": "62801fd3f6111489f15504180d44017d5f5f94c4e55f7f6a053eb386122b5de4"
+            },
+            {
+              "bytes": 6133,
+              "decode_ns": 16700,
+              "encode_ns": 51300,
+              "sha256": "62801fd3f6111489f15504180d44017d5f5f94c4e55f7f6a053eb386122b5de4"
+            },
+            {
+              "bytes": 6133,
+              "decode_ns": 13300,
+              "encode_ns": 33600,
+              "sha256": "62801fd3f6111489f15504180d44017d5f5f94c4e55f7f6a053eb386122b5de4"
+            },
+            {
+              "bytes": 6133,
+              "decode_ns": 24600,
+              "encode_ns": 31900,
+              "sha256": "62801fd3f6111489f15504180d44017d5f5f94c4e55f7f6a053eb386122b5de4"
+            },
+            {
+              "bytes": 6133,
+              "decode_ns": 13900,
+              "encode_ns": 38300,
+              "sha256": "62801fd3f6111489f15504180d44017d5f5f94c4e55f7f6a053eb386122b5de4"
+            },
+            {
+              "bytes": 6133,
+              "decode_ns": 13800,
+              "encode_ns": 36900,
+              "sha256": "62801fd3f6111489f15504180d44017d5f5f94c4e55f7f6a053eb386122b5de4"
+            },
+            {
+              "bytes": 6133,
+              "decode_ns": 13900,
+              "encode_ns": 35400,
+              "sha256": "62801fd3f6111489f15504180d44017d5f5f94c4e55f7f6a053eb386122b5de4"
+            }
+          ]
+        },
+        {
+          "mode": "meshopt-deflate",
+          "samples": [
+            {
+              "bytes": 5245,
+              "decode_ns": 48300,
+              "encode_ns": 206000,
+              "sha256": "552bb743fe1a7777fe174fc01126059c103f95ed0b94c1226acc6249f0faa32d"
+            },
+            {
+              "bytes": 5245,
+              "decode_ns": 78600,
+              "encode_ns": 196500,
+              "sha256": "552bb743fe1a7777fe174fc01126059c103f95ed0b94c1226acc6249f0faa32d"
+            },
+            {
+              "bytes": 5245,
+              "decode_ns": 45900,
+              "encode_ns": 192600,
+              "sha256": "552bb743fe1a7777fe174fc01126059c103f95ed0b94c1226acc6249f0faa32d"
+            },
+            {
+              "bytes": 5245,
+              "decode_ns": 63300,
+              "encode_ns": 166100,
+              "sha256": "552bb743fe1a7777fe174fc01126059c103f95ed0b94c1226acc6249f0faa32d"
+            },
+            {
+              "bytes": 5245,
+              "decode_ns": 47900,
+              "encode_ns": 164700,
+              "sha256": "552bb743fe1a7777fe174fc01126059c103f95ed0b94c1226acc6249f0faa32d"
+            },
+            {
+              "bytes": 5245,
+              "decode_ns": 45100,
+              "encode_ns": 175000,
+              "sha256": "552bb743fe1a7777fe174fc01126059c103f95ed0b94c1226acc6249f0faa32d"
+            },
+            {
+              "bytes": 5245,
+              "decode_ns": 42000,
+              "encode_ns": 180000,
+              "sha256": "552bb743fe1a7777fe174fc01126059c103f95ed0b94c1226acc6249f0faa32d"
+            },
+            {
+              "bytes": 5245,
+              "decode_ns": 44900,
+              "encode_ns": 165000,
+              "sha256": "552bb743fe1a7777fe174fc01126059c103f95ed0b94c1226acc6249f0faa32d"
+            }
+          ]
+        }
+      ],
+      "source": {
+        "glb_blob": "dd79cb8043a835f8589bf9f8e55c9a2c672360b5",
+        "glb_sha256": "ccc9c3ce56423720b09399c2351537207cd5a65f859f9e6e2f30922762f3abd4",
+        "index_sha256": "0ceab0f3b2a743d936138796e5d743609c9bade3349afa0eb1f9035959f380c9",
+        "mesh": 0,
+        "model": "Avocado",
+        "primitive": 0,
+        "upstream": "e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea",
+        "vertex_sha256": "87c3d051840fff094bbbb04e767adcba1cc38521d7e5ff39cf4982da3df30af2"
+      },
+      "vertex_count": 406
+    },
+    {
+      "index_count": 13530,
+      "name": "WaterBottle-0-0.json",
+      "raw_bytes": 84708,
+      "rows": [
+        {
+          "mode": "raw",
+          "samples": [
+            {
+              "bytes": 84736,
+              "decode_ns": 5800,
+              "encode_ns": 26600,
+              "sha256": "a7804cf76b756a7d320a5340cfa3a9c27a5c752b3ce4c22fa67dca52cbf276d8"
+            },
+            {
+              "bytes": 84736,
+              "decode_ns": 5100,
+              "encode_ns": 13600,
+              "sha256": "a7804cf76b756a7d320a5340cfa3a9c27a5c752b3ce4c22fa67dca52cbf276d8"
+            },
+            {
+              "bytes": 84736,
+              "decode_ns": 3700,
+              "encode_ns": 55700,
+              "sha256": "a7804cf76b756a7d320a5340cfa3a9c27a5c752b3ce4c22fa67dca52cbf276d8"
+            },
+            {
+              "bytes": 84736,
+              "decode_ns": 5000,
+              "encode_ns": 51200,
+              "sha256": "a7804cf76b756a7d320a5340cfa3a9c27a5c752b3ce4c22fa67dca52cbf276d8"
+            },
+            {
+              "bytes": 84736,
+              "decode_ns": 5500,
+              "encode_ns": 64500,
+              "sha256": "a7804cf76b756a7d320a5340cfa3a9c27a5c752b3ce4c22fa67dca52cbf276d8"
+            },
+            {
+              "bytes": 84736,
+              "decode_ns": 5200,
+              "encode_ns": 42500,
+              "sha256": "a7804cf76b756a7d320a5340cfa3a9c27a5c752b3ce4c22fa67dca52cbf276d8"
+            },
+            {
+              "bytes": 84736,
+              "decode_ns": 7500,
+              "encode_ns": 83900,
+              "sha256": "a7804cf76b756a7d320a5340cfa3a9c27a5c752b3ce4c22fa67dca52cbf276d8"
+            },
+            {
+              "bytes": 84736,
+              "decode_ns": 5700,
+              "encode_ns": 125200,
+              "sha256": "a7804cf76b756a7d320a5340cfa3a9c27a5c752b3ce4c22fa67dca52cbf276d8"
+            }
+          ]
+        },
+        {
+          "mode": "deflate",
+          "samples": [
+            {
+              "bytes": 34004,
+              "decode_ns": 218100,
+              "encode_ns": 1571900,
+              "sha256": "f948f1d6fbe96fdb8cbfe0c35244d9397028bc4cffcaf7c2de5515a936980cca"
+            },
+            {
+              "bytes": 34004,
+              "decode_ns": 224600,
+              "encode_ns": 2374500,
+              "sha256": "f948f1d6fbe96fdb8cbfe0c35244d9397028bc4cffcaf7c2de5515a936980cca"
+            },
+            {
+              "bytes": 34004,
+              "decode_ns": 201500,
+              "encode_ns": 1442400,
+              "sha256": "f948f1d6fbe96fdb8cbfe0c35244d9397028bc4cffcaf7c2de5515a936980cca"
+            },
+            {
+              "bytes": 34004,
+              "decode_ns": 226400,
+              "encode_ns": 1372000,
+              "sha256": "f948f1d6fbe96fdb8cbfe0c35244d9397028bc4cffcaf7c2de5515a936980cca"
+            },
+            {
+              "bytes": 34004,
+              "decode_ns": 206300,
+              "encode_ns": 1437300,
+              "sha256": "f948f1d6fbe96fdb8cbfe0c35244d9397028bc4cffcaf7c2de5515a936980cca"
+            },
+            {
+              "bytes": 34004,
+              "decode_ns": 256700,
+              "encode_ns": 1510200,
+              "sha256": "f948f1d6fbe96fdb8cbfe0c35244d9397028bc4cffcaf7c2de5515a936980cca"
+            },
+            {
+              "bytes": 34004,
+              "decode_ns": 230600,
+              "encode_ns": 1455200,
+              "sha256": "f948f1d6fbe96fdb8cbfe0c35244d9397028bc4cffcaf7c2de5515a936980cca"
+            },
+            {
+              "bytes": 34004,
+              "decode_ns": 270100,
+              "encode_ns": 1440800,
+              "sha256": "f948f1d6fbe96fdb8cbfe0c35244d9397028bc4cffcaf7c2de5515a936980cca"
+            }
+          ]
+        },
+        {
+          "mode": "meshopt",
+          "samples": [
+            {
+              "bytes": 36490,
+              "decode_ns": 73700,
+              "encode_ns": 203000,
+              "sha256": "493110bc5b6ad8afcab4b8ccb8f409e0dc8e3dd38b673f1b856fd6d46ed2e8cc"
+            },
+            {
+              "bytes": 36490,
+              "decode_ns": 78400,
+              "encode_ns": 202600,
+              "sha256": "493110bc5b6ad8afcab4b8ccb8f409e0dc8e3dd38b673f1b856fd6d46ed2e8cc"
+            },
+            {
+              "bytes": 36490,
+              "decode_ns": 72300,
+              "encode_ns": 219200,
+              "sha256": "493110bc5b6ad8afcab4b8ccb8f409e0dc8e3dd38b673f1b856fd6d46ed2e8cc"
+            },
+            {
+              "bytes": 36490,
+              "decode_ns": 74600,
+              "encode_ns": 200500,
+              "sha256": "493110bc5b6ad8afcab4b8ccb8f409e0dc8e3dd38b673f1b856fd6d46ed2e8cc"
+            },
+            {
+              "bytes": 36490,
+              "decode_ns": 70600,
+              "encode_ns": 204600,
+              "sha256": "493110bc5b6ad8afcab4b8ccb8f409e0dc8e3dd38b673f1b856fd6d46ed2e8cc"
+            },
+            {
+              "bytes": 36490,
+              "decode_ns": 74800,
+              "encode_ns": 223500,
+              "sha256": "493110bc5b6ad8afcab4b8ccb8f409e0dc8e3dd38b673f1b856fd6d46ed2e8cc"
+            },
+            {
+              "bytes": 36490,
+              "decode_ns": 78400,
+              "encode_ns": 211300,
+              "sha256": "493110bc5b6ad8afcab4b8ccb8f409e0dc8e3dd38b673f1b856fd6d46ed2e8cc"
+            },
+            {
+              "bytes": 36490,
+              "decode_ns": 69100,
+              "encode_ns": 217900,
+              "sha256": "493110bc5b6ad8afcab4b8ccb8f409e0dc8e3dd38b673f1b856fd6d46ed2e8cc"
+            }
+          ]
+        },
+        {
+          "mode": "meshopt-deflate",
+          "samples": [
+            {
+              "bytes": 20478,
+              "decode_ns": 172900,
+              "encode_ns": 1025300,
+              "sha256": "e63ee936b13e4fb1952c284e433c3814a9ea8f2ccd050ff477d7e0e970e90f02"
+            },
+            {
+              "bytes": 20478,
+              "decode_ns": 176000,
+              "encode_ns": 915800,
+              "sha256": "e63ee936b13e4fb1952c284e433c3814a9ea8f2ccd050ff477d7e0e970e90f02"
+            },
+            {
+              "bytes": 20478,
+              "decode_ns": 154200,
+              "encode_ns": 817900,
+              "sha256": "e63ee936b13e4fb1952c284e433c3814a9ea8f2ccd050ff477d7e0e970e90f02"
+            },
+            {
+              "bytes": 20478,
+              "decode_ns": 163500,
+              "encode_ns": 815500,
+              "sha256": "e63ee936b13e4fb1952c284e433c3814a9ea8f2ccd050ff477d7e0e970e90f02"
+            },
+            {
+              "bytes": 20478,
+              "decode_ns": 193800,
+              "encode_ns": 849900,
+              "sha256": "e63ee936b13e4fb1952c284e433c3814a9ea8f2ccd050ff477d7e0e970e90f02"
+            },
+            {
+              "bytes": 20478,
+              "decode_ns": 164300,
+              "encode_ns": 859700,
+              "sha256": "e63ee936b13e4fb1952c284e433c3814a9ea8f2ccd050ff477d7e0e970e90f02"
+            },
+            {
+              "bytes": 20478,
+              "decode_ns": 214000,
+              "encode_ns": 888800,
+              "sha256": "e63ee936b13e4fb1952c284e433c3814a9ea8f2ccd050ff477d7e0e970e90f02"
+            },
+            {
+              "bytes": 20478,
+              "decode_ns": 179100,
+              "encode_ns": 900500,
+              "sha256": "e63ee936b13e4fb1952c284e433c3814a9ea8f2ccd050ff477d7e0e970e90f02"
+            }
+          ]
+        }
+      ],
+      "source": {
+        "glb_blob": "27894ec0ce010ba689e04e4801520ebb5ccc849f",
+        "glb_sha256": "b337e526fd6a162013c2984aeec163f5fbb4f717252724dfc3f3458bd51df94b",
+        "index_sha256": "3061c49947ab19d61c6d8f39867e03a83fd0f2607ddad9ca22d4dec65ca5de18",
+        "mesh": 0,
+        "model": "WaterBottle",
+        "primitive": 0,
+        "upstream": "e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea",
+        "vertex_sha256": "6ac7bd13ccafba8d21734906c2491a304a0f1431b89d47fb71931595c0123947"
+      },
+      "vertex_count": 2549
+    }
+  ],
+  "codec_status": "EXECUTED",
+  "harness_blob": "d1ef66ada4c8ed649009a07abff84b49f498f7c8",
+  "header_bytes": 28,
+  "node": "v24.21.0",
+  "platform": "win32",
+  "schema": "vl-st08-adaptive/1",
+  "source_sha256": {
+    "LICENSE.md": "e4a26033e3551fb2722888949fbb41e77aee628e8e8f04dcffeee301aa7e5634",
+    "js/meshopt_decoder.js": "05e1d7b12b8fe408b07690d701328671d026c4ace808684c942f398b1f0801d5",
+    "js/meshopt_encoder.js": "1e5a64c0bf1fe0218e8ff80f5c800e34fa31db02cc260229c81125d88d957590"
+  },
+  "upstream": "6daea4695c48338363b08022d2fb15deaef6ac09"
+}

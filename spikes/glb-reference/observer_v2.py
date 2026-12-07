@@ -31,7 +31,7 @@ def worker(root, mode, marker):
     print(json.dumps(result),flush=True)
 
 def sample(root, commands, enabled=True):
-    start=time.monotonic_ns(); workers=[]; logs=[]; known={}; vanished=set(); denied=0; other=0; gaps=[]; peaks=[]; disk=[]; disk_errors=[]; stop=threading.Event(); last=None
+    start=time.monotonic_ns(); workers=[]; logs=[]; known={}; counts={}; vanished=set(); denied=0; other=0; gaps=[]; peaks=[]; disk=[]; disk_errors=[]; stop=threading.Event(); last=None
     def scan():
         while not stop.is_set():
             size,errors=v1.inventory(root); disk.append(size); disk_errors.append(errors); stop.wait(.05)
@@ -62,7 +62,7 @@ def sample(root, commands, enabled=True):
                 try:
                     if not q.is_running() or q.create_time()!=created:vanished.add(i);continue
                     with q.oneshot():total+=q.memory_info().rss
-                    seen+=1
+                    seen+=1; counts[i]=counts.get(i,0)+1
                 except psutil.NoSuchProcess:vanished.add(i)
                 except psutil.AccessDenied:denied+=1
                 except (psutil.Error,OSError):other+=1
@@ -80,7 +80,7 @@ def sample(root, commands, enabled=True):
     if any(p.returncode for p in workers):raise RuntimeError('worker failed')
     size,errors=v1.inventory(root);disk.append(size);disk_errors.append(errors)
     high=[o['peak_self_rss_bytes'] for o in outputs]
-    return dict(wall_ns=wall,outputs=outputs,observed=enabled,peak_sampled_worker_sum_bytes=max(peaks,default=None),sum_individual_os_peaks_bytes=sum(high) if all(x is not None for x in high) else None,samples=len(peaks),max_gap_ns=max(gaps,default=None),vanished_workers=len(vanished),access_denied=denied,other_read_errors=other,disk_read_errors=sum(disk_errors),peak_logical_disk_bytes=max(disk),vram_bytes=None)
+    return dict(wall_ns=wall,outputs=outputs,observed=enabled,peak_sampled_worker_sum_bytes=max(peaks,default=None),sum_individual_os_peaks_bytes=sum(high) if all(x is not None for x in high) else None,samples=len(peaks),samples_per_worker=[counts.get(i,0) for i in range(len(commands))],max_gap_ns=max(gaps,default=None),vanished_workers=len(vanished),access_denied=denied,other_read_errors=other,disk_read_errors=sum(disk_errors),peak_logical_disk_bytes=max(disk),vram_bytes=None)
 
 def trial(mode,n,enabled=True):
     with tempfile.TemporaryDirectory(prefix='vl-observer-v2-') as tmp:
@@ -97,14 +97,17 @@ def trial(mode,n,enabled=True):
 
 def run():
     rows=[];controls=[];pulses=[]
+    def recorded(mode,n,enabled=True):
+        try:return dict(status='EXECUTED',**trial(mode,n,enabled))
+        except Exception as e:return dict(status='FAILED',error=f'{type(e).__name__}: {e}')
     for mode in ('raw','deflate'):
         for n in (1,2,4):
             for rep in range(3):
-                rows.append(dict(mode=mode,workers=n,repeat=rep,**trial(mode,n)))
-                if n==4:controls.append(dict(mode=mode,workers=n,repeat=rep,**trial(mode,n,False)))
+                rows.append(dict(mode=mode,workers=n,repeat=rep,**recorded(mode,n)))
+                if n==4:controls.append(dict(mode=mode,workers=n,repeat=rep,**recorded(mode,n,False)))
     for duration in (25,200):
-        for rep in range(3):pulses.append(dict(duration_ms=duration,repeat=rep,**trial('pulse-'+str(duration),1)))
-    return dict(schema='vl-st08-observer/2',status='EXECUTED',platform=platform.system(),python=platform.python_version(),psutil=psutil.__version__,source_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),worker_source_sha256=hashlib.sha256(Path(v1.__file__).read_bytes()).hexdigest(),rows=rows,controls=controls,pulses=pulses)
+        for rep in range(3):pulses.append(dict(duration_ms=duration,repeat=rep,**recorded('pulse-'+str(duration),1)))
+    return dict(schema='vl-st08-observer/2',status='EXECUTED' if all(r['status']=='EXECUTED' for r in rows+controls+pulses) else 'PARTIAL',platform=platform.system(),python=platform.python_version(),psutil=psutil.__version__,source_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),worker_source_sha256=hashlib.sha256(Path(v1.__file__).read_bytes()).hexdigest(),rows=rows,controls=controls,pulses=pulses)
 
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--worker',nargs=3);p.add_argument('--output',type=Path);a=p.parse_args()

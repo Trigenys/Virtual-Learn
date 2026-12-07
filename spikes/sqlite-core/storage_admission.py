@@ -40,6 +40,7 @@ class ZipAdmission:
         identity.validate(self.limits)
         self.policy = replace(config.policy,reserve=self.limits.reserve)
         self.sql = config.sql
+        self.guard = PackWriteAdmission(ZipQuota(self.policy,self.sql),db_file,cas_root)
         self.plan = zip_import_growth(identity.size,len(raw),
             [(a['sha256'],a['size']) for a in parsed['assets']],
             db_growth=self.sql.db,wal_growth=self.sql.wal,journal_growth=self.sql.journal)
@@ -48,8 +49,7 @@ class ZipAdmission:
         self._admit(self.plan)
 
     def _admit(self, growth):
-        observed = inventory(self.root,db_name=self.db.name)
-        return admit(self.policy,observed.used,Bytes(),growth,free_bytes=observed.free_bytes)
+        return self.guard.before(growth)
 
     def before_cas(self):
         # Snapshot is closed; staged files are counted in inventory.
@@ -65,12 +65,7 @@ class ZipAdmission:
         self._free(n)
 
     def _free(self, n=0):
-        try:
-            free = amount(shutil.disk_usage(self.root).free)
-        except OSError as e:
-            raise StorageError('volume reserve unavailable') from e
-        if free < add(self.policy.reserve,self.sql.total(),amount(n)):
-            raise StorageError('volume reserve')
+        self.guard.free(n,sql=True)
 
     def before_sql(self):
         if self.phase != 'cas':

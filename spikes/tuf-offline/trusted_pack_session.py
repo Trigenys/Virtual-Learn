@@ -14,7 +14,7 @@ from local_cas import StorageError
 from pack_lifecycle import Packs, manifest
 from pack_archive import Limits, ArchiveIdentity
 from content_format import PackFormat, stage_pack, supported_formats
-from storage_admission import ZipQuota, ZipAdmission
+from storage_admission import ZipQuota, ZipAdmission, PackWriteAdmission
 from tholos_candidate import TholosLabBridge, stage_tholos_candidate
 from glb_preflight import preflight as glb_preflight
 import archive_quarantine
@@ -113,9 +113,11 @@ class TrustedPacks:
     Single trusted writer; no concurrent mutation of pack DB/CAS/cache. The
     underlying Packs remains available for legacy fixture tests only.
     """
-    def __init__(self, db, cas, platform, trust, *, glb_validator=None):
+    def __init__(self, db, cas, platform, trust, *, glb_validator=None, storage_quota=None):
         self.db,self.cas,self.platform,self.trust=db,cas,platform,trust
         self.glb_validator=glb_validator
+        require(storage_quota is None or type(storage_quota) is ZipQuota,'explicit pack quota required')
+        self._storage_quota=storage_quota
         self._owner=None
         self.cas.bind_mutation_guard(self._writing)
         self.db.set_authorizer(self._authorize_sql)
@@ -149,9 +151,24 @@ class TrustedPacks:
                 self._media_validated.clear()
                 self.db.set_authorizer(self._authorize_sql)
 
+    def _quota_db_file(self):
+        require(self._writing() and not self.db.in_transaction,'quota requires owned operation without outer transaction')
+        databases=self.db.execute('PRAGMA database_list').fetchall()
+        require(all(row[1] in ('main','temp') for row in databases),'quota requires one pack database')
+        path=next(row[2] for row in databases if row[1]=='main')
+        require(bool(path),'persistent pack database required')
+        return path
+
+    def _write_admission(self):
+        if self._storage_quota is None: return None
+        return PackWriteAdmission(self._storage_quota,self._quota_db_file(),self.cas.root)
+
     def put_asset(self, source, digest, size):
         with self._operation():
-            return self.cas.put(source,digest,size)
+            admission=self._write_admission()
+            if admission is None: return self.cas.put(source,digest,size)
+            admission.before_asset(size)
+            return self.cas.put(source,digest,size,budget=admission.free)
 
     def _verified(self, raw, metadata, *, artifact=None):
         require(not self.db.in_transaction, 'outer transaction not allowed')
@@ -215,10 +232,17 @@ class TrustedPacks:
 
     def stage(self, raw, metadata, now, fail=lambda:None):
         with self._operation():
-            return self._verified(raw,metadata).stage(raw,now,fail=lambda:self._before_commit(fail))
+            packs=self._verified(raw,metadata)
+            admission=self._write_admission()
+            if admission is not None: admission.before_sql()
+            def finish():
+                self._before_commit(fail)
+                if admission is not None: admission.before_commit()
+            return packs.stage(raw,now,fail=finish)
 
     def import_archive(self, source, raw, metadata, now, limits=Limits(), fail=lambda:None, *, archive_format=PackFormat.ZIP32):
         """Legacy lab ingestion without physical variant authorization."""
+        require(self._storage_quota is None,'configured quota requires signed ZIP32')
         return self._import_archive(source,raw,metadata,now,limits,fail,archive_format,None)
 
     def import_bound_archive(self, source, raw, metadata, now, identity, limits=Limits(),
@@ -228,6 +252,9 @@ class TrustedPacks:
         Optional ZIP quota admission applies only to the pack DB/CAS volume.
         """
         require(type(identity) is ArchiveIdentity,'physical archive identity required')
+        if self._storage_quota is not None:
+            require(quota is None or quota == self._storage_quota,'configured quota cannot be overridden')
+            quota=self._storage_quota
         require(quota is None or (type(quota) is ZipQuota and archive_format is PackFormat.ZIP32),
                 'explicit ZIP quota required')
         return self._import_archive(source,raw,metadata,now,limits,fail,archive_format,identity,quota=quota)
@@ -235,6 +262,7 @@ class TrustedPacks:
     def import_tholos_lab(self, source, raw, metadata, now, identity, bridge,
                           limits=Limits(), fail=lambda:None):
         """Explicit laboratory path; does not enable Tholos in the ordinary port."""
+        require(self._storage_quota is None,'configured quota requires signed ZIP32')
         require(type(identity) is ArchiveIdentity, 'physical archive identity required')
         require(type(bridge) is TholosLabBridge, 'explicit lab bridge required')
         return self._import_archive(source,raw,metadata,now,limits,fail,
@@ -263,9 +291,7 @@ class TrustedPacks:
             packs = self._verified(raw, metadata, artifact=artifact)
             admission = None
             if quota is not None:
-                databases = self.db.execute('PRAGMA database_list').fetchall()
-                require(all(row[1] in ('main','temp') for row in databases), 'quota requires one pack database')
-                db_file = next(row[2] for row in databases if row[1]=='main')
+                db_file = self._quota_db_file()
                 admission = ZipAdmission(quota,db_file,self.cas.root,limits,identity,raw,manifest(raw,self.platform))
                 limits = admission.limits
             if bridge is None:
@@ -309,6 +335,7 @@ class TrustedPacks:
 
     def quarantine_archive_residue(self, name, expected, incident):
         # Authorized maintenance only, after existing lock recovery and quiescence.
+        require(self._storage_quota is None,'quota-managed quarantine requires coordinated maintenance')
         with self._operation():
             return archive_quarantine.quarantine(self.cas.staging,name,expected,incident)
 
@@ -316,4 +343,10 @@ class TrustedPacks:
         with self._operation():
             row=self.db.execute('SELECT exact_manifest FROM pack_manifests WHERE release_id=?',(release_id,)).fetchone()
             require(row is not None,'unknown release')
-            return self._verified(row[0],metadata).activate(release_id,now,fail=lambda:self._before_commit(fail))
+            packs=self._verified(row[0],metadata)
+            admission=self._write_admission()
+            if admission is not None: admission.before_sql()
+            def finish():
+                self._before_commit(fail)
+                if admission is not None: admission.before_commit()
+            return packs.activate(release_id,now,fail=finish)

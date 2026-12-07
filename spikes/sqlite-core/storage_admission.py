@@ -84,3 +84,42 @@ class ZipAdmission:
         # Keep the full allowance even if SQLite has already materialized some.
         # This is intentionally conservative; the commit itself may still fail.
         self._free()
+
+
+class PackWriteAdmission:
+    """Shared logical preflight for a configured, cooperatively locked pack writer.
+
+    Not an OS reservation. Only call under the existing operation guard; the
+    caller is responsible for other writers, trust state and DB transactions.
+    """
+    def __init__(self, config, db_file, cas_root):
+        if type(config) is not ZipQuota:
+            raise StorageError('explicit pack quota required')
+        self.db = Path(db_file).absolute()
+        self.root = self.db.parent
+        if not db_file or Path(cas_root).absolute() != self.root / 'cas':
+            raise StorageError('quota requires DB and CAS in one private layout')
+        self.policy = config.policy
+        self.sql = config.sql
+
+    def before(self, growth):
+        observed = inventory(self.root,db_name=self.db.name)
+        return admit(self.policy,observed.used,Bytes(),growth,free_bytes=observed.free_bytes)
+
+    def free(self, n=0, *, sql=False):
+        try:
+            available = amount(shutil.disk_usage(self.root).free)
+        except OSError as e:
+            raise StorageError('volume reserve unavailable') from e
+        if available < add(self.policy.reserve,self.sql.total() if sql else 0,amount(n)):
+            raise StorageError('volume reserve')
+
+    def before_asset(self, size):
+        # Deliberately conservative: allow both staging and a new object.
+        self.before(Bytes(cas=amount(size),staging=size))
+
+    def before_sql(self):
+        self.before(self.sql)
+
+    def before_commit(self):
+        self.free(sql=True)

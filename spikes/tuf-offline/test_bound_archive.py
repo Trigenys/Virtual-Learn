@@ -171,6 +171,7 @@ def exercise(root,trust,f):
                     reject(lambda:mp.stage(raw,approved,1))
                 assert md.execute('SELECT count(*) FROM installed_packs').fetchone()==(0,)
                 mid=mp.stage(raw,approved,1)
+                assert mp.import_bound_archive(io.BytesIO(archive),raw,approved,1,exact)==mid
                 with patch.object(PackWriteAdmission,'before_commit',side_effect=StorageError('injected commit refusal')):
                     reject(lambda:mp.activate(mid,approved,2))
                 assert md.execute('SELECT state FROM installed_packs').fetchone()==('verified',)

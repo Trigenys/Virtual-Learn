@@ -10,3 +10,20 @@ Final source verified local/remote Git blob 2093cf1348b46e24a1af2f5ff0ccf80feb5d
 Autonomous CMD contains exact V2 and unchanged V1 sources, uses existing or temporary compatible psutil 7.1.1/7.2.2, no Pillow or KTX needed, no admin requested. Embedded archive integrity and syntax checked, native Windows execution not verified. 18 instrumented trials + 6 non-sampled four-worker controls + 6 memory pulses (3x25 ms and 3x200 ms; 72 staging workers / 288 roundtrips if successful). Partial errors retained; no overwrite. Controls are ordered pairs, not randomized; no causal overhead claim. Timeout cleanup limited to directly launched processes, no arbitrary descendant containment. This is a lab only, no hard memory quota or production enforcement.
 
 Next: validate Windows samples and OS counters, improve or replace observer for descendants, compare representative codec loads, instrument actual renderer and use existing admission/Storage/DC-03 without new competing scheduler. CI prior head 8545f389: all five workflows failed, cause not newly established. ST-08 PARTIEL, #54 open, D-027 and existing criteria unchanged; no merge or production dependency.
+
+
+## Windows evidence — 2026-12-07
+Raw report [Windows](../../../spikes/glb-reference/results/st08-observer-v2-windows-2026-12-07.json), commit f22a54e. Original 62579 bytes SHA256 54c92cb232eca60b5751ba3e6d3c6cf721217733c21bf80fc8355ced247cbe95; CRLF→LF only, 60596 bytes SHA256 f49665e4890ac11f316afbf86635e8926839e0ca4c0012eb35c17c98cc4fdefa, Git blob 6d44d44a248c6bc59622c1e38cd8413ab87d7bf4 verified. Windows Python 3.14.7 psutil 7.1.1. Declared V2 and worker SHA256 match documented source. 30/30 trials executed: 18 instrumented, 6 unobserved four-worker controls, 6 pulses. Correction to planned counts above: 66 staging worker executions (42 instrumented + 24 controls), 264 exact roundtrips reported, 1056 MiB cumulative; 6 pulse workers bring total processes to 72. All 66 ordered hash lists match previous Windows staging report. All observed workers sampled at least once; staging min 14 samples/worker, overall min 5 max 63. 756 sampled ticks (673 staging), 1710 individual worker observations (1627 staging), 13 process disappearances (12 staging), zero access denied, other reads or disk errors. Controls correctly have no external RSS samples. No independent execution attestation.
+
+| mode | workers | median wall ms | max sampled summed RSS MiB | max sum individual OS peaks MiB | max gap ms |
+|---|---:|---:|---:|---:|---:|
+| raw |1|284.06|47.01|49.45|10.60|
+| raw |2|318.56|89.22|99.10|10.79|
+| raw |4|573.75|175.27|197.86|38.15|
+| deflate |1|712.91|52.77|53.91|26.49|
+| deflate |2|725.79|97.59|107.96|11.27|
+| deflate |4|831.82|191.75|215.28|11.65|
+
+Max staging gap 192.5272→38.1515 ms (~80.18% reduction between Windows campaigns); RAW four workers 3 samples/trial V1 vs 25/32/35 V2. Not controlled equivalence: V1 observes tree, V2 cooperative direct workers only, changed observer and system conditions; no hard 10 ms claim. Six pulses of 32 MiB (requested holds 25/200 ms), all measured instantaneous delta 33558528 bytes (32 MiB + 4096), all six external peak and OS peak equal internal RSS during pulse, actual hold duration not instrumented. No universal peak accuracy claim. Four-worker paired wall overhead V2 vs unobserved: RAW -23.21%, +6.77%, +14.44%; DEFLATE -5.92%, +6.12%, +9.82%; medians of ratios +6.77/+6.12%. Ordered nonrandom trials, descriptive only. Sum of OS peaks can exceed simultaneous sampled sum because maxima need not coincide, may double-count shared pages, and is not an enforced reservation. No actual renderer, descendants/KTX observer, VRAM or school target test.
+
+Next: move to renderer-compatible GPU telemetry and comparable representative loads; keep cooperative observer as lab diagnostic, not another scheduler. Integrate with existing Storage Admission/DC-03 only after appropriate evidence. CI previous db104a0f five failed workflows, cause not newly established. No merge or final qualification; ST-08 PARTIEL, D-027 unchanged.

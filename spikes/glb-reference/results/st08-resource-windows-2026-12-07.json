@@ -1,0 +1,2667 @@
+{
+  "schema": "vl-st08-resource/1",
+  "status": "EXECUTED",
+  "platform": "Windows",
+  "machine": "AMD64",
+  "python": "3.14.7",
+  "psutil": "7.1.1",
+  "physical_ram_bytes": 34070147072,
+  "logical_cpus": 16,
+  "rows": [
+    {
+      "mode": "raw",
+      "workers": 1,
+      "repeat": 0,
+      "status": "EXECUTED",
+      "metrics": {
+        "exit_codes": [
+          0
+        ],
+        "timed_out": false,
+        "wall_ns": 305889300,
+        "peak_sampled_tree_rss_bytes": 51638272,
+        "peak_sampled_logical_disk_bytes": 33554813,
+        "sampled_cpu_seconds": 0.234375,
+        "min_system_available_bytes": 4774711296,
+        "samples": 8,
+        "max_sample_gap_ns": 42102200,
+        "read_errors": 1,
+        "vram_bytes": null
+      },
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 125000000
+        }
+      ]
+    },
+    {
+      "mode": "raw",
+      "workers": 1,
+      "repeat": 1,
+      "status": "EXECUTED",
+      "metrics": {
+        "exit_codes": [
+          0
+        ],
+        "timed_out": false,
+        "wall_ns": 317380300,
+        "peak_sampled_tree_rss_bytes": 51101696,
+        "peak_sampled_logical_disk_bytes": 33554813,
+        "sampled_cpu_seconds": 0.265625,
+        "min_system_available_bytes": 4740308992,
+        "samples": 8,
+        "max_sample_gap_ns": 47836200,
+        "read_errors": 1,
+        "vram_bytes": null
+      },
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 156250000
+        }
+      ]
+    },
+    {
+      "mode": "raw",
+      "workers": 1,
+      "repeat": 2,
+      "status": "EXECUTED",
+      "metrics": {
+        "exit_codes": [
+          0
+        ],
+        "timed_out": false,
+        "wall_ns": 304275600,
+        "peak_sampled_tree_rss_bytes": 50782208,
+        "peak_sampled_logical_disk_bytes": 33554813,
+        "sampled_cpu_seconds": 0.25,
+        "min_system_available_bytes": 4730298368,
+        "samples": 8,
+        "max_sample_gap_ns": 44595500,
+        "read_errors": 1,
+        "vram_bytes": null
+      },
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 140625000
+        }
+      ]
+    },
+    {
+      "mode": "raw",
+      "workers": 2,
+      "repeat": 0,
+      "status": "EXECUTED",
+      "metrics": {
+        "exit_codes": [
+          0,
+          0
+        ],
+        "timed_out": false,
+        "wall_ns": 335400800,
+        "peak_sampled_tree_rss_bytes": 90488832,
+        "peak_sampled_logical_disk_bytes": 67109626,
+        "sampled_cpu_seconds": 0.515625,
+        "min_system_available_bytes": 4610338816,
+        "samples": 5,
+        "max_sample_gap_ns": 84055300,
+        "read_errors": 1,
+        "vram_bytes": null
+      },
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 171875000
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 140625000
+        }
+      ]
+    },
+    {
+      "mode": "raw",
+      "workers": 2,
+      "repeat": 1,
+      "status": "EXECUTED",
+      "metrics": {
+        "exit_codes": [
+          0,
+          0
+        ],
+        "timed_out": false,
+        "wall_ns": 320714300,
+        "peak_sampled_tree_rss_bytes": 85516288,
+        "peak_sampled_logical_disk_bytes": 67109626,
+        "sampled_cpu_seconds": 0.546875,
+        "min_system_available_bytes": 4564037632,
+        "samples": 4,
+        "max_sample_gap_ns": 88027200,
+        "read_errors": 0,
+        "vram_bytes": null
+      },
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 156250000
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 156250000
+        }
+      ]
+    },
+    {
+      "mode": "raw",
+      "workers": 2,
+      "repeat": 2,
+      "status": "EXECUTED",
+      "metrics": {
+        "exit_codes": [
+          0,
+          0
+        ],
+        "timed_out": false,
+        "wall_ns": 352434500,
+        "peak_sampled_tree_rss_bytes": 85106688,
+        "peak_sampled_logical_disk_bytes": 67109626,
+        "sampled_cpu_seconds": 0.53125,
+        "min_system_available_bytes": 4504899584,
+        "samples": 5,
+        "max_sample_gap_ns": 82964300,
+        "read_errors": 1,
+        "vram_bytes": null
+      },
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 156250000
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 171875000
+        }
+      ]
+    },
+    {
+      "mode": "raw",
+      "workers": 4,
+      "repeat": 0,
+      "status": "EXECUTED",
+      "metrics": {
+        "exit_codes": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "timed_out": false,
+        "wall_ns": 441896500,
+        "peak_sampled_tree_rss_bytes": 168235008,
+        "peak_sampled_logical_disk_bytes": 134219252,
+        "sampled_cpu_seconds": 0.875,
+        "min_system_available_bytes": 4471414784,
+        "samples": 3,
+        "max_sample_gap_ns": 157910200,
+        "read_errors": 2,
+        "vram_bytes": null
+      },
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 171875000
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 171875000
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 140625000
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 218750000
+        }
+      ]
+    },
+    {
+      "mode": "raw",
+      "workers": 4,
+      "repeat": 1,
+      "status": "EXECUTED",
+      "metrics": {
+        "exit_codes": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "timed_out": false,
+        "wall_ns": 377757800,
+        "peak_sampled_tree_rss_bytes": 184770560,
+        "peak_sampled_logical_disk_bytes": 134219252,
+        "sampled_cpu_seconds": 0.890625,
+        "min_system_available_bytes": 4458627072,
+        "samples": 3,
+        "max_sample_gap_ns": 168896000,
+        "read_errors": 2,
+        "vram_bytes": null
+      },
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 171875000
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 156250000
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 156250000
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 171875000
+        }
+      ]
+    },
+    {
+      "mode": "raw",
+      "workers": 4,
+      "repeat": 2,
+      "status": "EXECUTED",
+      "metrics": {
+        "exit_codes": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "timed_out": false,
+        "wall_ns": 387234200,
+        "peak_sampled_tree_rss_bytes": 170999808,
+        "peak_sampled_logical_disk_bytes": 134219252,
+        "sampled_cpu_seconds": 1.125,
+        "min_system_available_bytes": 4511834112,
+        "samples": 3,
+        "max_sample_gap_ns": 192527200,
+        "read_errors": 1,
+        "vram_bytes": null
+      },
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 187500000
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 187500000
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 187500000
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 156250000
+        }
+      ]
+    },
+    {
+      "mode": "deflate",
+      "workers": 1,
+      "repeat": 0,
+      "status": "EXECUTED",
+      "metrics": {
+        "exit_codes": [
+          0
+        ],
+        "timed_out": false,
+        "wall_ns": 497958900,
+        "peak_sampled_tree_rss_bytes": 53501952,
+        "peak_sampled_logical_disk_bytes": 25181227,
+        "sampled_cpu_seconds": 0.359375,
+        "min_system_available_bytes": 4661805056,
+        "samples": 10,
+        "max_sample_gap_ns": 51970900,
+        "read_errors": 1,
+        "vram_bytes": null
+      },
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 296875000
+        }
+      ]
+    },
+    {
+      "mode": "deflate",
+      "workers": 1,
+      "repeat": 1,
+      "status": "EXECUTED",
+      "metrics": {
+        "exit_codes": [
+          0
+        ],
+        "timed_out": false,
+        "wall_ns": 477056700,
+        "peak_sampled_tree_rss_bytes": 52731904,
+        "peak_sampled_logical_disk_bytes": 25181227,
+        "sampled_cpu_seconds": 0.421875,
+        "min_system_available_bytes": 4656644096,
+        "samples": 11,
+        "max_sample_gap_ns": 49339300,
+        "read_errors": 1,
+        "vram_bytes": null
+      },
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 312500000
+        }
+      ]
+    },
+    {
+      "mode": "deflate",
+      "workers": 1,
+      "repeat": 2,
+      "status": "EXECUTED",
+      "metrics": {
+        "exit_codes": [
+          0
+        ],
+        "timed_out": false,
+        "wall_ns": 544095900,
+        "peak_sampled_tree_rss_bytes": 57720832,
+        "peak_sampled_logical_disk_bytes": 25181227,
+        "sampled_cpu_seconds": 0.453125,
+        "min_system_available_bytes": 4643532800,
+        "samples": 10,
+        "max_sample_gap_ns": 76214300,
+        "read_errors": 0,
+        "vram_bytes": null
+      },
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 343750000
+        }
+      ]
+    },
+    {
+      "mode": "deflate",
+      "workers": 2,
+      "repeat": 0,
+      "status": "EXECUTED",
+      "metrics": {
+        "exit_codes": [
+          0,
+          0
+        ],
+        "timed_out": false,
+        "wall_ns": 548504400,
+        "peak_sampled_tree_rss_bytes": 103124992,
+        "peak_sampled_logical_disk_bytes": 50362454,
+        "sampled_cpu_seconds": 0.9375,
+        "min_system_available_bytes": 4610809856,
+        "samples": 7,
+        "max_sample_gap_ns": 95944900,
+        "read_errors": 1,
+        "vram_bytes": null
+      },
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 359375000
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 359375000
+        }
+      ]
+    },
+    {
+      "mode": "deflate",
+      "workers": 2,
+      "repeat": 1,
+      "status": "EXECUTED",
+      "metrics": {
+        "exit_codes": [
+          0,
+          0
+        ],
+        "timed_out": false,
+        "wall_ns": 557118400,
+        "peak_sampled_tree_rss_bytes": 103755776,
+        "peak_sampled_logical_disk_bytes": 50362454,
+        "sampled_cpu_seconds": 0.875,
+        "min_system_available_bytes": 4602347520,
+        "samples": 7,
+        "max_sample_gap_ns": 94244900,
+        "read_errors": 2,
+        "vram_bytes": null
+      },
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 359375000
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 359375000
+        }
+      ]
+    },
+    {
+      "mode": "deflate",
+      "workers": 2,
+      "repeat": 2,
+      "status": "EXECUTED",
+      "metrics": {
+        "exit_codes": [
+          0,
+          0
+        ],
+        "timed_out": false,
+        "wall_ns": 535779300,
+        "peak_sampled_tree_rss_bytes": 104222720,
+        "peak_sampled_logical_disk_bytes": 50362454,
+        "sampled_cpu_seconds": 0.890625,
+        "min_system_available_bytes": 4540964864,
+        "samples": 6,
+        "max_sample_gap_ns": 100421000,
+        "read_errors": 1,
+        "vram_bytes": null
+      },
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 328125000
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 359375000
+        }
+      ]
+    },
+    {
+      "mode": "deflate",
+      "workers": 4,
+      "repeat": 0,
+      "status": "EXECUTED",
+      "metrics": {
+        "exit_codes": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "timed_out": false,
+        "wall_ns": 606422100,
+        "peak_sampled_tree_rss_bytes": 209674240,
+        "peak_sampled_logical_disk_bytes": 100724908,
+        "sampled_cpu_seconds": 1.796875,
+        "min_system_available_bytes": 4447363072,
+        "samples": 4,
+        "max_sample_gap_ns": 170880900,
+        "read_errors": 1,
+        "vram_bytes": null
+      },
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 375000000
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 375000000
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 390625000
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 421875000
+        }
+      ]
+    },
+    {
+      "mode": "deflate",
+      "workers": 4,
+      "repeat": 1,
+      "status": "EXECUTED",
+      "metrics": {
+        "exit_codes": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "timed_out": false,
+        "wall_ns": 608946200,
+        "peak_sampled_tree_rss_bytes": 206684160,
+        "peak_sampled_logical_disk_bytes": 100724908,
+        "sampled_cpu_seconds": 1.75,
+        "min_system_available_bytes": 4426862592,
+        "samples": 4,
+        "max_sample_gap_ns": 173991800,
+        "read_errors": 2,
+        "vram_bytes": null
+      },
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 359375000
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 406250000
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 406250000
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 437500000
+        }
+      ]
+    },
+    {
+      "mode": "deflate",
+      "workers": 4,
+      "repeat": 2,
+      "status": "EXECUTED",
+      "metrics": {
+        "exit_codes": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "timed_out": false,
+        "wall_ns": 632091500,
+        "peak_sampled_tree_rss_bytes": 197173248,
+        "peak_sampled_logical_disk_bytes": 100724908,
+        "sampled_cpu_seconds": 1.671875,
+        "min_system_available_bytes": 4444049408,
+        "samples": 4,
+        "max_sample_gap_ns": 172141900,
+        "read_errors": 3,
+        "vram_bytes": null
+      },
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 406250000
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 421875000
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 437500000
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 406250000
+        }
+      ]
+    }
+  ],
+  "ktx": {
+    "metrics": {
+      "exit_codes": [
+        0
+      ],
+      "timed_out": false,
+      "wall_ns": 8465288200,
+      "peak_sampled_tree_rss_bytes": 46223360,
+      "peak_sampled_logical_disk_bytes": 263355,
+      "sampled_cpu_seconds": 5.453125,
+      "min_system_available_bytes": 4473815040,
+      "samples": 158,
+      "max_sample_gap_ns": 95059900,
+      "read_errors": 16,
+      "vram_bytes": null
+    },
+    "report": {
+      "schema": "vl-st08-ktx/1",
+      "status": "EXECUTED",
+      "pillow": "13.0.0",
+      "cases": [
+        {
+          "name": "opaque",
+          "tf": "srgb",
+          "size": [
+            256,
+            256
+          ],
+          "reference_sha256": "4fbc83ce4f9511db06945734f22e10512913ac0d5c5b44b780f17af9f96247f4",
+          "rows": [
+            {
+              "mode": "png",
+              "status": "EXECUTED",
+              "samples": [
+                {
+                  "bytes": 964,
+                  "sha256": "559e90aebd10caffdab02fdfaa7ea284421732753b6585c8d9e03a3d7995332f",
+                  "decoded_sha256": "4fbc83ce4f9511db06945734f22e10512913ac0d5c5b44b780f17af9f96247f4",
+                  "encode_ns": 18567300,
+                  "decode_ns": 511300,
+                  "fidelity": {
+                    "rgb_psnr_db": null,
+                    "rgb_exact": true,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": true
+                  }
+                },
+                {
+                  "bytes": 964,
+                  "sha256": "559e90aebd10caffdab02fdfaa7ea284421732753b6585c8d9e03a3d7995332f",
+                  "decoded_sha256": "4fbc83ce4f9511db06945734f22e10512913ac0d5c5b44b780f17af9f96247f4",
+                  "encode_ns": 1097800,
+                  "decode_ns": 483200,
+                  "fidelity": {
+                    "rgb_psnr_db": null,
+                    "rgb_exact": true,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": true
+                  }
+                },
+                {
+                  "bytes": 964,
+                  "sha256": "559e90aebd10caffdab02fdfaa7ea284421732753b6585c8d9e03a3d7995332f",
+                  "decoded_sha256": "4fbc83ce4f9511db06945734f22e10512913ac0d5c5b44b780f17af9f96247f4",
+                  "encode_ns": 1258300,
+                  "decode_ns": 598400,
+                  "fidelity": {
+                    "rgb_psnr_db": null,
+                    "rgb_exact": true,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": true
+                  }
+                }
+              ]
+            },
+            {
+              "mode": "webp",
+              "status": "EXECUTED",
+              "samples": [
+                {
+                  "bytes": 184,
+                  "sha256": "fc70eec4d633e6456c3ca93646d04a685713ebe2079a11dc7a16ee0a3de7e893",
+                  "decoded_sha256": "4fbc83ce4f9511db06945734f22e10512913ac0d5c5b44b780f17af9f96247f4",
+                  "encode_ns": 66812800,
+                  "decode_ns": 1296300,
+                  "fidelity": {
+                    "rgb_psnr_db": null,
+                    "rgb_exact": true,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": true
+                  }
+                },
+                {
+                  "bytes": 184,
+                  "sha256": "fc70eec4d633e6456c3ca93646d04a685713ebe2079a11dc7a16ee0a3de7e893",
+                  "decoded_sha256": "4fbc83ce4f9511db06945734f22e10512913ac0d5c5b44b780f17af9f96247f4",
+                  "encode_ns": 16871800,
+                  "decode_ns": 1270900,
+                  "fidelity": {
+                    "rgb_psnr_db": null,
+                    "rgb_exact": true,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": true
+                  }
+                },
+                {
+                  "bytes": 184,
+                  "sha256": "fc70eec4d633e6456c3ca93646d04a685713ebe2079a11dc7a16ee0a3de7e893",
+                  "decoded_sha256": "4fbc83ce4f9511db06945734f22e10512913ac0d5c5b44b780f17af9f96247f4",
+                  "encode_ns": 17509700,
+                  "decode_ns": 1163900,
+                  "fidelity": {
+                    "rgb_psnr_db": null,
+                    "rgb_exact": true,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": true
+                  }
+                }
+              ]
+            },
+            {
+              "mode": "rgba8",
+              "status": "EXECUTED",
+              "samples": [
+                {
+                  "bytes": 262388,
+                  "sha256": "e9b024c60f5ba8a299cb0ee9724f3d53e19a4b1396fdca4f574ce7e204bcb3ae",
+                  "decoded_sha256": "4fbc83ce4f9511db06945734f22e10512913ac0d5c5b44b780f17af9f96247f4",
+                  "encode_ns": 19604700,
+                  "decode_ns": 28136300,
+                  "fidelity": {
+                    "rgb_psnr_db": null,
+                    "rgb_exact": true,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": true
+                  }
+                },
+                {
+                  "bytes": 262388,
+                  "sha256": "e9b024c60f5ba8a299cb0ee9724f3d53e19a4b1396fdca4f574ce7e204bcb3ae",
+                  "decoded_sha256": "4fbc83ce4f9511db06945734f22e10512913ac0d5c5b44b780f17af9f96247f4",
+                  "encode_ns": 17731300,
+                  "decode_ns": 19522800,
+                  "fidelity": {
+                    "rgb_psnr_db": null,
+                    "rgb_exact": true,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": true
+                  }
+                },
+                {
+                  "bytes": 262388,
+                  "sha256": "e9b024c60f5ba8a299cb0ee9724f3d53e19a4b1396fdca4f574ce7e204bcb3ae",
+                  "decoded_sha256": "4fbc83ce4f9511db06945734f22e10512913ac0d5c5b44b780f17af9f96247f4",
+                  "encode_ns": 18781800,
+                  "decode_ns": 21700000,
+                  "fidelity": {
+                    "rgb_psnr_db": null,
+                    "rgb_exact": true,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": true
+                  }
+                }
+              ]
+            },
+            {
+              "mode": "etc1s",
+              "status": "EXECUTED",
+              "samples": [
+                {
+                  "bytes": 596,
+                  "sha256": "41ac572cfcf0ea6d66cb5833073fb85f9d8b232cdc28edc1c93e29bfd2f6af8e",
+                  "decoded_sha256": "4854aebe10d0988bbcec23c22c34a6401e0be17479ce27cfde62a3bc5a1bf496",
+                  "encode_ns": 75839400,
+                  "decode_ns": 42231600,
+                  "fidelity": {
+                    "rgb_psnr_db": 44.21551832736454,
+                    "rgb_exact": false,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 8,
+                        "pixels_over_limit": 473,
+                        "accepted": false
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 1,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": false
+                  }
+                },
+                {
+                  "bytes": 596,
+                  "sha256": "41ac572cfcf0ea6d66cb5833073fb85f9d8b232cdc28edc1c93e29bfd2f6af8e",
+                  "decoded_sha256": "4854aebe10d0988bbcec23c22c34a6401e0be17479ce27cfde62a3bc5a1bf496",
+                  "encode_ns": 62746400,
+                  "decode_ns": 39023900,
+                  "fidelity": {
+                    "rgb_psnr_db": 44.21551832736454,
+                    "rgb_exact": false,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 8,
+                        "pixels_over_limit": 473,
+                        "accepted": false
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 1,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": false
+                  }
+                },
+                {
+                  "bytes": 596,
+                  "sha256": "41ac572cfcf0ea6d66cb5833073fb85f9d8b232cdc28edc1c93e29bfd2f6af8e",
+                  "decoded_sha256": "4854aebe10d0988bbcec23c22c34a6401e0be17479ce27cfde62a3bc5a1bf496",
+                  "encode_ns": 62179300,
+                  "decode_ns": 39162900,
+                  "fidelity": {
+                    "rgb_psnr_db": 44.21551832736454,
+                    "rgb_exact": false,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 8,
+                        "pixels_over_limit": 473,
+                        "accepted": false
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 1,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": false
+                  }
+                }
+              ]
+            },
+            {
+              "mode": "uastc",
+              "status": "EXECUTED",
+              "samples": [
+                {
+                  "bytes": 65744,
+                  "sha256": "32f9f169b734da9753cfb7bab5605c11e0b10be0a8dc65646f97874e8748d39e",
+                  "decoded_sha256": "4fbc83ce4f9511db06945734f22e10512913ac0d5c5b44b780f17af9f96247f4",
+                  "encode_ns": 74162700,
+                  "decode_ns": 44013400,
+                  "fidelity": {
+                    "rgb_psnr_db": null,
+                    "rgb_exact": true,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": true
+                  }
+                },
+                {
+                  "bytes": 65744,
+                  "sha256": "32f9f169b734da9753cfb7bab5605c11e0b10be0a8dc65646f97874e8748d39e",
+                  "decoded_sha256": "4fbc83ce4f9511db06945734f22e10512913ac0d5c5b44b780f17af9f96247f4",
+                  "encode_ns": 72285800,
+                  "decode_ns": 48950100,
+                  "fidelity": {
+                    "rgb_psnr_db": null,
+                    "rgb_exact": true,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": true
+                  }
+                },
+                {
+                  "bytes": 65744,
+                  "sha256": "32f9f169b734da9753cfb7bab5605c11e0b10be0a8dc65646f97874e8748d39e",
+                  "decoded_sha256": "4fbc83ce4f9511db06945734f22e10512913ac0d5c5b44b780f17af9f96247f4",
+                  "encode_ns": 76319400,
+                  "decode_ns": 48193500,
+                  "fidelity": {
+                    "rgb_psnr_db": null,
+                    "rgb_exact": true,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": true
+                  }
+                }
+              ]
+            },
+            {
+              "mode": "uastc-zstd",
+              "status": "EXECUTED",
+              "samples": [
+                {
+                  "bytes": 451,
+                  "sha256": "e231c2bf8bb7e82ddbcb34a22ba86b4e7eb0be028bd93311e4d83e73ae4fada1",
+                  "decoded_sha256": "4fbc83ce4f9511db06945734f22e10512913ac0d5c5b44b780f17af9f96247f4",
+                  "encode_ns": 73001700,
+                  "decode_ns": 42363400,
+                  "fidelity": {
+                    "rgb_psnr_db": null,
+                    "rgb_exact": true,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": true
+                  }
+                },
+                {
+                  "bytes": 451,
+                  "sha256": "e231c2bf8bb7e82ddbcb34a22ba86b4e7eb0be028bd93311e4d83e73ae4fada1",
+                  "decoded_sha256": "4fbc83ce4f9511db06945734f22e10512913ac0d5c5b44b780f17af9f96247f4",
+                  "encode_ns": 80759900,
+                  "decode_ns": 39901100,
+                  "fidelity": {
+                    "rgb_psnr_db": null,
+                    "rgb_exact": true,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": true
+                  }
+                },
+                {
+                  "bytes": 451,
+                  "sha256": "e231c2bf8bb7e82ddbcb34a22ba86b4e7eb0be028bd93311e4d83e73ae4fada1",
+                  "decoded_sha256": "4fbc83ce4f9511db06945734f22e10512913ac0d5c5b44b780f17af9f96247f4",
+                  "encode_ns": 79456400,
+                  "decode_ns": 39239100,
+                  "fidelity": {
+                    "rgb_psnr_db": null,
+                    "rgb_exact": true,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": true
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "alpha",
+          "tf": "srgb",
+          "size": [
+            256,
+            256
+          ],
+          "reference_sha256": "4266ca8ae7f34e7f826827e890e552faa68450eebd46292adf5fef4514d2ba84",
+          "rows": [
+            {
+              "mode": "png",
+              "status": "EXECUTED",
+              "samples": [
+                {
+                  "bytes": 967,
+                  "sha256": "3a28d5a50141ed0aa9eec42d967aa08ab708e5a824cc6063d66334395461addc",
+                  "decoded_sha256": "4266ca8ae7f34e7f826827e890e552faa68450eebd46292adf5fef4514d2ba84",
+                  "encode_ns": 1315800,
+                  "decode_ns": 509300,
+                  "fidelity": {
+                    "rgb_psnr_db": null,
+                    "rgb_exact": true,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": true
+                  }
+                },
+                {
+                  "bytes": 967,
+                  "sha256": "3a28d5a50141ed0aa9eec42d967aa08ab708e5a824cc6063d66334395461addc",
+                  "decoded_sha256": "4266ca8ae7f34e7f826827e890e552faa68450eebd46292adf5fef4514d2ba84",
+                  "encode_ns": 1377500,
+                  "decode_ns": 575700,
+                  "fidelity": {
+                    "rgb_psnr_db": null,
+                    "rgb_exact": true,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": true
+                  }
+                },
+                {
+                  "bytes": 967,
+                  "sha256": "3a28d5a50141ed0aa9eec42d967aa08ab708e5a824cc6063d66334395461addc",
+                  "decoded_sha256": "4266ca8ae7f34e7f826827e890e552faa68450eebd46292adf5fef4514d2ba84",
+                  "encode_ns": 1345200,
+                  "decode_ns": 645200,
+                  "fidelity": {
+                    "rgb_psnr_db": null,
+                    "rgb_exact": true,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": true
+                  }
+                }
+              ]
+            },
+            {
+              "mode": "webp",
+              "status": "EXECUTED",
+              "samples": [
+                {
+                  "bytes": 198,
+                  "sha256": "06bc8321399cf319104d8821c7e2f53ef2069e95c9e5d0a7aab9a395720329cc",
+                  "decoded_sha256": "4266ca8ae7f34e7f826827e890e552faa68450eebd46292adf5fef4514d2ba84",
+                  "encode_ns": 16777500,
+                  "decode_ns": 1159500,
+                  "fidelity": {
+                    "rgb_psnr_db": null,
+                    "rgb_exact": true,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": true
+                  }
+                },
+                {
+                  "bytes": 198,
+                  "sha256": "06bc8321399cf319104d8821c7e2f53ef2069e95c9e5d0a7aab9a395720329cc",
+                  "decoded_sha256": "4266ca8ae7f34e7f826827e890e552faa68450eebd46292adf5fef4514d2ba84",
+                  "encode_ns": 16156000,
+                  "decode_ns": 1144700,
+                  "fidelity": {
+                    "rgb_psnr_db": null,
+                    "rgb_exact": true,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": true
+                  }
+                },
+                {
+                  "bytes": 198,
+                  "sha256": "06bc8321399cf319104d8821c7e2f53ef2069e95c9e5d0a7aab9a395720329cc",
+                  "decoded_sha256": "4266ca8ae7f34e7f826827e890e552faa68450eebd46292adf5fef4514d2ba84",
+                  "encode_ns": 20303800,
+                  "decode_ns": 1494000,
+                  "fidelity": {
+                    "rgb_psnr_db": null,
+                    "rgb_exact": true,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": true
+                  }
+                }
+              ]
+            },
+            {
+              "mode": "rgba8",
+              "status": "EXECUTED",
+              "samples": [
+                {
+                  "bytes": 262388,
+                  "sha256": "fb50ef49bcba1bcfaaec1c3f991e497bbaf5538983938997574963bce657b819",
+                  "decoded_sha256": "4266ca8ae7f34e7f826827e890e552faa68450eebd46292adf5fef4514d2ba84",
+                  "encode_ns": 19620300,
+                  "decode_ns": 19446000,
+                  "fidelity": {
+                    "rgb_psnr_db": null,
+                    "rgb_exact": true,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": true
+                  }
+                },
+                {
+                  "bytes": 262388,
+                  "sha256": "fb50ef49bcba1bcfaaec1c3f991e497bbaf5538983938997574963bce657b819",
+                  "decoded_sha256": "4266ca8ae7f34e7f826827e890e552faa68450eebd46292adf5fef4514d2ba84",
+                  "encode_ns": 19594800,
+                  "decode_ns": 21392400,
+                  "fidelity": {
+                    "rgb_psnr_db": null,
+                    "rgb_exact": true,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": true
+                  }
+                },
+                {
+                  "bytes": 262388,
+                  "sha256": "fb50ef49bcba1bcfaaec1c3f991e497bbaf5538983938997574963bce657b819",
+                  "decoded_sha256": "4266ca8ae7f34e7f826827e890e552faa68450eebd46292adf5fef4514d2ba84",
+                  "encode_ns": 18543700,
+                  "decode_ns": 19729100,
+                  "fidelity": {
+                    "rgb_psnr_db": null,
+                    "rgb_exact": true,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": true
+                  }
+                }
+              ]
+            },
+            {
+              "mode": "etc1s",
+              "status": "EXECUTED",
+              "samples": [
+                {
+                  "bytes": 715,
+                  "sha256": "cecdbb0b692b5c679cf9e5d11b5574966877372180d42993a08167b0dda64c02",
+                  "decoded_sha256": "00becb9b77c519274b10d35b0ff1f3e81f0ef08410d7577392679f4eca42c11b",
+                  "encode_ns": 61637800,
+                  "decode_ns": 43811500,
+                  "fidelity": {
+                    "rgb_psnr_db": 44.21551832736454,
+                    "rgb_exact": false,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 8,
+                        "pixels_over_limit": 473,
+                        "accepted": false
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 1,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": false
+                  }
+                },
+                {
+                  "bytes": 715,
+                  "sha256": "cecdbb0b692b5c679cf9e5d11b5574966877372180d42993a08167b0dda64c02",
+                  "decoded_sha256": "00becb9b77c519274b10d35b0ff1f3e81f0ef08410d7577392679f4eca42c11b",
+                  "encode_ns": 60733600,
+                  "decode_ns": 45722700,
+                  "fidelity": {
+                    "rgb_psnr_db": 44.21551832736454,
+                    "rgb_exact": false,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 8,
+                        "pixels_over_limit": 473,
+                        "accepted": false
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 1,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": false
+                  }
+                },
+                {
+                  "bytes": 715,
+                  "sha256": "cecdbb0b692b5c679cf9e5d11b5574966877372180d42993a08167b0dda64c02",
+                  "decoded_sha256": "00becb9b77c519274b10d35b0ff1f3e81f0ef08410d7577392679f4eca42c11b",
+                  "encode_ns": 58398000,
+                  "decode_ns": 42421000,
+                  "fidelity": {
+                    "rgb_psnr_db": 44.21551832736454,
+                    "rgb_exact": false,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 8,
+                        "pixels_over_limit": 473,
+                        "accepted": false
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 1,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": false
+                  }
+                }
+              ]
+            },
+            {
+              "mode": "uastc",
+              "status": "EXECUTED",
+              "samples": [
+                {
+                  "bytes": 65744,
+                  "sha256": "440e35fa1c26e5212a9a002052912f1fb6c463c829004b7f51b6baac9a81562e",
+                  "decoded_sha256": "4266ca8ae7f34e7f826827e890e552faa68450eebd46292adf5fef4514d2ba84",
+                  "encode_ns": 80161000,
+                  "decode_ns": 44322200,
+                  "fidelity": {
+                    "rgb_psnr_db": null,
+                    "rgb_exact": true,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": true
+                  }
+                },
+                {
+                  "bytes": 65744,
+                  "sha256": "440e35fa1c26e5212a9a002052912f1fb6c463c829004b7f51b6baac9a81562e",
+                  "decoded_sha256": "4266ca8ae7f34e7f826827e890e552faa68450eebd46292adf5fef4514d2ba84",
+                  "encode_ns": 82273100,
+                  "decode_ns": 43959000,
+                  "fidelity": {
+                    "rgb_psnr_db": null,
+                    "rgb_exact": true,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": true
+                  }
+                },
+                {
+                  "bytes": 65744,
+                  "sha256": "440e35fa1c26e5212a9a002052912f1fb6c463c829004b7f51b6baac9a81562e",
+                  "decoded_sha256": "4266ca8ae7f34e7f826827e890e552faa68450eebd46292adf5fef4514d2ba84",
+                  "encode_ns": 76069400,
+                  "decode_ns": 42801400,
+                  "fidelity": {
+                    "rgb_psnr_db": null,
+                    "rgb_exact": true,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": true
+                  }
+                }
+              ]
+            },
+            {
+              "mode": "uastc-zstd",
+              "status": "EXECUTED",
+              "samples": [
+                {
+                  "bytes": 461,
+                  "sha256": "1f810fde50903abfd343e8ad05ebae9f2dc7962b63f83c55b703992120bf7e6f",
+                  "decoded_sha256": "4266ca8ae7f34e7f826827e890e552faa68450eebd46292adf5fef4514d2ba84",
+                  "encode_ns": 74376000,
+                  "decode_ns": 40854100,
+                  "fidelity": {
+                    "rgb_psnr_db": null,
+                    "rgb_exact": true,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": true
+                  }
+                },
+                {
+                  "bytes": 461,
+                  "sha256": "1f810fde50903abfd343e8ad05ebae9f2dc7962b63f83c55b703992120bf7e6f",
+                  "decoded_sha256": "4266ca8ae7f34e7f826827e890e552faa68450eebd46292adf5fef4514d2ba84",
+                  "encode_ns": 71487200,
+                  "decode_ns": 47859100,
+                  "fidelity": {
+                    "rgb_psnr_db": null,
+                    "rgb_exact": true,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": true
+                  }
+                },
+                {
+                  "bytes": 461,
+                  "sha256": "1f810fde50903abfd343e8ad05ebae9f2dc7962b63f83c55b703992120bf7e6f",
+                  "decoded_sha256": "4266ca8ae7f34e7f826827e890e552faa68450eebd46292adf5fef4514d2ba84",
+                  "encode_ns": 80544100,
+                  "decode_ns": 45148300,
+                  "fidelity": {
+                    "rgb_psnr_db": null,
+                    "rgb_exact": true,
+                    "alpha_changes": 0,
+                    "regions": [
+                      {
+                        "name": "graduations",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      },
+                      {
+                        "name": "indicators",
+                        "max_rgb_error": 0,
+                        "pixels_over_limit": 0,
+                        "accepted": true
+                      }
+                    ],
+                    "accepted": true
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "normal",
+          "tf": "linear",
+          "size": [
+            64,
+            64
+          ],
+          "reference_sha256": "c3e62956ad9f18516de597ccc2e086f6e217416aa64697a21f134e8251fcebd8",
+          "rows": [
+            {
+              "mode": "png",
+              "status": "EXECUTED",
+              "samples": [
+                {
+                  "bytes": 210,
+                  "sha256": "8ffc5e2bc825809437733e81623e69113dcd73102b3cd3c068980ed2973a0adf",
+                  "decoded_sha256": "c3e62956ad9f18516de597ccc2e086f6e217416aa64697a21f134e8251fcebd8",
+                  "encode_ns": 329700,
+                  "decode_ns": 157200,
+                  "fidelity": {
+                    "pixels": 4096,
+                    "median_deg": 0.0,
+                    "p95_deg": 0.0,
+                    "max_deg": 0.0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                },
+                {
+                  "bytes": 210,
+                  "sha256": "8ffc5e2bc825809437733e81623e69113dcd73102b3cd3c068980ed2973a0adf",
+                  "decoded_sha256": "c3e62956ad9f18516de597ccc2e086f6e217416aa64697a21f134e8251fcebd8",
+                  "encode_ns": 497000,
+                  "decode_ns": 214700,
+                  "fidelity": {
+                    "pixels": 4096,
+                    "median_deg": 0.0,
+                    "p95_deg": 0.0,
+                    "max_deg": 0.0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                },
+                {
+                  "bytes": 210,
+                  "sha256": "8ffc5e2bc825809437733e81623e69113dcd73102b3cd3c068980ed2973a0adf",
+                  "decoded_sha256": "c3e62956ad9f18516de597ccc2e086f6e217416aa64697a21f134e8251fcebd8",
+                  "encode_ns": 296400,
+                  "decode_ns": 144600,
+                  "fidelity": {
+                    "pixels": 4096,
+                    "median_deg": 0.0,
+                    "p95_deg": 0.0,
+                    "max_deg": 0.0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                }
+              ]
+            },
+            {
+              "mode": "webp",
+              "status": "EXECUTED",
+              "samples": [
+                {
+                  "bytes": 70,
+                  "sha256": "e8e1eff86450d9d0eca19b06f1d0a783a8c5d80942ab7c06e5dc512605e5d484",
+                  "decoded_sha256": "c3e62956ad9f18516de597ccc2e086f6e217416aa64697a21f134e8251fcebd8",
+                  "encode_ns": 2327100,
+                  "decode_ns": 4712400,
+                  "fidelity": {
+                    "pixels": 4096,
+                    "median_deg": 0.0,
+                    "p95_deg": 0.0,
+                    "max_deg": 0.0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                },
+                {
+                  "bytes": 70,
+                  "sha256": "e8e1eff86450d9d0eca19b06f1d0a783a8c5d80942ab7c06e5dc512605e5d484",
+                  "decoded_sha256": "c3e62956ad9f18516de597ccc2e086f6e217416aa64697a21f134e8251fcebd8",
+                  "encode_ns": 2192000,
+                  "decode_ns": 318400,
+                  "fidelity": {
+                    "pixels": 4096,
+                    "median_deg": 0.0,
+                    "p95_deg": 0.0,
+                    "max_deg": 0.0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                },
+                {
+                  "bytes": 70,
+                  "sha256": "e8e1eff86450d9d0eca19b06f1d0a783a8c5d80942ab7c06e5dc512605e5d484",
+                  "decoded_sha256": "c3e62956ad9f18516de597ccc2e086f6e217416aa64697a21f134e8251fcebd8",
+                  "encode_ns": 2101300,
+                  "decode_ns": 408700,
+                  "fidelity": {
+                    "pixels": 4096,
+                    "median_deg": 0.0,
+                    "p95_deg": 0.0,
+                    "max_deg": 0.0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                }
+              ]
+            },
+            {
+              "mode": "rgba8",
+              "status": "EXECUTED",
+              "samples": [
+                {
+                  "bytes": 16628,
+                  "sha256": "fa8121f1ff6a81dcb69c9c56dd178581d30ef9c13ad755892e91c5f0416d553e",
+                  "decoded_sha256": "c3e62956ad9f18516de597ccc2e086f6e217416aa64697a21f134e8251fcebd8",
+                  "encode_ns": 17932600,
+                  "decode_ns": 16234400,
+                  "fidelity": {
+                    "pixels": 4096,
+                    "median_deg": 0.0,
+                    "p95_deg": 0.0,
+                    "max_deg": 0.0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                },
+                {
+                  "bytes": 16628,
+                  "sha256": "fa8121f1ff6a81dcb69c9c56dd178581d30ef9c13ad755892e91c5f0416d553e",
+                  "decoded_sha256": "c3e62956ad9f18516de597ccc2e086f6e217416aa64697a21f134e8251fcebd8",
+                  "encode_ns": 19331200,
+                  "decode_ns": 17778700,
+                  "fidelity": {
+                    "pixels": 4096,
+                    "median_deg": 0.0,
+                    "p95_deg": 0.0,
+                    "max_deg": 0.0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                },
+                {
+                  "bytes": 16628,
+                  "sha256": "fa8121f1ff6a81dcb69c9c56dd178581d30ef9c13ad755892e91c5f0416d553e",
+                  "decoded_sha256": "c3e62956ad9f18516de597ccc2e086f6e217416aa64697a21f134e8251fcebd8",
+                  "encode_ns": 20792100,
+                  "decode_ns": 16224600,
+                  "fidelity": {
+                    "pixels": 4096,
+                    "median_deg": 0.0,
+                    "p95_deg": 0.0,
+                    "max_deg": 0.0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                }
+              ]
+            },
+            {
+              "mode": "etc1s",
+              "status": "EXECUTED",
+              "samples": [
+                {
+                  "bytes": 349,
+                  "sha256": "465060d006e1d2fcb65d914d8c903fd6e6ea09749bdf94cf317f26c8b1a717d6",
+                  "decoded_sha256": "ad5c69214d3dc66740300949153a3e0e5fbaf42ea31d26b28019e3421237ee84",
+                  "encode_ns": 51445800,
+                  "decode_ns": 41830400,
+                  "fidelity": {
+                    "pixels": 4096,
+                    "median_deg": 1.0601973778173708,
+                    "p95_deg": 1.1781502815601537,
+                    "max_deg": 1.1781502815601537,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                },
+                {
+                  "bytes": 349,
+                  "sha256": "465060d006e1d2fcb65d914d8c903fd6e6ea09749bdf94cf317f26c8b1a717d6",
+                  "decoded_sha256": "ad5c69214d3dc66740300949153a3e0e5fbaf42ea31d26b28019e3421237ee84",
+                  "encode_ns": 47297500,
+                  "decode_ns": 43058300,
+                  "fidelity": {
+                    "pixels": 4096,
+                    "median_deg": 1.0601973778173708,
+                    "p95_deg": 1.1781502815601537,
+                    "max_deg": 1.1781502815601537,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                },
+                {
+                  "bytes": 349,
+                  "sha256": "465060d006e1d2fcb65d914d8c903fd6e6ea09749bdf94cf317f26c8b1a717d6",
+                  "decoded_sha256": "ad5c69214d3dc66740300949153a3e0e5fbaf42ea31d26b28019e3421237ee84",
+                  "encode_ns": 72772800,
+                  "decode_ns": 39905700,
+                  "fidelity": {
+                    "pixels": 4096,
+                    "median_deg": 1.0601973778173708,
+                    "p95_deg": 1.1781502815601537,
+                    "max_deg": 1.1781502815601537,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                }
+              ]
+            },
+            {
+              "mode": "uastc",
+              "status": "EXECUTED",
+              "samples": [
+                {
+                  "bytes": 4304,
+                  "sha256": "1d016c845082beffa6e2e6d2ac3799650a6207d584996c999c02ef0f76f4bba0",
+                  "decoded_sha256": "c3e62956ad9f18516de597ccc2e086f6e217416aa64697a21f134e8251fcebd8",
+                  "encode_ns": 52359900,
+                  "decode_ns": 50009200,
+                  "fidelity": {
+                    "pixels": 4096,
+                    "median_deg": 0.0,
+                    "p95_deg": 0.0,
+                    "max_deg": 0.0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                },
+                {
+                  "bytes": 4304,
+                  "sha256": "1d016c845082beffa6e2e6d2ac3799650a6207d584996c999c02ef0f76f4bba0",
+                  "decoded_sha256": "c3e62956ad9f18516de597ccc2e086f6e217416aa64697a21f134e8251fcebd8",
+                  "encode_ns": 46413100,
+                  "decode_ns": 48099000,
+                  "fidelity": {
+                    "pixels": 4096,
+                    "median_deg": 0.0,
+                    "p95_deg": 0.0,
+                    "max_deg": 0.0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                },
+                {
+                  "bytes": 4304,
+                  "sha256": "1d016c845082beffa6e2e6d2ac3799650a6207d584996c999c02ef0f76f4bba0",
+                  "decoded_sha256": "c3e62956ad9f18516de597ccc2e086f6e217416aa64697a21f134e8251fcebd8",
+                  "encode_ns": 47995900,
+                  "decode_ns": 41052800,
+                  "fidelity": {
+                    "pixels": 4096,
+                    "median_deg": 0.0,
+                    "p95_deg": 0.0,
+                    "max_deg": 0.0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                }
+              ]
+            },
+            {
+              "mode": "uastc-zstd",
+              "status": "EXECUTED",
+              "samples": [
+                {
+                  "bytes": 285,
+                  "sha256": "92058dd92459e7454a43f239e5bae83078ac78a4d30cf662150c63771c6955e9",
+                  "decoded_sha256": "c3e62956ad9f18516de597ccc2e086f6e217416aa64697a21f134e8251fcebd8",
+                  "encode_ns": 50554700,
+                  "decode_ns": 39816000,
+                  "fidelity": {
+                    "pixels": 4096,
+                    "median_deg": 0.0,
+                    "p95_deg": 0.0,
+                    "max_deg": 0.0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                },
+                {
+                  "bytes": 285,
+                  "sha256": "92058dd92459e7454a43f239e5bae83078ac78a4d30cf662150c63771c6955e9",
+                  "decoded_sha256": "c3e62956ad9f18516de597ccc2e086f6e217416aa64697a21f134e8251fcebd8",
+                  "encode_ns": 49481100,
+                  "decode_ns": 34363900,
+                  "fidelity": {
+                    "pixels": 4096,
+                    "median_deg": 0.0,
+                    "p95_deg": 0.0,
+                    "max_deg": 0.0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                },
+                {
+                  "bytes": 285,
+                  "sha256": "92058dd92459e7454a43f239e5bae83078ac78a4d30cf662150c63771c6955e9",
+                  "decoded_sha256": "c3e62956ad9f18516de597ccc2e086f6e217416aa64697a21f134e8251fcebd8",
+                  "encode_ns": 46336100,
+                  "decode_ns": 39402700,
+                  "fidelity": {
+                    "pixels": 4096,
+                    "median_deg": 0.0,
+                    "p95_deg": 0.0,
+                    "max_deg": 0.0,
+                    "pixels_over_limit": 0,
+                    "accepted": true
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "mips": [
+        {
+          "mode": "rgba8",
+          "status": "EXECUTED",
+          "bytes": 22232,
+          "encode_ns": 29868600,
+          "extract_four_levels_ns": 70203700,
+          "levels": [
+            {
+              "level": 0,
+              "retained": 8,
+              "expected": 8,
+              "min_contrast": 0.9957958827923875
+            },
+            {
+              "level": 1,
+              "retained": 8,
+              "expected": 8,
+              "min_contrast": 0.4528735171909566
+            },
+            {
+              "level": 2,
+              "retained": 0,
+              "expected": 8,
+              "min_contrast": 0.10117871427256236
+            },
+            {
+              "level": 3,
+              "retained": 0,
+              "expected": 8,
+              "min_contrast": 0
+            }
+          ]
+        },
+        {
+          "mode": "etc1s",
+          "status": "EXECUTED",
+          "bytes": 694,
+          "encode_ns": 51158700,
+          "extract_four_levels_ns": 141014800,
+          "levels": [
+            {
+              "level": 0,
+              "retained": 8,
+              "expected": 8,
+              "min_contrast": 1.0
+            },
+            {
+              "level": 1,
+              "retained": 8,
+              "expected": 8,
+              "min_contrast": 0.5128027738350798
+            },
+            {
+              "level": 2,
+              "retained": 0,
+              "expected": 8,
+              "min_contrast": 0.11151361105765834
+            },
+            {
+              "level": 3,
+              "retained": 0,
+              "expected": 8,
+              "min_contrast": 0
+            }
+          ]
+        },
+        {
+          "mode": "uastc",
+          "status": "EXECUTED",
+          "bytes": 5840,
+          "encode_ns": 66387500,
+          "extract_four_levels_ns": 150549400,
+          "levels": [
+            {
+              "level": 0,
+              "retained": 8,
+              "expected": 8,
+              "min_contrast": 0.9957958827923875
+            },
+            {
+              "level": 1,
+              "retained": 8,
+              "expected": 8,
+              "min_contrast": 0.4528735171909566
+            },
+            {
+              "level": 2,
+              "retained": 0,
+              "expected": 8,
+              "min_contrast": 0.10117871427256236
+            },
+            {
+              "level": 3,
+              "retained": 0,
+              "expected": 8,
+              "min_contrast": 0
+            }
+          ]
+        },
+        {
+          "mode": "uastc-zstd",
+          "status": "EXECUTED",
+          "bytes": 577,
+          "encode_ns": 61659800,
+          "extract_four_levels_ns": 154340300,
+          "levels": [
+            {
+              "level": 0,
+              "retained": 8,
+              "expected": 8,
+              "min_contrast": 0.9957958827923875
+            },
+            {
+              "level": 1,
+              "retained": 8,
+              "expected": 8,
+              "min_contrast": 0.4528735171909566
+            },
+            {
+              "level": 2,
+              "retained": 0,
+              "expected": 8,
+              "min_contrast": 0.10117871427256236
+            },
+            {
+              "level": 3,
+              "retained": 0,
+              "expected": 8,
+              "min_contrast": 0
+            }
+          ]
+        }
+      ],
+      "ktx_version": "ktx version: v4.4.2",
+      "ktx_exe_sha256": "9718ed380605db33e18a74621978434cedaf119fa4fe25e142a30cabe02c34ef",
+      "harness_sha256": "1596a924fcd3ad9f8266fdc3f55cba42e344a8ff9bb5a8f36b67f67139d4f0b3"
+    }
+  },
+  "source_sha256": "cbf16533d2524451f3c101624288271c4519feef993a63c61a760a5bcc4d44f2"
+}

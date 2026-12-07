@@ -1,0 +1,102 @@
+name: Persistence native P01 - paired attribution
+on:
+  push:
+    branches: [research/persistence-core-decoupling]
+    paths: ['.github/workflows/persistence-native-p01.yml']
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: spikes/persistence-native
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: e041c2ef8c2aa2d621c1bcbef20c32f42601ecc7
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: c9a16a03d26fddfc43736dc021069a18f5ff82cd
+          path: .db06-reference
+          persist-credentials: false
+      - name: Generate six actual migrated profiles
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="$GITHUB_WORKSPACE/.db06-reference/spikes/sqlite-core"
+          export VL_DB06_FIXTURES="$RUNNER_TEMP/vl-db06-guest"
+          python -B -P prepare_db06_fixtures.py
+          echo "VL_DB06_FIXTURES=$VL_DB06_FIXTURES" >> "$GITHUB_ENV"
+      - name: Compile the exact locked native test executable
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.96.1 --profile minimal
+          cargo +1.96.1 test --release --locked --lib --no-run --message-format=json > "$RUNNER_TEMP/vl-cargo.json"
+          python - <<'PY'
+          import json, os
+          with open(os.environ["RUNNER_TEMP"]+"/vl-cargo.json") as f:
+              xs=[x["executable"] for l in f if (x:=json.loads(l)).get("reason")=="compiler-artifact" and x.get("executable") and x["profile"]["test"] and "lib" in x["target"]["kind"]]
+          if len(xs)!=1:
+              # crate-type rlib/cdylib can replace lib in target.kind.
+              with open(os.environ["RUNNER_TEMP"]+"/vl-cargo.json") as f:
+                  xs=[x["executable"] for l in f if (x:=json.loads(l)).get("reason")=="compiler-artifact" and x.get("executable") and x["profile"]["test"]]
+          assert len(xs)==1, xs
+          with open(os.environ["GITHUB_ENV"],"a") as out:
+              out.write("VL_LAB_BINARY="+xs[0]+"\n")
+          PY
+      - name: Reuse runner kernel and provision only missing lab tools
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          version="$(uname -r)"
+          test -d "/lib/modules/$version"
+          sudo test -s "/boot/vmlinuz-$version"
+          for module in virtio_pci virtio_blk ext4 dm_mod; do
+            modprobe -S "$version" --show-depends "$module"
+          done
+          sudo install -m 0644 "/boot/vmlinuz-$version" "$RUNNER_TEMP/vmlinuz-$version"
+          echo "VL_LAB_KERNEL=$RUNNER_TEMP/vmlinuz-$version" >> "$GITHUB_ENV"
+          sha256sum "$RUNNER_TEMP/vmlinuz-$version"
+          # Limit download time; retain Ubuntu signed archive verification.
+          # Reuse the runner's installed kernel and tools, never install a second kernel.
+          if ! command -v qemu-system-x86_64 >/dev/null || ! command -v qemu-io >/dev/null; then
+            sources="$RUNNER_TEMP/vl-ubuntu.list"
+            printf '%s\n' 'deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu noble main universe' 'deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu noble-updates main universe' 'deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://security.ubuntu.com/ubuntu noble-security main universe' > "$sources"
+            apt_opts=(-o "Dir::Etc::sourcelist=$sources" -o Dir::Etc::sourceparts=- -o Acquire::Languages=none -o Acquire::Retries=1 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20)
+            sudo timeout 90s apt-get "${apt_opts[@]}" update -qq
+            sudo timeout 180s apt-get "${apt_opts[@]}" install -y --no-install-recommends qemu-system-x86 qemu-utils busybox-static cpio zstd
+          fi
+          for cmd in qemu-system-x86_64 qemu-io busybox cpio zstd mkfs.ext4 dmsetup; do command -v "$cmd"; done
+          dpkg-query -W qemu-system-x86 qemu-utils busybox-static cpio zstd
+      - name: Run paired Low-End attribution
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/p01-evidence"
+          rustc +1.96.1 -vV > "$RUNNER_TEMP/p01-evidence/rustc.txt"
+          uname -a > "$RUNNER_TEMP/p01-evidence/host.txt"
+          sha256sum "$VL_LAB_KERNEL" "$VL_LAB_BINARY" > "$RUNNER_TEMP/p01-evidence/hashes.txt"
+          "$VL_LAB_BINARY" --test-threads=1 2>&1 | tee "$RUNNER_TEMP/p01-evidence/native.txt"
+          python -B lab/run_qemu.py --wave 03 --profiles --resource low --paired 2>&1 | tee "$RUNNER_TEMP/p01-evidence/paired.txt"
+          python - <<'PY'
+          import json, os, pathlib
+          p = pathlib.Path(os.environ["RUNNER_TEMP"])/"p01-evidence"
+          lines = (p/"paired.txt").read_text().splitlines()
+          records = [json.loads(x.split(" ",1)[1]) for x in lines if x.startswith("VL_PAIRED_RECORD ")]
+          keys = [(x["profile"], x["variant"], x["repeat"]) for x in records]
+          expected = {(p,v,r) for p in "AST" for v in ("fresh","keeper") for r in (1,2,3)}
+          assert len(keys)==18 and set(keys)==expected
+          assert lines.count("VL_WAVE03_PAIRED_PASS low 18/18")==1
+          assert all(len(x["samples_us"])==24 and len(x["begin_sql_commit_us"])==24 and len(x["warmup_us"])==4 for x in records)
+          (p/"paired.json").write_text(json.dumps({"revision":"e041c2ef8c2aa2d621c1bcbef20c32f42601ecc7","reference":"c9a16a03d26fddfc43736dc021069a18f5ff82cd","records":records},indent=2))
+          PY
+      - name: Preserve qualification evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: persistence-p01-low
+          path: ${{ runner.temp }}/p01-evidence/
+          retention-days: 7
+          if-no-files-found: warn

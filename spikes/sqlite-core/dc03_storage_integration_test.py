@@ -526,4 +526,84 @@ with InstallationOwner(root):
     def test_mixed_delete(self): self.exercise_load('delete')
 
 
+class GCIntegration(unittest.TestCase):
+    make=StorageIntegration.make
+
+    def exercise(self,journal):
+        from storage_gc_audit import audit_offline, Pin
+        from pack_lifecycle import Packs
+        import io
+        initial=self.make(journal)
+        result=migrate_owned(initial,runner,'A',policy=POLICY,sql_growth=GROWTH,
+                             backup_growth=8*MIB,app_version='st10')
+        installation=Installation(initial.root,initial.relative_db,initial.application_id,result['to'],journal)
+        root=installation.root
+        def h(data): return hashlib.sha256(data).hexdigest()
+        def raw(pack,version,sequence,data,dependencies=()):
+            return json.dumps(dict(v=1,pack=pack,version=version,platform='win-x64',sequence=sequence,
+                assets=[dict(sha256=h(data),size=len(data),media_type='application/octet-stream',
+                             purpose='fixture')],dependencies=list(dependencies)),separators=(',',':')).encode()
+        with InstallationOwner(root):
+            cas=LocalCAS(root/'cas')
+            with closing(sqlite3.connect(installation.path(),autocommit=True)) as db:
+                db.execute('PRAGMA foreign_keys=ON')
+                db.execute('PRAGMA recursive_triggers=ON')
+                packs=Packs(db,cas,'win-x64',lambda raw:True)
+                dep=raw('dependency','1',1,b'dep')
+                prev=raw('lesson','1',1,b'old',[h(dep)])
+                active=raw('lesson','2',2,b'new',[h(dep)])
+                verified=raw('other','1',1,b'verified')
+                for data in (b'dep',b'old',b'new',b'verified',b'orphan',b'registered'):
+                    cas.put(io.BytesIO(data),h(data),len(data))
+                depid=packs.stage(dep,1)
+                previd=packs.stage(prev,1)
+                packs.activate(previd,2)
+                activeid=packs.stage(active,3)
+                packs.activate(activeid,4)
+                verifiedid=packs.stage(verified,5)
+                db.execute('INSERT INTO asset_objects VALUES(?,?,?)',(bytes.fromhex(h(b'registered')),10,1))
+                # Current immutability guarantees must remain enabled.
+                with self.assertRaises(sqlite3.IntegrityError):
+                    db.execute('DELETE FROM asset_objects WHERE sha256=?',(bytes.fromhex(h(b'registered')),))
+                db.execute('INSERT INTO content_references VALUES(?,?,?,?,?,?,?,?,?,?)',
+                    (b'R'*16,None,'missing','1',b'P'*32,'experiment','1','variant','rubric',b'M'*32))
+        report=audit_offline(installation,external_pins=(Pin('backup',previd),Pin('replay',depid)))
+        self.assertEqual(report['roots']['active'],[activeid.hex()])
+        self.assertEqual(report['roots']['previous'],[previd.hex()])
+        self.assertEqual(report['roots']['backup'],[previd.hex()])
+        self.assertEqual(report['roots']['replay'],[depid.hex()])
+        self.assertEqual(set(report['reachable_releases']),{r.hex() for r in (depid,previd,activeid,verifiedid)})
+        self.assertEqual(set(report['reachable_assets']),{h(v) for v in (b'dep',b'old',b'new',b'verified')})
+        self.assertEqual(report['registered_not_reached'],[h(b'registered')])
+        self.assertEqual(report['unregistered_observed'],[h(b'orphan')])
+        self.assertIn('unresolved-content-reference',report['blockers'])
+        self.assertFalse(report['complete'])
+        self.assertFalse(report['delete_authorized'])
+        self.assertFalse(report['quota_release_authorized'])
+        self.assertEqual(report,audit_offline(installation,external_pins=(Pin('replay',depid),Pin('backup',previd))))
+        pool=RuntimeConnections(ReferenceFactory(installation),**LIMITS)
+        try:
+            with self.assertRaises(Busy):
+                audit_offline(installation)
+        finally:
+            self.assertTrue(pool.close(10))
+        with InstallationOwner(root):
+            # Synthetic damage only: a missing file and a size discrepancy.
+            cas.path(h(b'registered')).unlink()
+            cas.path(h(b'orphan')).write_bytes(b'orphan unchanged identity')
+            cas.path(h(b'new')).write_bytes(b'wrong size')
+        damaged=audit_offline(installation)
+        self.assertEqual(damaged['missing'],[h(b'registered')])
+        self.assertEqual(damaged['size_mismatch'],[h(b'new')])
+        self.assertFalse(damaged['delete_authorized'])
+        self.assertTrue(cas.path(h(b'orphan')).exists())
+        with closing(sqlite3.connect(installation.path())) as db:
+            self.assertEqual(db.execute('PRAGMA integrity_check').fetchone(),('ok',))
+            self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(),[])
+        print('VL_ST10_DRY_RUN_PASS',journal,'delete_authorized=false','quota_release_authorized=false',flush=True)
+
+    def test_gc_wal(self): self.exercise('wal')
+    def test_gc_delete(self): self.exercise('delete')
+
+
 if __name__=='__main__': unittest.main()

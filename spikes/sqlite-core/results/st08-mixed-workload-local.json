@@ -1,0 +1,98 @@
+{
+  "schema": "vl-st08-mixed-workload-summary/1",
+  "scope": "local scheduled lab, not target qualification",
+  "source_base": "3784fb594bf8230c1c233b8137547fa9d83c4600",
+  "python": "3.13.5",
+  "sqlite": "3.46.1",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "bench_blob": "500b1b7a1fa35158fceaa2e4b0fb0f1791818135",
+  "test_blob": "506e210333f893b0f340e36bc44b56fb836292a1",
+  "source_blobs": {
+    "pack_lifecycle": "f61514c79e7f2e1755b5374c9c7c9c961ec86717",
+    "local_cas": "cfb8386d5fd17a75ae879774bf32add6e82500f8",
+    "pack_catalogue": "16c733f93326c3f6959a22f933189469c0bc82b6",
+    "calibration": "3f66f9793d8cbf830f0a2743e933dd2aa56218e0",
+    "sql_013": "e1a12d44fe1adbee969b65b1233b7af014ce8777",
+    "sql_014": "d0d4cdc155171237cb137c00e44e98117d3d00c7"
+  },
+  "cases": 18,
+  "saves_verified": 720,
+  "additional_staged_packs": 72,
+  "catalogue_reads": 480,
+  "integrity_ok": 18,
+  "foreign_keys_ok": 18,
+  "regression_tests_passed": 2,
+  "raw_report_sha256": "143e9cd017b154f3affa28bcae20a3823c282589ffa50c02afc67389b509c3a1",
+  "by_mode": {
+    "save-only": {
+      "saves": {
+        "n": 240,
+        "median_ns": 544818,
+        "p95_observed_ns": 1100924,
+        "max_ns": 2789603
+      },
+      "peak_wal_bytes": 70072,
+      "scheduled_checkpoint_complete": 42,
+      "scheduled_checkpoints": 42
+    },
+    "mixed-short": {
+      "saves": {
+        "n": 240,
+        "median_ns": 5287842,
+        "p95_observed_ns": 11005621,
+        "max_ns": 14539363
+      },
+      "pack": {
+        "n": 36,
+        "median_ns": 8611668.5,
+        "max_ns": 15047693
+      },
+      "reads": {
+        "n": 240,
+        "median_ns": 356919,
+        "max_ns": 4740011
+      },
+      "peak_wal_bytes": 449112,
+      "scheduled_checkpoint_complete": 40,
+      "scheduled_checkpoints": 42
+    },
+    "mixed-pinned": {
+      "saves": {
+        "n": 240,
+        "median_ns": 5588419,
+        "p95_observed_ns": 12239867,
+        "max_ns": 14977918
+      },
+      "pack": {
+        "n": 36,
+        "median_ns": 9159226.5,
+        "max_ns": 15167417
+      },
+      "reads": {
+        "n": 240,
+        "median_ns": 312555,
+        "max_ns": 2342883
+      },
+      "peak_wal_bytes": 1474992,
+      "scheduled_checkpoint_complete": 0,
+      "scheduled_checkpoints": 42,
+      "final_before_debt_frames": [
+        715,
+        704,
+        711,
+        355,
+        358,
+        353
+      ],
+      "final_after_debt_frames": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "limitations": "Real Packs.stage and CAS verification; one shared asset pre-staged, exact fixture trust hashes, no ZIP/TUF or production saves, synthetic 4 KiB rows. Local exchange_spike dependency reduced to original decode/transaction and supporting symbols; 001 reduced to exact content_releases DDL. Page sizes 1024/4096, 3 repeats, fixed order, no CI/Windows/hardware qualification, sampled logical file size. Empirical nearest-rank p95 pooled, not SLA/confidence interval. Raw report not committed; reproducible with bench."
+}

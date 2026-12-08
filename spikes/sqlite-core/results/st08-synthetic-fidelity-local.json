@@ -1,0 +1,91 @@
+{
+  "schema": "vl-st08-synthetic-fidelity/1",
+  "scope": "synthetic uniform quantization, not actual codec results or E5 acceptance",
+  "python": "3.13.5",
+  "source_base": "16b91234422a9454b33660fc54f0c8313c21f99d",
+  "tolerance": {
+    "distance_m": 0.000005,
+    "position_m": 0.000005,
+    "relative_area": 0.05
+  },
+  "quantization": [
+    {
+      "accepted": false,
+      "bits": 8,
+      "collapsed_triangles": 1,
+      "max_distance_error_m": 0.00010000000000010001,
+      "max_position_m": 0.002765905740192441,
+      "max_relative_area_error": 1,
+      "orientation": false,
+      "topology": true
+    },
+    {
+      "accepted": false,
+      "bits": 12,
+      "collapsed_triangles": 1,
+      "max_distance_error_m": 0.00010000000000010001,
+      "max_position_m": 0.00016575547409282447,
+      "max_relative_area_error": 1,
+      "orientation": false,
+      "topology": true
+    },
+    {
+      "accepted": false,
+      "bits": 14,
+      "collapsed_triangles": 0,
+      "max_distance_error_m": 0.00003896111823242787,
+      "max_position_m": 0.000036776129840551134,
+      "max_relative_area_error": 0.6274254912555458,
+      "orientation": true,
+      "topology": true
+    },
+    {
+      "accepted": false,
+      "bits": 16,
+      "collapsed_triangles": 0,
+      "max_distance_error_m": 0.000008445868619810781,
+      "max_position_m": 0.000008828742986889736,
+      "max_relative_area_error": 0.022081453176661568,
+      "orientation": true,
+      "topology": true
+    },
+    {
+      "accepted": true,
+      "bits": 20,
+      "collapsed_triangles": 0,
+      "max_distance_error_m": 8.177765061789799e-7,
+      "max_position_m": 4.997208702343526e-7,
+      "max_relative_area_error": 0.006829891343694267,
+      "orientation": true,
+      "topology": true
+    },
+    {
+      "accepted": true,
+      "bits": 24,
+      "collapsed_triangles": 0,
+      "max_distance_error_m": 4.3004753758069114e-8,
+      "max_position_m": 3.393099623731309e-8,
+      "max_relative_area_error": 0.00026411998042816226,
+      "orientation": true,
+      "topology": true
+    }
+  ],
+  "deflate": {
+    "source_bytes": 32768,
+    "compressed_bytes": 13689,
+    "exact": true,
+    "sha256": "3cebde9b5bb0b801b37b87b1ff61b7af281c87570fb45f1a79966a2fd2412c42"
+  },
+  "zstd": {
+    "cli_version": "1.5.7",
+    "level": 3,
+    "source_bytes": 32768,
+    "compressed_bytes": 12197,
+    "exact": true,
+    "sha256": "3cebde9b5bb0b801b37b87b1ff61b7af281c87570fb45f1a79966a2fd2412c42"
+  },
+  "tests_passed": 6,
+  "code_blob": "343464e7fb7c14800e63fd11da47095aef6ce67c",
+  "test_blob": "e089623b54d9524c572970c5843fcd93d08fe48f",
+  "raw_python_report_sha256": "c6369034e70412d0fa3a03136496c6fa46b83bfb0761780c32c89817d86a525f"
+}

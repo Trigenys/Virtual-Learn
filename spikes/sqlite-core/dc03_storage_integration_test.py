@@ -1,0 +1,226 @@
+"""Explicit composed-checkout gate (ST-08 + DC-03 #85 + DB-06 #100).
+
+Not auto-discovered on any one uncomposed branch. Run with the selected
+reference modules on PYTHONPATH after reviewing the dependency composition.
+"""
+from contextlib import closing
+from pathlib import Path
+import sqlite3
+import hashlib
+import errno
+import os
+import subprocess
+import json
+import zipfile
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import migration_runner as runner
+from dc02_connection_factory import Installation, ReferenceFactory
+from dc03_connections import Busy
+from dc03_owner import InstallationOwner, MARKER
+from dc03_runtime import RuntimeConnections
+from dc03_test_fixtures import prepare_private_fixture
+from local_cas import StorageError, LocalCAS
+from storage_dc03_bridge import submit_sql, migrate_owned, PackWriter
+from storage_admission import ZipQuota, PackWriteAdmission
+from pack_archive import ArchiveIdentity
+from trusted_pack_session import TrustedPacks
+from dc02_connection_factory import authorize
+from storage_quota import Bytes, Quota
+
+MIB=1024**2
+CAPS=Bytes(**{n:64*MIB for n in vars(Bytes())})
+POLICY=Quota(CAPS,128*MIB,4096)
+GROWTH=Bytes(db=MIB,wal=MIB,journal=MIB)
+LIMITS=dict(reserve_bytes=4096,wal_notice_bytes=1,max_queue_age=5,
+            checkpoint_interval=1,reader_budget=5,max_jobs=4,max_bytes=65536,max_readers=1)
+
+
+def disposable_fault_volume():
+    """Only the dedicated, disposable CI tmpfs may host real saturation."""
+    value=os.environ.get('VL_ST08_FAULT_VOLUME')
+    if value is None:
+        return None
+    if os.environ.get('GITHUB_ACTIONS')!='true' or os.name!='posix':
+        raise RuntimeError('fault volume requires dedicated Linux CI')
+    p=Path(value).resolve(strict=True)
+    base=Path(os.environ['RUNNER_TEMP']).resolve(strict=True)
+    if p.parent!=base or p.name!='vl-st08-fault' or not p.is_mount():
+        raise RuntimeError('invalid dedicated fault mount')
+    fs=subprocess.check_output(['findmnt','-n','-o','FSTYPE','--mountpoint',str(p)],text=True).strip()
+    st=os.statvfs(p)
+    if fs!='tmpfs' or not 0<st.f_blocks*st.f_frsize<=96*MIB or p.stat().st_uid!=os.getuid():
+        raise RuntimeError('fault mount not private and bounded')
+    return p
+
+
+class StorageIntegration(unittest.TestCase):
+    def make(self,journal):
+        t=tempfile.TemporaryDirectory(dir=disposable_fault_volume())
+        self.addCleanup(t.cleanup)
+        root=Path(t.name).resolve()
+        prepare_private_fixture(root)
+        marker=root/MARKER
+        marker.write_bytes(b'0')
+        marker.chmod(0o600)
+        path=root/'candidate.sqlite'
+        with InstallationOwner(root):
+            runner.migrate(path,'A',app_version='st08',target=1,journal_mode=journal)
+            with closing(sqlite3.connect(path,autocommit=True)) as db:
+                db.execute('CREATE TABLE quota_fixture(v TEXT)')
+                db.execute("INSERT INTO quota_fixture VALUES ('committed')")
+        return Installation(root,Path(path.name),runner.APPLICATION_ID['A'],1,journal)
+
+    def exercise(self,journal):
+        installation=self.make(journal)
+        pool=RuntimeConnections(ReferenceFactory(installation),**LIMITS)
+        tiny=Quota(CAPS,1,4096)
+        def insert(db):
+            return db.execute("INSERT INTO quota_fixture VALUES ('new')").rowcount
+        try:
+            with self.assertRaisesRegex(StorageError,'global quota'):
+                submit_sql(pool,lambda db:self.fail('refused callback ran'),size=1,policy=tiny,growth=GROWTH).result(10)
+            with patch('storage_dc03_bridge._preflight',side_effect=[None,StorageError('injected reserve loss')]):
+                with self.assertRaisesRegex(StorageError,'reserve loss'):
+                    submit_sql(pool,insert,size=1,policy=POLICY,growth=GROWTH).result(10)
+            self.assertEqual(pool.read(lambda db:db.execute('SELECT v FROM quota_fixture').fetchall()),[('committed',)])
+            self.assertEqual(submit_sql(pool,insert,size=1,policy=POLICY,growth=GROWTH).result(10),1)
+            with self.assertRaises(Busy):
+                migrate_owned(installation,runner,'A',policy=POLICY,sql_growth=GROWTH,backup_growth=8*MIB,app_version='st08')
+        finally:
+            self.assertTrue(pool.close(10))
+        with self.assertRaisesRegex(StorageError,'global quota'):
+            migrate_owned(installation,runner,'A',policy=tiny,sql_growth=GROWTH,backup_growth=8*MIB,app_version='st08')
+        self.assertFalse((installation.root/'backups').exists())
+        result=migrate_owned(installation,runner,'A',policy=POLICY,sql_growth=GROWTH,backup_growth=8*MIB,app_version='st08')
+        self.assertEqual(result['from'],1)
+        self.assertEqual(result['to'],runner.steps('A')[-1].version)
+        self.assertTrue(Path(result['backup']).is_file())
+        with closing(sqlite3.connect(installation.path())) as db:
+            self.assertEqual(db.execute('SELECT v FROM quota_fixture ORDER BY rowid').fetchall(),[('committed',),('new',)])
+            self.assertEqual(db.execute('PRAGMA integrity_check').fetchone(),('ok',))
+            self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(),[])
+
+    def test_wal(self): self.exercise('wal')
+    def test_delete(self): self.exercise('delete')
+
+
+class PackIntegration(unittest.TestCase):
+    make=StorageIntegration.make
+    # A fixture authority for composition only. Real signed TUF is covered
+    # separately by the existing ST-06 suite; this is not a new trust adapter.
+    def exercise_pack(self,journal):
+        initial=self.make(journal)
+        result=migrate_owned(initial,runner,'A',policy=POLICY,sql_growth=GROWTH,
+                             backup_growth=8*MIB,app_version='st08')
+        installation=Installation(initial.root,initial.relative_db,initial.application_id,result['to'],journal)
+        root=installation.root
+        data=b'pack-fixture'
+        digest=hashlib.sha256(data).hexdigest()
+        raw=json.dumps(dict(v=1,pack='st08-fixture',version='1',platform='win-x64',sequence=1,
+            assets=[dict(sha256=digest,size=len(data),media_type='application/octet-stream',purpose='fixture')],
+            dependencies=[]),separators=(',',':')).encode()
+        archive=root/'candidate.zip'
+        with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_STORED) as z:
+            for name,content in [('manifest.json',raw),('assets/'+digest,data)]:
+                z.writestr(zipfile.ZipInfo(name,date_time=(2020,1,1,0,0,0)),content)
+        identity=ArchiveIdentity(hashlib.sha256(archive.read_bytes()).hexdigest(),archive.stat().st_size)
+        class FixtureTrust:
+            cache=root/'trust'
+            def authorize(self,metadata,raws,*,artifact=None):
+                if metadata!={'fixture':b'approved'} or raws!=[raw]:
+                    raise StorageError('fixture authorization refused')
+                if artifact is not None and artifact!=dict(manifest=hashlib.sha256(raw).hexdigest(),
+                    format='zip32',sha256=identity.sha256,size=identity.size):
+                    raise StorageError('fixture artifact refused')
+                return frozenset([hashlib.sha256(raw).hexdigest()])
+        trust=FixtureTrust()
+        with InstallationOwner(root):
+            LocalCAS(root/'cas')
+            trust.cache.mkdir()
+        pool=RuntimeConnections(ReferenceFactory(installation),**LIMITS)
+        quota=ZipQuota(POLICY,GROWTH)
+        meta={'fixture':b'approved'}
+        try:
+            writer=PackWriter(pool,quota=quota,trust=trust,platform='win-x64')
+            def count():
+                return pool.read(lambda db:db.execute('SELECT count(*) FROM installed_packs').fetchone()[0])
+            self.assertEqual(writer.put_asset(data,digest,size=len(data)).result(15).read_bytes(),data)
+            with self.assertRaises(StorageError):
+                writer.stage(raw,{},1,size=4096).result(15)
+            self.assertEqual(count(),0)
+            with patch.object(PackWriteAdmission,'before_commit',side_effect=StorageError('injected commit refusal')):
+                with self.assertRaisesRegex(StorageError,'injected commit refusal'):
+                    writer.stage(raw,meta,1,size=4096).result(15)
+            self.assertEqual(count(),0)
+            release=writer.stage(raw,meta,1,size=4096).result(15)
+            self.assertEqual(count(),1)
+            self.assertEqual(writer.import_bound_archive(archive,raw,meta,1,identity,size=4096).result(15),release)
+            with patch.object(PackWriteAdmission,'before_commit',side_effect=StorageError('injected activation refusal')):
+                with self.assertRaisesRegex(StorageError,'injected activation refusal'):
+                    writer.activate(release,meta,2,size=4096).result(15)
+            self.assertEqual(pool.read(lambda db:db.execute('SELECT state FROM installed_packs').fetchone()),('verified',))
+            writer.activate(release,meta,2,size=4096).result(15)
+            self.assertEqual(pool.read(lambda db:db.execute('SELECT state FROM installed_packs').fetchone()),('active',))
+            def authorizer_probe(db):
+                TrustedPacks(db,LocalCAS(root/'cas'),'win-x64',trust,storage_quota=quota,
+                             admitted_db_file=installation.path(),base_authorizer=authorize)
+                with self.assertRaises(sqlite3.DatabaseError):
+                    db.execute('PRAGMA foreign_keys=OFF')
+                with self.assertRaises(sqlite3.DatabaseError):
+                    db.execute('DELETE FROM installed_packs')
+                return db.execute('PRAGMA foreign_keys').fetchone()
+            self.assertEqual(pool.submit(authorizer_probe,size=1).result(15),(1,))
+            with self.assertRaises(Busy):
+                migrate_owned(installation,runner,'A',policy=POLICY,sql_growth=GROWTH,backup_growth=8*MIB,app_version='st08')
+            self.assertFalse(list((root/'cas'/'staging').iterdir()))
+            volume=disposable_fault_volume()
+            if volume is not None:
+                # A competing allocation AFTER the real budget check simulates
+                # loss of free capacity, without replacing the OS write error.
+                payload=b'fault-recovery-fixture'*1024
+                h=hashlib.sha256(payload).hexdigest()
+                filler=volume/'bounded-filler'
+                original=PackWriteAdmission.free
+                calls=[]
+                def consume_after_check(admission,n=0,*,sql=False):
+                    original(admission,n,sql=sql)
+                    calls.append(n)
+                    if len(calls)==2:
+                        st=os.statvfs(volume)
+                        remaining=st.f_bavail*st.f_frsize
+                        self.assertGreater(remaining,0)
+                        self.assertLessEqual(remaining,96*MIB)
+                        with filler.open('xb') as fd:
+                            os.posix_fallocate(fd.fileno(),0,remaining)
+                            fd.flush()
+                            os.fsync(fd.fileno())
+                        self.assertEqual(os.statvfs(volume).f_bavail,0)
+                try:
+                    with patch.object(PackWriteAdmission,'free',consume_after_check):
+                        with self.assertRaises(OSError) as exc:
+                            writer.put_asset(payload,h,size=len(payload)).result(15)
+                        self.assertEqual(exc.exception.errno,errno.ENOSPC)
+                        self.assertEqual(len(calls),2)
+                finally:
+                    filler.unlink(missing_ok=True)
+                self.assertFalse(list((root/'cas'/'staging').iterdir()))
+                self.assertFalse((root/'cas'/'objects'/h[:2]/h).exists())
+                self.assertEqual(pool.read(lambda db:db.execute('SELECT state FROM installed_packs').fetchone()),('active',))
+                self.assertEqual((root/'cas'/'objects'/digest[:2]/digest).read_bytes(),data)
+                self.assertEqual(writer.put_asset(payload,h,size=len(payload)).result(15).read_bytes(),payload)
+                print('VL_ST08_REAL_ENOSPC_PASS',journal,'errno=28','cleanup=ok','recovery=ok',flush=True)
+        finally:
+            self.assertTrue(pool.close(15))
+        with closing(sqlite3.connect(installation.path())) as db:
+            self.assertEqual(db.execute('SELECT state FROM installed_packs').fetchone(),('active',))
+            self.assertEqual(db.execute('PRAGMA integrity_check').fetchone(),('ok',))
+            self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(),[])
+
+    def test_pack_wal(self): self.exercise_pack('wal')
+    def test_pack_delete(self): self.exercise_pack('delete')
+
+
+if __name__=='__main__': unittest.main()

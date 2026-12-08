@@ -1,0 +1,254 @@
+{
+  "codec_report": {
+    "arch": "x64",
+    "blobs": {
+      "meshopt_decoder.js": "07b368e15040827ddb009ff92001b3450f424a65",
+      "meshopt_encoder.js": "e080185184a43b97040e06cd985f946c57c4370c"
+    },
+    "cases": [
+      {
+        "deflate_bytes": 52,
+        "index_count": 6,
+        "name": "fine",
+        "raw_bytes": 96,
+        "raw_sha256": "c2ff868919e8194874e326de384618d52e8b2a377b9125cb468b900124f0d727",
+        "samples": [
+          {
+            "decode_ns": 6300,
+            "encode_ns": 18200,
+            "encoded_sha256": "2cfe4804baee80ee121945e4546365cf83e6bb79383b03d3d556af51e29f09d1",
+            "index_bytes": 19,
+            "meshopt_deflate_bytes": 78,
+            "vertex_bytes": 92
+          },
+          {
+            "decode_ns": 7500,
+            "encode_ns": 22300,
+            "encoded_sha256": "2cfe4804baee80ee121945e4546365cf83e6bb79383b03d3d556af51e29f09d1",
+            "index_bytes": 19,
+            "meshopt_deflate_bytes": 78,
+            "vertex_bytes": 92
+          },
+          {
+            "decode_ns": 11200,
+            "encode_ns": 37700,
+            "encoded_sha256": "2cfe4804baee80ee121945e4546365cf83e6bb79383b03d3d556af51e29f09d1",
+            "index_bytes": 19,
+            "meshopt_deflate_bytes": 78,
+            "vertex_bytes": 92
+          },
+          {
+            "decode_ns": 4700,
+            "encode_ns": 14700,
+            "encoded_sha256": "2cfe4804baee80ee121945e4546365cf83e6bb79383b03d3d556af51e29f09d1",
+            "index_bytes": 19,
+            "meshopt_deflate_bytes": 78,
+            "vertex_bytes": 92
+          },
+          {
+            "decode_ns": 3900,
+            "encode_ns": 10900,
+            "encoded_sha256": "2cfe4804baee80ee121945e4546365cf83e6bb79383b03d3d556af51e29f09d1",
+            "index_bytes": 19,
+            "meshopt_deflate_bytes": 78,
+            "vertex_bytes": 92
+          },
+          {
+            "decode_ns": 3400,
+            "encode_ns": 10200,
+            "encoded_sha256": "2cfe4804baee80ee121945e4546365cf83e6bb79383b03d3d556af51e29f09d1",
+            "index_bytes": 19,
+            "meshopt_deflate_bytes": 78,
+            "vertex_bytes": 92
+          },
+          {
+            "decode_ns": 4300,
+            "encode_ns": 12500,
+            "encoded_sha256": "2cfe4804baee80ee121945e4546365cf83e6bb79383b03d3d556af51e29f09d1",
+            "index_bytes": 19,
+            "meshopt_deflate_bytes": 78,
+            "vertex_bytes": 92
+          },
+          {
+            "decode_ns": 6100,
+            "encode_ns": 14600,
+            "encoded_sha256": "2cfe4804baee80ee121945e4546365cf83e6bb79383b03d3d556af51e29f09d1",
+            "index_bytes": 19,
+            "meshopt_deflate_bytes": 78,
+            "vertex_bytes": 92
+          },
+          {
+            "decode_ns": 4700,
+            "encode_ns": 10400,
+            "encoded_sha256": "2cfe4804baee80ee121945e4546365cf83e6bb79383b03d3d556af51e29f09d1",
+            "index_bytes": 19,
+            "meshopt_deflate_bytes": 78,
+            "vertex_bytes": 92
+          },
+          {
+            "decode_ns": 3600,
+            "encode_ns": 10400,
+            "encoded_sha256": "2cfe4804baee80ee121945e4546365cf83e6bb79383b03d3d556af51e29f09d1",
+            "index_bytes": 19,
+            "meshopt_deflate_bytes": 78,
+            "vertex_bytes": 92
+          },
+          {
+            "decode_ns": 3500,
+            "encode_ns": 11400,
+            "encoded_sha256": "2cfe4804baee80ee121945e4546365cf83e6bb79383b03d3d556af51e29f09d1",
+            "index_bytes": 19,
+            "meshopt_deflate_bytes": 78,
+            "vertex_bytes": 92
+          },
+          {
+            "decode_ns": 3100,
+            "encode_ns": 10400,
+            "encoded_sha256": "2cfe4804baee80ee121945e4546365cf83e6bb79383b03d3d556af51e29f09d1",
+            "index_bytes": 19,
+            "meshopt_deflate_bytes": 78,
+            "vertex_bytes": 92
+          }
+        ],
+        "vertex_count": 6
+      },
+      {
+        "deflate_bytes": 35141,
+        "index_count": 23814,
+        "name": "grid",
+        "raw_bytes": 144408,
+        "raw_sha256": "062b19e235a4d43bea0cd4e454d8f9c58923db8a4521bcfc74870816b80837dd",
+        "samples": [
+          {
+            "decode_ns": 95200,
+            "encode_ns": 538000,
+            "encoded_sha256": "cdd42ebca4c3b435938231c5a104379579ecc9562a9a35524a138b169ac81f2d",
+            "index_bytes": 8082,
+            "meshopt_deflate_bytes": 633,
+            "vertex_bytes": 19735
+          },
+          {
+            "decode_ns": 67300,
+            "encode_ns": 541000,
+            "encoded_sha256": "cdd42ebca4c3b435938231c5a104379579ecc9562a9a35524a138b169ac81f2d",
+            "index_bytes": 8082,
+            "meshopt_deflate_bytes": 633,
+            "vertex_bytes": 19735
+          },
+          {
+            "decode_ns": 70000,
+            "encode_ns": 354800,
+            "encoded_sha256": "cdd42ebca4c3b435938231c5a104379579ecc9562a9a35524a138b169ac81f2d",
+            "index_bytes": 8082,
+            "meshopt_deflate_bytes": 633,
+            "vertex_bytes": 19735
+          },
+          {
+            "decode_ns": 83400,
+            "encode_ns": 391000,
+            "encoded_sha256": "cdd42ebca4c3b435938231c5a104379579ecc9562a9a35524a138b169ac81f2d",
+            "index_bytes": 8082,
+            "meshopt_deflate_bytes": 633,
+            "vertex_bytes": 19735
+          },
+          {
+            "decode_ns": 69000,
+            "encode_ns": 383500,
+            "encoded_sha256": "cdd42ebca4c3b435938231c5a104379579ecc9562a9a35524a138b169ac81f2d",
+            "index_bytes": 8082,
+            "meshopt_deflate_bytes": 633,
+            "vertex_bytes": 19735
+          },
+          {
+            "decode_ns": 55800,
+            "encode_ns": 303100,
+            "encoded_sha256": "cdd42ebca4c3b435938231c5a104379579ecc9562a9a35524a138b169ac81f2d",
+            "index_bytes": 8082,
+            "meshopt_deflate_bytes": 633,
+            "vertex_bytes": 19735
+          },
+          {
+            "decode_ns": 53300,
+            "encode_ns": 287600,
+            "encoded_sha256": "cdd42ebca4c3b435938231c5a104379579ecc9562a9a35524a138b169ac81f2d",
+            "index_bytes": 8082,
+            "meshopt_deflate_bytes": 633,
+            "vertex_bytes": 19735
+          },
+          {
+            "decode_ns": 56600,
+            "encode_ns": 308400,
+            "encoded_sha256": "cdd42ebca4c3b435938231c5a104379579ecc9562a9a35524a138b169ac81f2d",
+            "index_bytes": 8082,
+            "meshopt_deflate_bytes": 633,
+            "vertex_bytes": 19735
+          },
+          {
+            "decode_ns": 70800,
+            "encode_ns": 356500,
+            "encoded_sha256": "cdd42ebca4c3b435938231c5a104379579ecc9562a9a35524a138b169ac81f2d",
+            "index_bytes": 8082,
+            "meshopt_deflate_bytes": 633,
+            "vertex_bytes": 19735
+          },
+          {
+            "decode_ns": 67200,
+            "encode_ns": 372500,
+            "encoded_sha256": "cdd42ebca4c3b435938231c5a104379579ecc9562a9a35524a138b169ac81f2d",
+            "index_bytes": 8082,
+            "meshopt_deflate_bytes": 633,
+            "vertex_bytes": 19735
+          },
+          {
+            "decode_ns": 56000,
+            "encode_ns": 314100,
+            "encoded_sha256": "cdd42ebca4c3b435938231c5a104379579ecc9562a9a35524a138b169ac81f2d",
+            "index_bytes": 8082,
+            "meshopt_deflate_bytes": 633,
+            "vertex_bytes": 19735
+          },
+          {
+            "decode_ns": 55900,
+            "encode_ns": 307500,
+            "encoded_sha256": "cdd42ebca4c3b435938231c5a104379579ecc9562a9a35524a138b169ac81f2d",
+            "index_bytes": 8082,
+            "meshopt_deflate_bytes": 633,
+            "vertex_bytes": 19735
+          }
+        ],
+        "vertex_count": 4096
+      }
+    ],
+    "node": "v24.21.0",
+    "platform": "win32",
+    "schema": "vl-st08-meshopt-lab/1",
+    "scope": "codec buffers only, not GLB or scientific acceptance",
+    "upstream": "6daea4695c48338363b08022d2fb15deaef6ac09"
+  },
+  "codec_status": "EXECUTED",
+  "harness_blob": "580aa40151abebc92192609ec9c91d0a31a80ce5",
+  "schema": "vl-st08-portable-handoff/1",
+  "self_test": {
+    "fixtures": [
+      {
+        "deflate_bytes": 52,
+        "name": "fine",
+        "raw_bytes": 96,
+        "raw_sha256": "c2ff868919e8194874e326de384618d52e8b2a377b9125cb468b900124f0d727"
+      },
+      {
+        "deflate_bytes": 35141,
+        "name": "grid",
+        "raw_bytes": 144408,
+        "raw_sha256": "062b19e235a4d43bea0cd4e454d8f9c58923db8a4521bcfc74870816b80837dd"
+      }
+    ],
+    "scope": "self-test only; meshopt not executed"
+  },
+  "source_sha256": {
+    "LICENSE.md": "e4a26033e3551fb2722888949fbb41e77aee628e8e8f04dcffeee301aa7e5634",
+    "js/meshopt_decoder.js": "05e1d7b12b8fe408b07690d701328671d026c4ace808684c942f398b1f0801d5",
+    "js/meshopt_encoder.js": "1e5a64c0bf1fe0218e8ff80f5c800e34fa31db02cc260229c81125d88d957590"
+  },
+  "upstream": "6daea4695c48338363b08022d2fb15deaef6ac09"
+}

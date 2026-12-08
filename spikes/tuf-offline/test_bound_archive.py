@@ -19,6 +19,8 @@ CORE=HERE.parent/'sqlite-core'
 sys.path.insert(0,str(CORE))
 from local_cas import LocalCAS,StorageError
 from pack_archive import ArchiveIdentity
+from storage_quota import Bytes, Quota
+from storage_admission import ZipQuota, PackWriteAdmission
 from tholos_candidate import TholosLabBridge
 from trusted_pack_session import TrustSession,TrustedPacks
 from continuity_session import ContinuityTrustSession
@@ -74,12 +76,12 @@ def exercise(root,trust,f):
         for script in (match.group(),*((CORE/n).read_text() for n in ('013_asset_registry.sql','014_pack_lifecycle.sql'))): db.executescript(script)
         cas=LocalCAS(root/'cas')
         packs=TrustedPacks(db,cas,'win-x64',trust)
-        def attempt(meta,identity):
+        def attempt(meta,identity,quota=None):
             with path.open('rb') as source:
                 if tholos:
                     return packs.import_tholos_lab(source,raw,meta,1,identity,
                         TholosLabBridge(Path(os.environ['VL_THOLOS_BRIDGE'])))
-                return packs.import_bound_archive(source,raw,meta,1,identity)
+                return packs.import_bound_archive(source,raw,meta,1,identity,quota=quota)
         def empty():
             assert db.execute('SELECT count(*) FROM installed_packs').fetchone()==(0,)
             assert not list(cas.staging.iterdir()) and not list(cas.objects.rglob(sha(b'asset')))
@@ -101,6 +103,21 @@ def exercise(root,trust,f):
             parser.assert_not_called()
         empty()
         path.write_bytes(archive)
+        quota=None
+        if not tholos:
+            mib=1024*1024
+            caps=Bytes(db=64*mib,wal=64*mib,journal=64*mib,cas=64*mib,
+                       staging=64*mib,cache=64*mib,backups=64*mib,other=64*mib)
+            allowance=Bytes(db=mib,wal=mib,journal=mib)
+            tiny=ZipQuota(Quota(caps,1,64*mib),allowance)
+            with patch(stage_name,side_effect=AssertionError('quota refusal reached staging')) as parser:
+                reject(lambda:attempt(approved,exact,tiny))
+                parser.assert_not_called()
+            empty()
+            quota=ZipQuota(Quota(caps,128*mib,64*mib),allowance)
+            with patch('storage_admission.ZipAdmission.before_cas',side_effect=StorageError('injected quota refusal')):
+                reject(lambda:attempt(approved,exact,quota))
+            empty()
         # Timed positive import, not setup or prior negative cases.
         # Only the dedicated lab job opts in to the sampling dependency.
         report_dir=os.environ.get('VL_SIGNED_REPORT_DIR')
@@ -109,7 +126,7 @@ def exercise(root,trust,f):
             from tree_sampler import TreeSampler
             with TreeSampler() as sampler:
                 started=time.perf_counter_ns()
-                release=attempt(approved,exact)
+                release=attempt(approved,exact,quota)
                 import_ns=time.perf_counter_ns()-started
             result=dict(schema='vl-st07-signed-import/1',format='tholos-v1' if tholos else 'zip32',
                         trust_adapter=type(trust).__name__,archive_bytes=len(archive),
@@ -120,9 +137,52 @@ def exercise(root,trust,f):
             out.write_text(json.dumps(result,sort_keys=True)+'\n',encoding='utf-8')
             print('SIGNED_IMPORT',json.dumps(result,sort_keys=True))
         else:
-            release=attempt(approved,exact)
-        assert attempt(approved,exact)==release
+            release=attempt(approved,exact,quota)
+        assert attempt(approved,exact,quota)==release
         assert db.execute('SELECT state FROM installed_packs').fetchone()==('verified',)
+        if not tholos:
+            # Exercise the fixed-policy mode with a second private DB/CAS and the
+            # same still-approved trust metadata, before the revocation campaign.
+            managed=root/'managed';managed.mkdir()
+            with sqlite3.connect(managed/'packs.db',cached_statements=0) as md:
+                md.execute('PRAGMA foreign_keys=ON');md.execute('PRAGMA recursive_triggers=ON')
+                for script in (match.group(),*((CORE/n).read_text() for n in ('013_asset_registry.sql','014_pack_lifecycle.sql'))):
+                    md.executescript(script)
+                mc=LocalCAS(managed/'cas')
+                policy=ZipQuota(Quota(Bytes(db=64*mib,wal=64*mib,journal=64*mib,cas=16,
+                    staging=64*mib,cache=64*mib,backups=64*mib,other=64*mib),128*mib,64*mib),allowance)
+                mp=TrustedPacks(md,mc,'win-x64',trust,storage_quota=policy)
+                with patch('trusted_pack_session.stage_pack',side_effect=AssertionError('unmanaged path reached parser')) as parser:
+                    reject(lambda:mp.import_archive(io.BytesIO(archive),raw,approved,1))
+                    reject(lambda:mp.import_bound_archive(io.BytesIO(archive),raw,approved,1,exact,quota=quota))
+                    parser.assert_not_called()
+                with patch('trusted_pack_session.stage_pack',side_effect=AssertionError('refused import reached parser')) as parser:
+                    with patch.object(PackWriteAdmission,'before',side_effect=StorageError('injected quota refusal')):
+                        reject(lambda:mp.import_bound_archive(io.BytesIO(archive),raw,approved,1,exact))
+                    parser.assert_not_called()
+                assert md.execute('SELECT count(*) FROM installed_packs').fetchone()==(0,)
+                assert not list(mc.staging.iterdir())
+                with patch.object(mc,'put',side_effect=AssertionError('refused CAS reached writer')) as put:
+                    reject(lambda:mp.put_asset(io.BytesIO(b'x'*17),sha(b'x'*17),17))
+                    put.assert_not_called()
+                assert not list(mc.staging.iterdir())
+                assert mp.put_asset(io.BytesIO(b'asset'),sha(b'asset'),5).read_bytes()==b'asset'
+                with patch.object(PackWriteAdmission,'before_commit',side_effect=StorageError('injected commit refusal')):
+                    reject(lambda:mp.stage(raw,approved,1))
+                assert md.execute('SELECT count(*) FROM installed_packs').fetchone()==(0,)
+                mid=mp.stage(raw,approved,1)
+                with path.open('rb') as source:
+                    assert mp.import_bound_archive(source,raw,approved,1,exact)==mid
+                with patch.object(PackWriteAdmission,'before_commit',side_effect=StorageError('injected commit refusal')):
+                    reject(lambda:mp.activate(mid,approved,2))
+                assert md.execute('SELECT state FROM installed_packs').fetchone()==('verified',)
+                mp.activate(mid,approved,2)
+                assert md.execute('SELECT state FROM installed_packs').fetchone()==('active',)
+                assert md.execute('PRAGMA integrity_check').fetchone()==('ok',)
+                assert md.execute('PRAGMA foreign_key_check').fetchall()==[]
+                assert not list(mc.staging.iterdir())
+                reject(lambda:mp.quarantine_archive_residue('missing',{},'fixture'))
+            print('PASS fixed quota: refused legacy/override, signed preflight, CAS, stage/activation rollback, integrity')
         with patch(stage_name,side_effect=AssertionError('revoked parser invocation')) as parser:
             reject(lambda:attempt(revoked,exact))
             reject(lambda:attempt(approved,exact))

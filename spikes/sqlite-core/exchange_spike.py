@@ -45,9 +45,10 @@ def transaction(db):
     db.execute('BEGIN IMMEDIATE')
     try:
         yield
-        db.commit()
+        db.execute('COMMIT')
     except BaseException:
-        db.rollback()
+        if db.in_transaction:
+            db.execute('ROLLBACK')
         raise
 
 def one(db, sql, args=()): return db.execute(sql, args).fetchone()

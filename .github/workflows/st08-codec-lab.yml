@@ -1,0 +1,52 @@
+name: ST-08 codec laboratory
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/st08-codec-lab.yml'
+      - 'spikes/glb-reference/meshopt_lab.cjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: st08-codec-lab-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  meshopt-buffer-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: zeux/meshoptimizer
+          ref: 6daea4695c48338363b08022d2fb15deaef6ac09
+          path: .st08-meshopt-upstream
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.23.0'
+          package-manager-cache: false
+      - name: Verify provenance and execute bounded buffer benchmark
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C .st08-meshopt-upstream rev-parse HEAD)" = '6daea4695c48338363b08022d2fb15deaef6ac09'
+          test "$(git -C .st08-meshopt-upstream hash-object LICENSE.md)" = 'a5c3b1ccca7bbe958d17644bde2ec1fc6f14c19d'
+          mkdir -p .st08-codec-results
+          node --check spikes/glb-reference/meshopt_lab.cjs
+          node spikes/glb-reference/meshopt_lab.cjs --self-test > .st08-codec-results/self-test.json
+          node spikes/glb-reference/meshopt_lab.cjs .st08-meshopt-upstream > .st08-codec-results/meshopt-report.json
+          node -e 'const r=require("./.st08-codec-results/meshopt-report.json"); require("node:assert/strict").equal(r.schema,"vl-st08-meshopt-lab/1"); require("node:assert/strict").deepEqual(r.cases.map(c=>[c.name,c.samples.length]),[["fine",12],["grid",12]])'
+          git rev-parse HEAD > .st08-codec-results/consumer-commit.txt
+          cp .st08-meshopt-upstream/LICENSE.md .st08-codec-results/meshoptimizer-LICENSE.md
+          sha256sum .st08-codec-results/*.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: st08-meshopt-buffer-lab
+          path: .st08-codec-results/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7

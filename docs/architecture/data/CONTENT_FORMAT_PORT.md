@@ -112,3 +112,6 @@ One process/open per archive with bounded VLB1 response spool; exact inventory a
 
 ## Streaming candidate
 Same VLB1 batch producer, bounded consumer directly to private staging, SHA-256 in write path, EOF and child exit checked, watchdog/cleanup. Explicit opt-in; spool remains default for signed fixture until comparative evidence. Research Parks 1995 and platform pipe contracts, no proof of hard OS limits. See ST07_DIFFERENTIAL_PROTOCOL.md. New CI pending.
+
+## Consumer handoff (2026-12-04)
+TholosVault R&D continues independently; upstream handoff PR #93 merged 7a5537e. Virtual Learn #97 merged 52fb933, historical premerge release 9/9; postmerge qualification has failures without usable logs. #98 is preserved as draft; suspend new Tholos-specific integration in this session. Keep ZIP32 as the laboratory reference, neutral port and explicit experimental candidate; no production selection, no closure of ST-07 or ST-06. ST-08 independent prototype authorized; D-027 and existing gates unchanged.

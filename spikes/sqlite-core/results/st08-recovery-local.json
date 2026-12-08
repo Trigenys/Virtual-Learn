@@ -1,0 +1,48 @@
+{
+  "schema": "vl-st08-recovery-probe/1",
+  "scope": "deterministic policy probe, no real SQLite or scheduler",
+  "base": "7c805ed88e5a23775c5f2ef39280c708b309d674",
+  "python": "3.13.5",
+  "code_blob": "c16618e6633823af1b5ddcdce3e94d762b4841c1",
+  "test_blob": "32c766330a788a11001c911a419bfcab929aa4e5",
+  "tests_passed": 9,
+  "policy": {
+    "capacity": 20000,
+    "refill_per_second": 200000,
+    "cooldown_us": 100000,
+    "max_gap_us": 10000,
+    "max_jobs": 4,
+    "max_bytes": 1000000,
+    "reserve_jobs": 1,
+    "reserve_bytes": 100000
+  },
+  "offer": {
+    "estimated_us": 10000,
+    "retained_bytes": 200000
+  },
+  "probe": {
+    "period_us": 10000,
+    "first_us": 0,
+    "last_us": 1000000,
+    "ready_from_us": 500000,
+    "queued_jobs": 0,
+    "queued_bytes": 0,
+    "generation": "a"
+  },
+  "admit_us": [
+    650000,
+    700000,
+    750000,
+    800000,
+    850000,
+    900000,
+    950000,
+    1000000
+  ],
+  "deferred": {
+    "pressure": 50,
+    "cooldown": 10,
+    "service credits": 33
+  },
+  "final_credit": 0
+}

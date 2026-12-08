@@ -1,0 +1,1983 @@
+{
+  "schema": "vl-st08-observer/2",
+  "status": "EXECUTED",
+  "platform": "Windows",
+  "python": "3.14.7",
+  "psutil": "7.1.1",
+  "source_sha256": "97ba4c643047dc7bf5123107a3b5c70171f97061feaf66b6cc7ec50542e47ad2",
+  "worker_source_sha256": "cbf16533d2524451f3c101624288271c4519feef993a63c61a760a5bcc4d44f2",
+  "rows": [
+    {
+      "mode": "raw",
+      "workers": 1,
+      "repeat": 0,
+      "status": "EXECUTED",
+      "wall_ns": 284060700,
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 125000000,
+          "pid": 22988,
+          "peak_self_rss_bytes": 51695616
+        }
+      ],
+      "observed": true,
+      "peak_sampled_worker_sum_bytes": 47493120,
+      "sum_individual_os_peaks_bytes": 51695616,
+      "samples": 15,
+      "samples_per_worker": [
+        15
+      ],
+      "max_gap_ns": 10550800,
+      "vanished_workers": 0,
+      "access_denied": 0,
+      "other_read_errors": 0,
+      "disk_read_errors": 0,
+      "peak_logical_disk_bytes": 33554886,
+      "vram_bytes": null
+    },
+    {
+      "mode": "raw",
+      "workers": 1,
+      "repeat": 1,
+      "status": "EXECUTED",
+      "wall_ns": 292614600,
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 125000000,
+          "pid": 1592,
+          "peak_self_rss_bytes": 51851264
+        }
+      ],
+      "observed": true,
+      "peak_sampled_worker_sum_bytes": 47648768,
+      "sum_individual_os_peaks_bytes": 51851264,
+      "samples": 15,
+      "samples_per_worker": [
+        15
+      ],
+      "max_gap_ns": 10594900,
+      "vanished_workers": 0,
+      "access_denied": 0,
+      "other_read_errors": 0,
+      "disk_read_errors": 0,
+      "peak_logical_disk_bytes": 33554885,
+      "vram_bytes": null
+    },
+    {
+      "mode": "raw",
+      "workers": 1,
+      "repeat": 2,
+      "status": "EXECUTED",
+      "wall_ns": 271667100,
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 125000000,
+          "pid": 29692,
+          "peak_self_rss_bytes": 51830784
+        }
+      ],
+      "observed": true,
+      "peak_sampled_worker_sum_bytes": 49295360,
+      "sum_individual_os_peaks_bytes": 51830784,
+      "samples": 14,
+      "samples_per_worker": [
+        14
+      ],
+      "max_gap_ns": 10601200,
+      "vanished_workers": 0,
+      "access_denied": 0,
+      "other_read_errors": 0,
+      "disk_read_errors": 0,
+      "peak_logical_disk_bytes": 33554887,
+      "vram_bytes": null
+    },
+    {
+      "mode": "raw",
+      "workers": 2,
+      "repeat": 0,
+      "status": "EXECUTED",
+      "wall_ns": 307473400,
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 140625000,
+          "pid": 31172,
+          "peak_self_rss_bytes": 51871744
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 125000000,
+          "pid": 18708,
+          "peak_self_rss_bytes": 51986432
+        }
+      ],
+      "observed": true,
+      "peak_sampled_worker_sum_bytes": 91258880,
+      "sum_individual_os_peaks_bytes": 103858176,
+      "samples": 17,
+      "samples_per_worker": [
+        16,
+        16
+      ],
+      "max_gap_ns": 10715600,
+      "vanished_workers": 0,
+      "access_denied": 0,
+      "other_read_errors": 0,
+      "disk_read_errors": 0,
+      "peak_logical_disk_bytes": 67109774,
+      "vram_bytes": null
+    },
+    {
+      "mode": "raw",
+      "workers": 2,
+      "repeat": 1,
+      "status": "EXECUTED",
+      "wall_ns": 318557000,
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 93750000,
+          "pid": 38868,
+          "peak_self_rss_bytes": 52056064
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 156250000,
+          "pid": 6688,
+          "peak_self_rss_bytes": 51847168
+        }
+      ],
+      "observed": true,
+      "peak_sampled_worker_sum_bytes": 90628096,
+      "sum_individual_os_peaks_bytes": 103903232,
+      "samples": 17,
+      "samples_per_worker": [
+        16,
+        17
+      ],
+      "max_gap_ns": 10644400,
+      "vanished_workers": 0,
+      "access_denied": 0,
+      "other_read_errors": 0,
+      "disk_read_errors": 0,
+      "peak_logical_disk_bytes": 67109771,
+      "vram_bytes": null
+    },
+    {
+      "mode": "raw",
+      "workers": 2,
+      "repeat": 2,
+      "status": "EXECUTED",
+      "wall_ns": 336950200,
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 171875000,
+          "pid": 8748,
+          "peak_self_rss_bytes": 51998720
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 156250000,
+          "pid": 15924,
+          "peak_self_rss_bytes": 51916800
+        }
+      ],
+      "observed": true,
+      "peak_sampled_worker_sum_bytes": 93556736,
+      "sum_individual_os_peaks_bytes": 103915520,
+      "samples": 19,
+      "samples_per_worker": [
+        18,
+        19
+      ],
+      "max_gap_ns": 10789300,
+      "vanished_workers": 1,
+      "access_denied": 0,
+      "other_read_errors": 0,
+      "disk_read_errors": 0,
+      "peak_logical_disk_bytes": 67109772,
+      "vram_bytes": null
+    },
+    {
+      "mode": "raw",
+      "workers": 4,
+      "repeat": 0,
+      "status": "EXECUTED",
+      "wall_ns": 448816000,
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 187500000,
+          "pid": 39952,
+          "peak_self_rss_bytes": 51965952
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 187500000,
+          "pid": 7416,
+          "peak_self_rss_bytes": 51769344
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 171875000,
+          "pid": 17328,
+          "peak_self_rss_bytes": 51867648
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 187500000,
+          "pid": 29364,
+          "peak_self_rss_bytes": 51871744
+        }
+      ],
+      "observed": true,
+      "peak_sampled_worker_sum_bytes": 183562240,
+      "sum_individual_os_peaks_bytes": 207474688,
+      "samples": 25,
+      "samples_per_worker": [
+        24,
+        23,
+        23,
+        24
+      ],
+      "max_gap_ns": 10953800,
+      "vanished_workers": 1,
+      "access_denied": 0,
+      "other_read_errors": 0,
+      "disk_read_errors": 0,
+      "peak_logical_disk_bytes": 134219543,
+      "vram_bytes": null
+    },
+    {
+      "mode": "raw",
+      "workers": 4,
+      "repeat": 1,
+      "status": "EXECUTED",
+      "wall_ns": 573749700,
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 218750000,
+          "pid": 26600,
+          "peak_self_rss_bytes": 51814400
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 218750000,
+          "pid": 39428,
+          "peak_self_rss_bytes": 51859456
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 203125000,
+          "pid": 1748,
+          "peak_self_rss_bytes": 51892224
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 234375000,
+          "pid": 10304,
+          "peak_self_rss_bytes": 51744768
+        }
+      ],
+      "observed": true,
+      "peak_sampled_worker_sum_bytes": 182947840,
+      "sum_individual_os_peaks_bytes": 207310848,
+      "samples": 32,
+      "samples_per_worker": [
+        28,
+        29,
+        31,
+        31
+      ],
+      "max_gap_ns": 11828200,
+      "vanished_workers": 1,
+      "access_denied": 0,
+      "other_read_errors": 0,
+      "disk_read_errors": 0,
+      "peak_logical_disk_bytes": 134219545,
+      "vram_bytes": null
+    },
+    {
+      "mode": "raw",
+      "workers": 4,
+      "repeat": 2,
+      "status": "EXECUTED",
+      "wall_ns": 708116100,
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 234375000,
+          "pid": 23144,
+          "peak_self_rss_bytes": 51802112
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 218750000,
+          "pid": 33672,
+          "peak_self_rss_bytes": 51789824
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 250000000,
+          "pid": 13124,
+          "peak_self_rss_bytes": 51781632
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 265625000,
+          "pid": 22352,
+          "peak_self_rss_bytes": 51900416
+        }
+      ],
+      "observed": true,
+      "peak_sampled_worker_sum_bytes": 183779328,
+      "sum_individual_os_peaks_bytes": 207273984,
+      "samples": 35,
+      "samples_per_worker": [
+        30,
+        35,
+        34,
+        32
+      ],
+      "max_gap_ns": 38151500,
+      "vanished_workers": 1,
+      "access_denied": 0,
+      "other_read_errors": 0,
+      "disk_read_errors": 0,
+      "peak_logical_disk_bytes": 134219548,
+      "vram_bytes": null
+    },
+    {
+      "mode": "deflate",
+      "workers": 1,
+      "repeat": 0,
+      "status": "EXECUTED",
+      "wall_ns": 712911100,
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 421875000,
+          "pid": 35024,
+          "peak_self_rss_bytes": 56524800
+        }
+      ],
+      "observed": true,
+      "peak_sampled_worker_sum_bytes": 52322304,
+      "sum_individual_os_peaks_bytes": 56524800,
+      "samples": 47,
+      "samples_per_worker": [
+        47
+      ],
+      "max_gap_ns": 11266400,
+      "vanished_workers": 1,
+      "access_denied": 0,
+      "other_read_errors": 0,
+      "disk_read_errors": 0,
+      "peak_logical_disk_bytes": 25181301,
+      "vram_bytes": null
+    },
+    {
+      "mode": "deflate",
+      "workers": 1,
+      "repeat": 1,
+      "status": "EXECUTED",
+      "wall_ns": 872251200,
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 562500000,
+          "pid": 42900,
+          "peak_self_rss_bytes": 56475648
+        }
+      ],
+      "observed": true,
+      "peak_sampled_worker_sum_bytes": 55328768,
+      "sum_individual_os_peaks_bytes": 56475648,
+      "samples": 56,
+      "samples_per_worker": [
+        56
+      ],
+      "max_gap_ns": 26490500,
+      "vanished_workers": 1,
+      "access_denied": 0,
+      "other_read_errors": 0,
+      "disk_read_errors": 0,
+      "peak_logical_disk_bytes": 25181300,
+      "vram_bytes": null
+    },
+    {
+      "mode": "deflate",
+      "workers": 1,
+      "repeat": 2,
+      "status": "EXECUTED",
+      "wall_ns": 670161100,
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 453125000,
+          "pid": 35128,
+          "peak_self_rss_bytes": 56393728
+        }
+      ],
+      "observed": true,
+      "peak_sampled_worker_sum_bytes": 53710848,
+      "sum_individual_os_peaks_bytes": 56393728,
+      "samples": 49,
+      "samples_per_worker": [
+        49
+      ],
+      "max_gap_ns": 10702900,
+      "vanished_workers": 0,
+      "access_denied": 0,
+      "other_read_errors": 0,
+      "disk_read_errors": 0,
+      "peak_logical_disk_bytes": 25181301,
+      "vram_bytes": null
+    },
+    {
+      "mode": "deflate",
+      "workers": 2,
+      "repeat": 0,
+      "status": "EXECUTED",
+      "wall_ns": 696769900,
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 468750000,
+          "pid": 37872,
+          "peak_self_rss_bytes": 56311808
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 484375000,
+          "pid": 31496,
+          "peak_self_rss_bytes": 56889344
+        }
+      ],
+      "observed": true,
+      "peak_sampled_worker_sum_bytes": 100597760,
+      "sum_individual_os_peaks_bytes": 113201152,
+      "samples": 49,
+      "samples_per_worker": [
+        49,
+        49
+      ],
+      "max_gap_ns": 10770900,
+      "vanished_workers": 1,
+      "access_denied": 0,
+      "other_read_errors": 0,
+      "disk_read_errors": 0,
+      "peak_logical_disk_bytes": 50362601,
+      "vram_bytes": null
+    },
+    {
+      "mode": "deflate",
+      "workers": 2,
+      "repeat": 1,
+      "status": "EXECUTED",
+      "wall_ns": 726468300,
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 500000000,
+          "pid": 37736,
+          "peak_self_rss_bytes": 56344576
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 468750000,
+          "pid": 40776,
+          "peak_self_rss_bytes": 56262656
+        }
+      ],
+      "observed": true,
+      "peak_sampled_worker_sum_bytes": 100687872,
+      "sum_individual_os_peaks_bytes": 112607232,
+      "samples": 52,
+      "samples_per_worker": [
+        51,
+        51
+      ],
+      "max_gap_ns": 11266800,
+      "vanished_workers": 0,
+      "access_denied": 0,
+      "other_read_errors": 0,
+      "disk_read_errors": 0,
+      "peak_logical_disk_bytes": 50362602,
+      "vram_bytes": null
+    },
+    {
+      "mode": "deflate",
+      "workers": 2,
+      "repeat": 2,
+      "status": "EXECUTED",
+      "wall_ns": 725792800,
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 515625000,
+          "pid": 9444,
+          "peak_self_rss_bytes": 56283136
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 500000000,
+          "pid": 12808,
+          "peak_self_rss_bytes": 56487936
+        }
+      ],
+      "observed": true,
+      "peak_sampled_worker_sum_bytes": 102330368,
+      "sum_individual_os_peaks_bytes": 112771072,
+      "samples": 53,
+      "samples_per_worker": [
+        53,
+        51
+      ],
+      "max_gap_ns": 10778300,
+      "vanished_workers": 1,
+      "access_denied": 0,
+      "other_read_errors": 0,
+      "disk_read_errors": 0,
+      "peak_logical_disk_bytes": 50362600,
+      "vram_bytes": null
+    },
+    {
+      "mode": "deflate",
+      "workers": 4,
+      "repeat": 0,
+      "status": "EXECUTED",
+      "wall_ns": 831815900,
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 515625000,
+          "pid": 32224,
+          "peak_self_rss_bytes": 56516608
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 531250000,
+          "pid": 33380,
+          "peak_self_rss_bytes": 56344576
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 531250000,
+          "pid": 35632,
+          "peak_self_rss_bytes": 56426496
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 500000000,
+          "pid": 42300,
+          "peak_self_rss_bytes": 56414208
+        }
+      ],
+      "observed": true,
+      "peak_sampled_worker_sum_bytes": 200912896,
+      "sum_individual_os_peaks_bytes": 225701888,
+      "samples": 58,
+      "samples_per_worker": [
+        54,
+        55,
+        57,
+        57
+      ],
+      "max_gap_ns": 10725700,
+      "vanished_workers": 1,
+      "access_denied": 0,
+      "other_read_errors": 0,
+      "disk_read_errors": 0,
+      "peak_logical_disk_bytes": 100725202,
+      "vram_bytes": null
+    },
+    {
+      "mode": "deflate",
+      "workers": 4,
+      "repeat": 1,
+      "status": "EXECUTED",
+      "wall_ns": 782818600,
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 531250000,
+          "pid": 37964,
+          "peak_self_rss_bytes": 56422400
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 531250000,
+          "pid": 23648,
+          "peak_self_rss_bytes": 56471552
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 515625000,
+          "pid": 2212,
+          "peak_self_rss_bytes": 56373248
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 500000000,
+          "pid": 25660,
+          "peak_self_rss_bytes": 56471552
+        }
+      ],
+      "observed": true,
+      "peak_sampled_worker_sum_bytes": 199733248,
+      "sum_individual_os_peaks_bytes": 225738752,
+      "samples": 57,
+      "samples_per_worker": [
+        56,
+        57,
+        55,
+        53
+      ],
+      "max_gap_ns": 10698200,
+      "vanished_workers": 1,
+      "access_denied": 0,
+      "other_read_errors": 0,
+      "disk_read_errors": 0,
+      "peak_logical_disk_bytes": 100725201,
+      "vram_bytes": null
+    },
+    {
+      "mode": "deflate",
+      "workers": 4,
+      "repeat": 2,
+      "status": "EXECUTED",
+      "wall_ns": 850254800,
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 546875000,
+          "pid": 31332,
+          "peak_self_rss_bytes": 56434688
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 515625000,
+          "pid": 37860,
+          "peak_self_rss_bytes": 56442880
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 562500000,
+          "pid": 35992,
+          "peak_self_rss_bytes": 56360960
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 546875000,
+          "pid": 33852,
+          "peak_self_rss_bytes": 56266752
+        }
+      ],
+      "observed": true,
+      "peak_sampled_worker_sum_bytes": 201064448,
+      "sum_individual_os_peaks_bytes": 225505280,
+      "samples": 63,
+      "samples_per_worker": [
+        61,
+        56,
+        63,
+        57
+      ],
+      "max_gap_ns": 11647400,
+      "vanished_workers": 2,
+      "access_denied": 0,
+      "other_read_errors": 0,
+      "disk_read_errors": 0,
+      "peak_logical_disk_bytes": 100725204,
+      "vram_bytes": null
+    }
+  ],
+  "controls": [
+    {
+      "mode": "raw",
+      "workers": 4,
+      "repeat": 0,
+      "status": "EXECUTED",
+      "wall_ns": 584434200,
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 218750000,
+          "pid": 3496,
+          "peak_self_rss_bytes": 51838976
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 234375000,
+          "pid": 23908,
+          "peak_self_rss_bytes": 51892224
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 234375000,
+          "pid": 6876,
+          "peak_self_rss_bytes": 51900416
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 218750000,
+          "pid": 20580,
+          "peak_self_rss_bytes": 51896320
+        }
+      ],
+      "observed": false,
+      "peak_sampled_worker_sum_bytes": null,
+      "sum_individual_os_peaks_bytes": 207527936,
+      "samples": 0,
+      "samples_per_worker": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "max_gap_ns": null,
+      "vanished_workers": 0,
+      "access_denied": 0,
+      "other_read_errors": 0,
+      "disk_read_errors": 0,
+      "peak_logical_disk_bytes": 134219544,
+      "vram_bytes": null
+    },
+    {
+      "mode": "raw",
+      "workers": 4,
+      "repeat": 1,
+      "status": "EXECUTED",
+      "wall_ns": 537368600,
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 203125000,
+          "pid": 22284,
+          "peak_self_rss_bytes": 51900416
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 187500000,
+          "pid": 40648,
+          "peak_self_rss_bytes": 51949568
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 187500000,
+          "pid": 28808,
+          "peak_self_rss_bytes": 51904512
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 218750000,
+          "pid": 24960,
+          "peak_self_rss_bytes": 51884032
+        }
+      ],
+      "observed": false,
+      "peak_sampled_worker_sum_bytes": null,
+      "sum_individual_os_peaks_bytes": 207638528,
+      "samples": 0,
+      "samples_per_worker": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "max_gap_ns": null,
+      "vanished_workers": 0,
+      "access_denied": 0,
+      "other_read_errors": 0,
+      "disk_read_errors": 0,
+      "peak_logical_disk_bytes": 134219546,
+      "vram_bytes": null
+    },
+    {
+      "mode": "raw",
+      "workers": 4,
+      "repeat": 2,
+      "status": "EXECUTED",
+      "wall_ns": 618765100,
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 250000000,
+          "pid": 24156,
+          "peak_self_rss_bytes": 51871744
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 218750000,
+          "pid": 2292,
+          "peak_self_rss_bytes": 51904512
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 281250000,
+          "pid": 20692,
+          "peak_self_rss_bytes": 51904512
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            4194304,
+            4194304,
+            4194304,
+            4194304
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 265625000,
+          "pid": 992,
+          "peak_self_rss_bytes": 51924992
+        }
+      ],
+      "observed": false,
+      "peak_sampled_worker_sum_bytes": null,
+      "sum_individual_os_peaks_bytes": 207605760,
+      "samples": 0,
+      "samples_per_worker": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "max_gap_ns": null,
+      "vanished_workers": 0,
+      "access_denied": 0,
+      "other_read_errors": 0,
+      "disk_read_errors": 0,
+      "peak_logical_disk_bytes": 134219541,
+      "vram_bytes": null
+    },
+    {
+      "mode": "deflate",
+      "workers": 4,
+      "repeat": 0,
+      "status": "EXECUTED",
+      "wall_ns": 884189700,
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 531250000,
+          "pid": 7804,
+          "peak_self_rss_bytes": 56573952
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 546875000,
+          "pid": 38884,
+          "peak_self_rss_bytes": 56508416
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 578125000,
+          "pid": 39312,
+          "peak_self_rss_bytes": 56422400
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 531250000,
+          "pid": 11068,
+          "peak_self_rss_bytes": 56606720
+        }
+      ],
+      "observed": false,
+      "peak_sampled_worker_sum_bytes": null,
+      "sum_individual_os_peaks_bytes": 226111488,
+      "samples": 0,
+      "samples_per_worker": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "max_gap_ns": null,
+      "vanished_workers": 0,
+      "access_denied": 0,
+      "other_read_errors": 0,
+      "disk_read_errors": 0,
+      "peak_logical_disk_bytes": 100725199,
+      "vram_bytes": null
+    },
+    {
+      "mode": "deflate",
+      "workers": 4,
+      "repeat": 1,
+      "status": "EXECUTED",
+      "wall_ns": 737680500,
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 500000000,
+          "pid": 43572,
+          "peak_self_rss_bytes": 56311808
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 484375000,
+          "pid": 22004,
+          "peak_self_rss_bytes": 56492032
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 484375000,
+          "pid": 40520,
+          "peak_self_rss_bytes": 56553472
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 484375000,
+          "pid": 10300,
+          "peak_self_rss_bytes": 56496128
+        }
+      ],
+      "observed": false,
+      "peak_sampled_worker_sum_bytes": null,
+      "sum_individual_os_peaks_bytes": 225853440,
+      "samples": 0,
+      "samples_per_worker": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "max_gap_ns": null,
+      "vanished_workers": 0,
+      "access_denied": 0,
+      "other_read_errors": 0,
+      "disk_read_errors": 0,
+      "peak_logical_disk_bytes": 100725204,
+      "vram_bytes": null
+    },
+    {
+      "mode": "deflate",
+      "workers": 4,
+      "repeat": 2,
+      "status": "EXECUTED",
+      "wall_ns": 774219600,
+      "outputs": [
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 531250000,
+          "pid": 42968,
+          "peak_self_rss_bytes": 56270848
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 500000000,
+          "pid": 13820,
+          "peak_self_rss_bytes": 56532992
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 515625000,
+          "pid": 42536,
+          "peak_self_rss_bytes": 56557568
+        },
+        {
+          "hashes": [
+            "f84c32936cae8dd2bdb14a5eb25e4187b085a48baf3822ea292a42e15bffe2a6",
+            "b022b0943359734a1d631d4a249f10eb2d9131046f63592f26052cf70e4593c5",
+            "48cc465af4c3196b2bd645d0a834ad7d1312c7afdf84d9562e5546a8d3e94687",
+            "e415cbf2b01a9f8489685d0761292188caac6e543611460d042b4b80ea23e8e4"
+          ],
+          "sizes": [
+            2100912,
+            2100909,
+            2100905,
+            2100904
+          ],
+          "decoded_bytes": 16777216,
+          "cpu_ns": 531250000,
+          "pid": 37248,
+          "peak_self_rss_bytes": 56438784
+        }
+      ],
+      "observed": false,
+      "peak_sampled_worker_sum_bytes": null,
+      "sum_individual_os_peaks_bytes": 225800192,
+      "samples": 0,
+      "samples_per_worker": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "max_gap_ns": null,
+      "vanished_workers": 0,
+      "access_denied": 0,
+      "other_read_errors": 0,
+      "disk_read_errors": 0,
+      "peak_logical_disk_bytes": 100725201,
+      "vram_bytes": null
+    }
+  ],
+  "pulses": [
+    {
+      "duration_ms": 25,
+      "repeat": 0,
+      "status": "EXECUTED",
+      "wall_ns": 211467400,
+      "outputs": [
+        {
+          "allocated_bytes": 33554432,
+          "rss_before": 26509312,
+          "rss_during": 60067840,
+          "pid": 41924,
+          "peak_self_rss_bytes": 60067840
+        }
+      ],
+      "observed": true,
+      "peak_sampled_worker_sum_bytes": 60067840,
+      "sum_individual_os_peaks_bytes": 60067840,
+      "samples": 5,
+      "samples_per_worker": [
+        5
+      ],
+      "max_gap_ns": 10583200,
+      "vanished_workers": 0,
+      "access_denied": 0,
+      "other_read_errors": 0,
+      "disk_read_errors": 0,
+      "peak_logical_disk_bytes": 153,
+      "vram_bytes": null,
+      "peak_counter_minus_instant_rss_bytes": 0,
+      "sampled_minus_pulse_rss_bytes": 0
+    },
+    {
+      "duration_ms": 25,
+      "repeat": 1,
+      "status": "EXECUTED",
+      "wall_ns": 211878700,
+      "outputs": [
+        {
+          "allocated_bytes": 33554432,
+          "rss_before": 26734592,
+          "rss_during": 60293120,
+          "pid": 25064,
+          "peak_self_rss_bytes": 60293120
+        }
+      ],
+      "observed": true,
+      "peak_sampled_worker_sum_bytes": 60293120,
+      "sum_individual_os_peaks_bytes": 60293120,
+      "samples": 6,
+      "samples_per_worker": [
+        6
+      ],
+      "max_gap_ns": 10586100,
+      "vanished_workers": 0,
+      "access_denied": 0,
+      "other_read_errors": 0,
+      "disk_read_errors": 0,
+      "peak_logical_disk_bytes": 153,
+      "vram_bytes": null,
+      "peak_counter_minus_instant_rss_bytes": 0,
+      "sampled_minus_pulse_rss_bytes": 0
+    },
+    {
+      "duration_ms": 25,
+      "repeat": 2,
+      "status": "EXECUTED",
+      "wall_ns": 220612200,
+      "outputs": [
+        {
+          "allocated_bytes": 33554432,
+          "rss_before": 26460160,
+          "rss_during": 60018688,
+          "pid": 14992,
+          "peak_self_rss_bytes": 60018688
+        }
+      ],
+      "observed": true,
+      "peak_sampled_worker_sum_bytes": 60018688,
+      "sum_individual_os_peaks_bytes": 60018688,
+      "samples": 5,
+      "samples_per_worker": [
+        5
+      ],
+      "max_gap_ns": 10577300,
+      "vanished_workers": 1,
+      "access_denied": 0,
+      "other_read_errors": 0,
+      "disk_read_errors": 0,
+      "peak_logical_disk_bytes": 153,
+      "vram_bytes": null,
+      "peak_counter_minus_instant_rss_bytes": 0,
+      "sampled_minus_pulse_rss_bytes": 0
+    },
+    {
+      "duration_ms": 200,
+      "repeat": 0,
+      "status": "EXECUTED",
+      "wall_ns": 388013500,
+      "outputs": [
+        {
+          "allocated_bytes": 33554432,
+          "rss_before": 26701824,
+          "rss_during": 60260352,
+          "pid": 27444,
+          "peak_self_rss_bytes": 60260352
+        }
+      ],
+      "observed": true,
+      "peak_sampled_worker_sum_bytes": 60260352,
+      "sum_individual_os_peaks_bytes": 60260352,
+      "samples": 23,
+      "samples_per_worker": [
+        23
+      ],
+      "max_gap_ns": 10644800,
+      "vanished_workers": 0,
+      "access_denied": 0,
+      "other_read_errors": 0,
+      "disk_read_errors": 0,
+      "peak_logical_disk_bytes": 153,
+      "vram_bytes": null,
+      "peak_counter_minus_instant_rss_bytes": 0,
+      "sampled_minus_pulse_rss_bytes": 0
+    },
+    {
+      "duration_ms": 200,
+      "repeat": 1,
+      "status": "EXECUTED",
+      "wall_ns": 409104700,
+      "outputs": [
+        {
+          "allocated_bytes": 33554432,
+          "rss_before": 26673152,
+          "rss_during": 60231680,
+          "pid": 24688,
+          "peak_self_rss_bytes": 60231680
+        }
+      ],
+      "observed": true,
+      "peak_sampled_worker_sum_bytes": 60231680,
+      "sum_individual_os_peaks_bytes": 60231680,
+      "samples": 22,
+      "samples_per_worker": [
+        22
+      ],
+      "max_gap_ns": 10668200,
+      "vanished_workers": 0,
+      "access_denied": 0,
+      "other_read_errors": 0,
+      "disk_read_errors": 0,
+      "peak_logical_disk_bytes": 153,
+      "vram_bytes": null,
+      "peak_counter_minus_instant_rss_bytes": 0,
+      "sampled_minus_pulse_rss_bytes": 0
+    },
+    {
+      "duration_ms": 200,
+      "repeat": 2,
+      "status": "EXECUTED",
+      "wall_ns": 429480400,
+      "outputs": [
+        {
+          "allocated_bytes": 33554432,
+          "rss_before": 26578944,
+          "rss_during": 60137472,
+          "pid": 28872,
+          "peak_self_rss_bytes": 60137472
+        }
+      ],
+      "observed": true,
+      "peak_sampled_worker_sum_bytes": 60137472,
+      "sum_individual_os_peaks_bytes": 60137472,
+      "samples": 22,
+      "samples_per_worker": [
+        22
+      ],
+      "max_gap_ns": 10757200,
+      "vanished_workers": 0,
+      "access_denied": 0,
+      "other_read_errors": 0,
+      "disk_read_errors": 0,
+      "peak_logical_disk_bytes": 153,
+      "vram_bytes": null,
+      "peak_counter_minus_instant_rss_bytes": 0,
+      "sampled_minus_pulse_rss_bytes": 0
+    }
+  ]
+}

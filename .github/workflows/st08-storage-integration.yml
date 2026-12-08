@@ -96,3 +96,17 @@ jobs:
           subprocess.run([sys.executable, '-P', '-m', 'unittest', '-v', 'dc03_storage_integration_test'],
                          cwd=target, env=env, check=True, timeout=180)
           PY
+      - name: Real CAS ENOSPC on disposable bounded volume
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          volume="$RUNNER_TEMP/vl-st08-fault"
+          mkdir -m 700 "$volume"
+          sudo mount -t tmpfs -o size=32m,mode=0700,uid="$(id -u)",gid="$(id -g)",nodev,nosuid,noexec tmpfs "$volume"
+          trap 'sudo umount "$volume" && rmdir "$volume"' EXIT
+          export VL_ST08_FAULT_VOLUME="$volume"
+          export PYTHONPATH="$PWD/.st08-composed"
+          export PYTHONUTF8=1
+          cd .st08-composed
+          python -P -m unittest -v dc03_storage_integration_test.PackIntegration

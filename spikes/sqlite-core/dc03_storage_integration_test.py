@@ -828,6 +828,11 @@ class BackupIntegration(unittest.TestCase):
                 packs=Packs(db,cas,'win-x64',lambda _:True)
                 release=packs.stage(raw,1)
                 packs.activate(release,2)
+                # Explicit synthetic-only table; never a canonical migration.
+                db.execute('CREATE TABLE st12_retention_fixture(subject INTEGER PRIMARY KEY, category TEXT NOT NULL, reconciled INTEGER NOT NULL) STRICT')
+                db.executemany('INSERT INTO st12_retention_fixture VALUES(?,?,?)',
+                               [(1,'confirmed_bundle',1),(2,'pending_submission',0),
+                                (3,'official_school_record',0),(4,'confirmed_bundle',0)])
         dest=self.destination()
         separate=installation.root.stat().st_dev!=dest.stat().st_dev
         if not separate:
@@ -913,6 +918,7 @@ class BackupIntegration(unittest.TestCase):
             self.assertTrue(separate_restore)
         print('VL_ST11_RESTORE_PASS',journal,'distinct_volume='+str(separate_restore).lower(),
               'snapshot=ok','reconciliation=ok','activation=denied',flush=True)
+        self.exercise_retention_replay(dest,recovery,receipt_hash,receipt)
         target=dest/'objects'/digest[:2]/digest
         target.write_bytes(b'X'*len(data))
         with self.assertRaisesRegex(StorageError,'backup object digest mismatch'):
@@ -922,6 +928,84 @@ class BackupIntegration(unittest.TestCase):
             self.assertTrue(separate)
         print('VL_ST11_BACKUP_PASS',journal,'distinct_volume='+str(separate).lower(),
               'integrity=ok','tamper=refused','partial=refused',flush=True)
+
+
+    def exercise_retention_replay(self,backup,recovery,snapshot,receipt):
+        from storage_retention_audit import (append_fixture_decision,reconcile_fixture_restore,
+                                             GENESIS,_digest)
+        ledger=self.destination()
+        root=recovery/'candidate'
+        dbfile=root/'candidate.sqlite'
+        before=dbfile.read_bytes()
+        restored_hash=_digest(receipt)
+        expected=(0,GENESIS)
+        def append(subject,action,anchor):
+            return append_fixture_decision(ledger,snapshot=snapshot,expected_anchor=anchor,
+                                           subject=subject,action=action,policy=POLICY)
+        def reconcile(anchor,**overrides):
+            args=dict(expected_anchor=anchor,expected_backup_digest=snapshot,
+                      expected_restore_digest=restored_hash)
+            return reconcile_fixture_restore(ledger,backup,recovery,**(args|overrides))
+        # Journal is outside the earlier snapshot. Decisions come later.
+        first=append(1,'request-review',expected)
+        for subject in (2,3,4):
+            expected=append(subject,'request-review',first if subject==2 else expected)
+        plan=reconcile(expected)
+        self.assertEqual(plan['simulated_suppression'],[1])
+        self.assertEqual(plan['preserved'],[2,3,4])
+        self.assertEqual(plan,reconcile(expected))
+        for key in ('activation_authorized','delete_authorized','export_authorized','quota_release_authorized','complete'):
+            self.assertIs(plan[key],False)
+        with self.assertRaisesRegex(StorageError,'anchor mismatch'):
+            reconcile(first)
+        with self.assertRaisesRegex(StorageError,'anchor mismatch'):
+            append(1,'request-review',first)
+        with self.assertRaisesRegex(StorageError,'receipt mismatch'):
+            reconcile(expected,expected_restore_digest='0'*64)
+        with self.assertRaises(Busy):
+            with InstallationOwner(recovery):
+                reconcile(expected)
+        # Cancel and later request, then hold. No hold release in prototype.
+        expected=append(1,'cancel-review',expected)
+        self.assertEqual(reconcile(expected)['simulated_suppression'],[])
+        expected=append(1,'request-review',expected)
+        self.assertEqual(reconcile(expected)['simulated_suppression'],[1])
+        expected=append(1,'hold',expected)
+        expected=append(1,'request-review',expected)
+        final=reconcile(expected)
+        self.assertEqual(final['simulated_suppression'],[])
+        self.assertEqual(final['preserved'],[1,2,3,4])
+        self.assertEqual(final,reconcile(expected))
+        last=ledger/f'decision-{expected[0]:06}.json'
+        raw=last.read_bytes()
+        last.unlink()  # disposable fixture only: demonstrate truncation refusal
+        with self.assertRaisesRegex(StorageError,'anchor mismatch'):
+            reconcile(expected)
+        from storage_consistent_backup import _open_private
+        with _open_private(last) as fd: fd.write(raw)
+        self.assertEqual(reconcile(expected),final)
+        altered=raw.replace(b'request-review',b'cancel-review')
+        self.assertNotEqual(altered,raw)
+        last.write_bytes(altered)
+        with self.assertRaisesRegex(StorageError,'chain mismatch'):
+            reconcile(expected)
+        last.write_bytes(raw)
+        # Interrupted publication stays as evidence and blocks subsequent use.
+        with patch('migration_durability.publish_backup',side_effect=OSError('injected ledger publication failure')):
+            with self.assertRaisesRegex(OSError,'injected ledger publication failure'):
+                append(1,'cancel-review',expected)
+        self.assertTrue((ledger/'decision.partial').exists())
+        with self.assertRaisesRegex(StorageError,'interrupted publication'):
+            reconcile(expected)
+        self.assertEqual(dbfile.read_bytes(),before)
+        self.assertFalse((root/MARKER).exists())
+        with closing(sqlite3.connect(dbfile.as_uri()+'?mode=ro',uri=True)) as db:
+            self.assertEqual(db.execute('SELECT subject FROM st12_retention_fixture ORDER BY subject').fetchall(),
+                             [(1,),(2,),(3,),(4,)])
+            self.assertEqual(db.execute('PRAGMA integrity_check').fetchone(),('ok',))
+            self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(),[])
+        print('VL_ST12_REPLAY_FIXTURE_PASS','anchor=checked','pending-official=preserved',
+              'hold=sticky','replay=idempotent','partial=refused','mutation=none',flush=True)
 
     def test_backup_wal(self): self.exercise('wal')
     def test_backup_delete(self): self.exercise('delete')
@@ -1146,6 +1230,184 @@ with patch('migration_durability.publish_backup',side_effect=boundary):
                 self.assertEqual(cas.path(digest).read_bytes(),data)
                 print('VL_ST11_SEALED_PASS',journal,'roundtrip=ok','public_only=ok',
                       'acl_refusal=ok','tamper=refused','activation=denied',flush=True)
+
+
+class RetentionIntegration(unittest.TestCase):
+
+    def test_candidate_authority(self):
+        from storage_retention_audit import authority_matrix,assess_authority,policy_record
+        matrix=authority_matrix()
+        self.assertEqual(matrix,authority_matrix())
+        self.assertEqual(matrix['policy_digest'],policy_record()['digest'])
+        self.assertEqual(matrix['status'],'PROPOSED')
+        self.assertFalse(matrix['authority_provider_qualified'])
+        scope=('assignment',b'I'*16,b'A'*16)
+        base=dict(category='confirmed_bundle',request='purge-review',role='retention_officer',
+                  actor_scope=scope,target_scope=scope,policy_digest=matrix['policy_digest'],
+                  matrix_digest=matrix['digest'])
+        def check(compatible,reason=None,**overrides):
+            decision=assess_authority(**(base|overrides))
+            self.assertEqual(decision['candidate_review_compatible'],compatible)
+            self.assertEqual(decision['decision'],'DENY')
+            self.assertEqual(decision['policy_status'],'PROPOSED')
+            for key in ('authorized','delete_authorized','export_authorized','quota_release_authorized'):
+                self.assertIs(decision[key],False)
+            self.assertIn('policy-not-ratified',decision['blockers'])
+            if reason:self.assertIn(reason,decision['reasons'])
+            self.assertNotIn('actor_scope',decision)
+            self.assertNotIn('target_scope',decision)
+            return decision
+        check(True)
+        check(False,'protected-record',category='unsubmitted_work')
+        check(False,'protected-record',category='pending_submission')
+        check(False,'protected-record',protected=True)
+        check(False,'hold-present',hold=True)
+        check(False,'no-candidate-rule',role='student')
+        check(False,'no-candidate-rule',role='teacher')
+        check(False,'no-candidate-rule',role='admin')
+        check(False,'no-candidate-rule',role='operator')
+        check(False,'scope-mismatch',actor_scope=('assignment',b'J'*16,b'A'*16))
+        check(False,'scope-mismatch',actor_scope=('assignment',b'I'*16,b'B'*16))
+        check(False,'scope-mismatch',actor_scope=('session',b'I'*16,b'A'*16))
+        check(False,'invalid-scope',actor_scope=('assignment',b'I'*16,bytes(16)))
+        check(False,'invalid-scope',actor_scope=['assignment',b'I'*16,b'A'*16])
+        check(False,'invalid-scope',actor_scope=None)
+        check(False,'version-mismatch',policy_digest='0'*64)
+        check(False,'version-mismatch',matrix_digest='0'*64)
+        check(False,'ratification-claim-unverified',claimed_status='RATIFIED')
+        check(False,'ratification-claim-unverified',claimed_status='APPROVED')
+        check(False,'invalid-request',protected=1)
+        check(False,'invalid-request',hold=None)
+        check(False,'invalid-request',category=['confirmed_bundle'])
+        check(False,'no-candidate-rule',category='unknown')
+        check(False,'no-candidate-rule',request='purge')
+        check(True,category='official_school_record',request='export-review',role='teacher')
+        check(False,'no-candidate-rule',category='official_school_record',request='export-review',role='student')
+        check(True,category='official_school_record',request='archive-review')
+        check(True,category='unsubmitted_work',request='export-review',role='student',protected=True)
+        check(True,category='pending_submission',request='export-review',role='teacher',protected=True)
+        install=('installation',b'I'*16,b'I'*16)
+        check(True,category='teacher_backup',request='restore-review',role='operator',
+              actor_scope=install,target_scope=install)
+        check(False,'no-candidate-rule',category='official_school_record',request='export-review',role='teacher',
+              actor_scope=install,target_scope=install)
+        check(False,'invalid-scope',actor_scope=('installation',b'I'*16,b'B'*16),
+              target_scope=('installation',b'I'*16,b'B'*16))
+        # Every declared rule is review-compatible only for its exact scope;
+        # every rule's execution remains denied even with matching identities.
+        for rule in matrix['rules']:
+            s=(rule['scope'],b'I'*16,b'I'*16 if rule['scope']=='installation' else b'A'*16)
+            args=dict(category=rule['category'],request=rule['request'],role=rule['role'],
+                      actor_scope=s,target_scope=s)
+            check(True,**args)
+            check(False,'scope-mismatch',**(args|{'actor_scope':(s[0],b'J'*16,b'J'*16 if s[0]=='installation' else s[2])}))
+        self.assertEqual(matrix,authority_matrix())
+        print('VL_ST12_AUTHORITY_MATRIX_PASS',len(matrix['rules']),
+              'default=deny','scope=exact','ratification=unverified',flush=True)
+
+
+    def test_export_fixture(self):
+        from storage_retention_audit import authority_matrix,export_fixture,_digest
+        matrix=authority_matrix()
+        scope=('assignment',b'F'*16,b'A'*16)
+        base=dict(actor='fixture-owner',category='unsubmitted_work',
+                  actor_scope=scope,target_scope=scope,fields=('state','evidence_count'),
+                  request_id=1,policy_digest=matrix['policy_digest'],matrix_digest=matrix['digest'])
+        def check(ok,reason=None,**overrides):
+            result=export_fixture(**(base|overrides))
+            receipt=result['receipt']
+            self.assertEqual(receipt['receipt_digest'],_digest({k:v for k,v in receipt.items() if k!='receipt_digest'}))
+            self.assertTrue(receipt['synthetic_only'])
+            for k in ('export_authorized','delete_authorized','quota_release_authorized'):
+                self.assertIs(receipt[k],False)
+            self.assertEqual(receipt['policy_digest'],matrix['policy_digest'])
+            self.assertEqual(receipt['matrix_digest'],matrix['digest'])
+            if ok:
+                self.assertEqual(receipt['outcome'],'FIXTURE_PROJECTED')
+                self.assertEqual(receipt['payload_digest'],_digest(result['projection']))
+                self.assertEqual(receipt['field_count'],len(result['projection']))
+                self.assertEqual(set(result['projection']),set((base|overrides)['fields']))
+                self.assertTrue(receipt['request_digest'])
+            else:
+                self.assertEqual(receipt['outcome'],'DENIED')
+                self.assertIsNone(result['projection'])
+                self.assertIsNone(receipt['payload_digest'])
+                self.assertIsNone(receipt['request_digest'])
+                self.assertEqual(receipt['field_count'],0)
+                if reason:self.assertIn(reason,receipt['reasons'])
+            encoded=json.dumps(result,sort_keys=True)
+            self.assertNotIn('DO_NOT_EXPORT',encoded)
+            self.assertNotIn('fixture-owner',encoded)
+            self.assertNotIn('fixture-assignment-A',encoded)
+            self.assertNotIn('student_name',encoded)
+            self.assertNotIn('report_body',encoded)
+            return result
+        observed=check(True)
+        self.assertEqual(observed['projection'],dict(state='draft',evidence_count=2))
+        self.assertEqual(observed,check(True))
+        self.assertEqual(observed,check(True,fields=('evidence_count','state')))
+        other=check(True,request_id=2)
+        self.assertNotEqual(other['receipt']['request_digest'],observed['receipt']['request_digest'])
+        self.assertEqual(other['receipt']['payload_digest'],observed['receipt']['payload_digest'])
+        narrower=check(True,fields=('state',))
+        self.assertNotEqual(narrower['receipt']['payload_digest'],observed['receipt']['payload_digest'])
+        self.assertNotEqual(narrower['receipt']['request_digest'],observed['receipt']['request_digest'])
+        for category in ('unsubmitted_work','pending_submission','confirmed_bundle','scientific_evidence'):
+            check(True,category=category)
+            check(True,category=category,actor='fixture-teacher')
+        check(True,category='official_school_record',actor='fixture-teacher',
+              fields=('state','evaluation_count'))
+        check(False,'no-candidate-rule',category='official_school_record',fields=('state',))
+        check(False,'fixture-subject-mismatch',actor='fixture-peer')
+        check(False,'unknown-fixture-request',actor='UNTRUSTED_ACTOR_VALUE')
+        check(False,'unknown-fixture-request',category='unknown')
+        check(False,'unknown-fixture-request',request_id=True)
+        check(False,'unknown-fixture-request',request_id=1000001)
+        check(False,'outside-fixture-scope',actor_scope=('assignment',b'F'*16,b'B'*16))
+        check(False,'outside-fixture-scope',target_scope=('assignment',b'X'*16,b'A'*16))
+        check(False,'invalid-scope',target_scope=None)
+        check(False,'version-mismatch',policy_digest='0'*64)
+        check(False,'version-mismatch',matrix_digest='0'*64)
+        check(False,'ratification-claim-unverified',claimed_status='RATIFIED')
+        for field in ('student_name','external_id','report_body','raw_evidence','score','secret','*'):
+            check(False,'field-not-allowlisted',fields=(field,))
+        check(False,'duplicate-field',fields=('state','state'))
+        check(False,'invalid-field-selection',fields=())
+        check(False,'invalid-field-selection',fields=['state'])
+        check(False,'invalid-field-selection',fields=(None,))
+        check(False,'field-not-allowlisted',fields=('state','evaluation_count'))
+        print('VL_ST12_EXPORT_FIXTURE_PASS','closed-catalogue','subject-scope','minimized',
+              'receipt-bound','operational-export-denied',flush=True)
+
+    def test_retention_profiles(self):
+        from storage_retention_audit import inspect_offline
+        for profile in ('A','S','T'):
+            for journal in ('wal','delete'):
+                with self.subTest(profile=profile,journal=journal):
+                    with tempfile.TemporaryDirectory() as folder:
+                        root=Path(folder).resolve()
+                        prepare_private_fixture(root)
+                        marker=root/MARKER
+                        marker.write_bytes(b'0');marker.chmod(0o600)
+                        path=root/'candidate.sqlite'
+                        with InstallationOwner(root):
+                            result=runner.migrate(path,profile,app_version='st12',journal_mode=journal)
+                        install=Installation(root,Path(path.name),runner.APPLICATION_ID[profile],result['to'],journal)
+                        report=inspect_offline(install)
+                        self.assertEqual(report,inspect_offline(install))
+                        self.assertEqual(report['profile'],profile)
+                        self.assertEqual(report['disposition'],'retain-all')
+                        self.assertTrue(all(n==0 for n in report['counts'].values()))
+                        self.assertFalse(report['delete_authorized'])
+                        self.assertFalse(report['export_authorized'])
+                        self.assertFalse(report['quota_release_authorized'])
+                        with InstallationOwner(root):
+                            with self.assertRaises(Busy):
+                                inspect_offline(install)
+                        with closing(sqlite3.connect(path)) as db:
+                            self.assertEqual(db.execute('PRAGMA integrity_check').fetchone(),('ok',))
+                            self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(),[])
+                        print('VL_ST12_RETENTION_PROFILE_PASS',profile,journal,flush=True)
 
 
 if __name__=='__main__': unittest.main()

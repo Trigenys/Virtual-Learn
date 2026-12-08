@@ -15,7 +15,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 HERE=Path(__file__).resolve().parent
-CORE=HERE.parent/'sqlite-core'
+CORE=Path(os.environ['VL_ST07_COMPOSED_CORE']).resolve(strict=True) if 'VL_ST07_COMPOSED_CORE' in os.environ else HERE.parent/'sqlite-core'
 sys.path.insert(0,str(CORE))
 from local_cas import LocalCAS,StorageError
 from pack_archive import ArchiveIdentity
@@ -190,6 +190,63 @@ def exercise(root,trust,f):
         assert db.execute('SELECT count(*) FROM installed_packs').fetchone()==(1,)
         assert cas.verify(sha(b'asset'),5).read_bytes()==b'asset'
 
+def exercise_composed(root,trust,f):
+    """Reuse the real signed fixture through the DC03 writer, not a new trust adapter."""
+    from contextlib import closing
+    from dc02_connection_factory import Installation,ReferenceFactory
+    from dc03_owner import InstallationOwner,MARKER
+    from dc03_runtime import RuntimeConnections
+    from dc03_test_fixtures import prepare_private_fixture
+    from storage_dc03_bridge import PackWriter
+    from dc03_storage_integration_test import POLICY,GROWTH,LIMITS
+    import migration_runner as runner
+    journal=os.environ['VL_ST07_COMPOSED_JOURNAL']
+    assert journal in ('wal','delete') and f.get('format','zip32')=='zip32'
+    root.mkdir(mode=0o700 if os.name=='posix' else 0o777)
+    root=root.resolve()
+    prepare_private_fixture(root)
+    marker=root/MARKER
+    marker.write_bytes(b'0');marker.chmod(0o600)
+    dbfile=root/'candidate.sqlite'
+    raw=base64.b64decode(f['base'],validate=True)
+    data=base64.b64decode(f['archive'],validate=True)
+    path=root/'candidate.zip'
+    path.write_bytes(data)
+    exact=ArchiveIdentity(sha(data),len(data))
+    unsigned,approved,revoked=(decode(f[k]) for k in ('unsigned','approved','revoked'))
+    with InstallationOwner(root):
+        migrated=runner.migrate(dbfile,'A',app_version='st07-composed',journal_mode=journal)
+        LocalCAS(root/'cas')
+    install=Installation(root,Path(dbfile.name),runner.APPLICATION_ID['A'],migrated['to'],journal)
+    pool=RuntimeConnections(ReferenceFactory(install),**LIMITS)
+    try:
+        writer=PackWriter(pool,quota=ZipQuota(POLICY,GROWTH),trust=trust,platform='win-x64')
+        def attempt(meta):
+            return writer.import_bound_archive(path,raw,meta,1,exact,size=16384).result(45)
+        def states():
+            return pool.read(lambda db:db.execute('SELECT state FROM installed_packs').fetchall())
+        reject(lambda:attempt(unsigned))
+        assert states()==[] and not list((root/'cas'/'staging').iterdir())
+        release=attempt(approved)
+        assert states()==[('verified',)]
+        assert attempt(approved)==release
+        writer.activate(release,approved,2,size=16384).result(45)
+        assert states()==[('active',)]
+        reject(lambda:attempt(revoked))
+        reject(lambda:attempt(approved))
+        assert states()==[('active',)]
+        assert (root/'cas'/'objects'/sha(b'asset')[:2]/sha(b'asset')).read_bytes()==b'asset'
+        assert not list((root/'cas'/'staging').iterdir())
+    finally:
+        assert pool.close(45)
+    with closing(sqlite3.connect(dbfile)) as db:
+        assert db.execute('PRAGMA integrity_check').fetchone()==('ok',)
+        assert db.execute('PRAGMA foreign_key_check').fetchall()==[]
+        assert db.execute('SELECT state FROM installed_packs').fetchall()==[('active',)]
+    print('VL_ST07_SIGNED_COMPOSED_PASS',type(trust).__name__,journal,
+          'unsigned=refused','activation=ok','revoked=refused','rollback=refused',flush=True)
+
+
 def main():
     if sys.argv[1] in ('build','build-tholos','build-tholos-extra'):
         raw=base64.b64decode(sys.stdin.read(),validate=True)
@@ -198,11 +255,12 @@ def main():
         return
     f=json.load(sys.stdin);root=Path(f['dir'])
     legacy=TrustSession(f['node'],HERE/'trust_session.cjs',os.environ['TUF_MODULE'],f['cache'],f['anchorPath'],f['identity'])
-    exercise(root/'legacy-bound',legacy,f)
+    campaign=exercise_composed if 'VL_ST07_COMPOSED_CORE' in os.environ else exercise
+    campaign(root/'legacy-bound',legacy,f)
     journal=Journal(root/'bound-journal.sqlite',MemoryAnchor(),'fixture-device','fixture-repo','fixture-epoch')
     journal.bootstrap(decode(f['initial']),f['clock'])
     anchored=ContinuityTrustSession(f['node'],os.environ['TUF_MODULE'],journal)
-    exercise(root/'anchored-bound',anchored,f)
+    campaign(root/'anchored-bound',anchored,f)
     print('PASS both trust adapters: missing, wrong, valid, repacked, revoked and rollback variants')
 
 if __name__=='__main__': main()

@@ -72,6 +72,13 @@ test('physical variant and manifest closure authorized together by both trust ad
  const result=spawnSync(python,[script,'verify'],{input,encoding:'utf8',timeout:90000});
  assert.equal(result.status,0,(result.stderr||'')+'\n'+(result.stdout||'')+'\n'+String(result.error));
  assert.match(result.stdout,/PASS both trust adapters/);
+ if(process.env.VL_ST07_COMPOSED_CORE){
+  const journal=process.env.VL_ST07_COMPOSED_JOURNAL;
+  assert.ok(['wal','delete'].includes(journal));
+  for(const adapter of ['TrustSession','ContinuityTrustSession'])
+   assert.ok(result.stdout.includes('VL_ST07_SIGNED_COMPOSED_PASS '+adapter+' '+journal+' '),result.stdout);
+  console.log(result.stdout);
+ }
 });
 
 test('Tholos laboratory signed import through real pinned native bridge',{skip:!process.env.VL_THOLOS_BRIDGE},async t=>{

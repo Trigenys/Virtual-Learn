@@ -46,12 +46,12 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: 41f091b08e9a019d32575b1f368e6e42b6f8b2ae
+          ref: cfe395cf4a34ae787b4439972fa1ac114666b326
           path: .st08-dc03-reference
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: 0c7e75007d8d5cb377e0689a9c2101765fd18d9a
+          ref: eaa99520162519eb92bcafe7c7f468c4934ce5e7
           path: .st08-db06-reference
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
@@ -74,11 +74,15 @@ jobs:
                             'exchange_spike.py', 'pack_lifecycle.py',
                             'pack_archive.py', 'content_format.py', 'glb_preflight.py',
                             'tholos_candidate.py', 'trusted_pack_session.py', 'archive_quarantine.py']),
-              (root / '.st08-dc03-reference', '41f091b08e9a019d32575b1f368e6e42b6f8b2ae',
+              (root / '.st08-dc03-reference', 'cfe395cf4a34ae787b4439972fa1ac114666b326',
                ['dc02_connection_factory.py', 'dc03_connections.py', 'dc03_owner.py',
                 'dc03_runtime.py', 'dc03_wal.py', 'dc03_windows_security.py',
-                'dc03_test_fixtures.py']),
-              (root / '.st08-db06-reference', '0c7e75007d8d5cb377e0689a9c2101765fd18d9a',
+                'dc03_test_fixtures.py', 'dc02_profile_admission.py',
+                'test_dc02_connection_contract.py', 'test_dc02_factory.py',
+                'dc02_profile_integration_test.py', 'test_dc03_connections.py',
+                'test_dc03_owner.py', 'test_dc03_runtime.py', 'test_dc03_wal.py',
+                'test_dc03_final_guard.py', 'dc03_real_integration_test.py']),
+              (root / '.st08-db06-reference', 'eaa99520162519eb92bcafe7c7f468c4934ce5e7',
                ['migration_runner.py', 'migration_durability.py', 'profile_schema.py']),
           ]
           for checkout, expected, names in inputs:
@@ -104,6 +108,16 @@ jobs:
                       raise RuntimeError('source blob mismatch: ' + name)
                   print('SOURCE', name, expected_blob, hashlib.sha256(dst.read_bytes()).hexdigest(), flush=True)
           env = dict(os.environ, PYTHONPATH=str(target), PYTHONUTF8='1')
+          # Run the existing reference tests on the same verified composition.
+          # The native C harness remains a separate qualification; this is Python.
+          subprocess.run([sys.executable, '-P', '-m', 'unittest', '-v',
+                          'test_dc02_connection_contract', 'test_dc02_factory',
+                          'dc02_profile_integration_test'],
+                         cwd=target, env=env, check=True, timeout=180)
+          subprocess.run([sys.executable, '-P', '-m', 'unittest', '-v',
+                          'test_dc03_connections', 'test_dc03_owner', 'test_dc03_runtime',
+                          'test_dc03_wal', 'test_dc03_final_guard', 'dc03_real_integration_test'],
+                         cwd=target, env=env, check=True, timeout=180)
           subprocess.run([sys.executable, '-P', '-m', 'unittest', '-v', 'dc03_storage_integration_test', 'test_derived_cache'],
                          cwd=target, env=env, check=True, timeout=180)
           PY

@@ -796,8 +796,8 @@ with patch('storage_gc_journal.os.replace',side_effect=boundary):
 class BackupIntegration(unittest.TestCase):
     make=StorageIntegration.make
 
-    def destination(self):
-        t=tempfile.TemporaryDirectory()
+    def destination(self,*,volume=None):
+        t=tempfile.TemporaryDirectory(dir=volume)
         self.addCleanup(t.cleanup)
         root=Path(t.name).resolve()
         prepare_private_fixture(root)
@@ -809,7 +809,7 @@ class BackupIntegration(unittest.TestCase):
     def exercise(self,journal):
         import io
         from pack_lifecycle import Packs
-        from storage_consistent_backup import create_backup,verify_backup
+        from storage_consistent_backup import create_backup,verify_backup,restore_candidate,_bytes
         initial=self.make(journal)
         result=migrate_owned(initial,runner,'A',policy=POLICY,sql_growth=GROWTH,
                              backup_growth=8*MIB,app_version='st11')
@@ -858,6 +858,61 @@ class BackupIntegration(unittest.TestCase):
                 create_backup(installation,broken,require_distinct_volume=False)
         self.assertFalse((broken/'completion.json').exists())
         with self.assertRaises(StorageError): verify_backup(broken)
+        # Mutate the original after backup. Restoration must recover the
+        # snapshot, not read the live source. No source installation swap.
+        with InstallationOwner(installation.root):
+            with closing(sqlite3.connect(installation.path(),autocommit=True)) as db:
+                db.execute("INSERT INTO quota_fixture VALUES ('after backup')")
+        receipt_hash=hashlib.sha256(_bytes(checked)).hexdigest()
+        recovery=self.destination(volume=disposable_fault_volume())
+        separate_restore=recovery.stat().st_dev!=dest.stat().st_dev
+        with self.assertRaisesRegex(StorageError,'backup receipt mismatch'):
+            restore_candidate(dest,recovery,expected_digest='0'*64,policy=POLICY,
+                              require_distinct_volume=separate_restore)
+        self.assertEqual({p.name for p in recovery.iterdir()},{MARKER})
+        with self.assertRaises(StorageError):
+            restore_candidate(dest,recovery,expected_digest=receipt_hash,policy=Quota(CAPS,1,4096),
+                              require_distinct_volume=separate_restore)
+        self.assertEqual({p.name for p in recovery.iterdir()},{MARKER})
+        receipt=restore_candidate(dest,recovery,expected_digest=receipt_hash,policy=POLICY,
+                                  require_distinct_volume=separate_restore)
+        candidate=recovery/'candidate'
+        self.assertFalse(receipt['activation_authorized'])
+        self.assertFalse(receipt['delete_authorized'])
+        self.assertFalse(receipt['quota_release_authorized'])
+        self.assertTrue(receipt['trust_requalification_required'])
+        self.assertEqual(json.loads((recovery/'restored.json').read_bytes()),receipt)
+        self.assertFalse((candidate/MARKER).exists())
+        with self.assertRaises(RuntimeError):
+            with InstallationOwner(candidate): self.fail('candidate unexpectedly admitted')
+        self.assertEqual((candidate/'cas'/'objects'/digest[:2]/digest).read_bytes(),data)
+        with closing(sqlite3.connect(candidate/'candidate.sqlite')) as db:
+            self.assertEqual(db.execute('SELECT v FROM quota_fixture').fetchall(),[('committed',)])
+            self.assertEqual(db.execute('SELECT state FROM installed_packs').fetchall(),[('active',)])
+            self.assertEqual(db.execute('SELECT exact_manifest FROM pack_manifests').fetchall(),[(raw,)])
+            self.assertEqual(db.execute('PRAGMA integrity_check').fetchone(),('ok',))
+            self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(),[])
+        with closing(sqlite3.connect(installation.path())) as db:
+            self.assertEqual(db.execute('SELECT v FROM quota_fixture ORDER BY rowid').fetchall(),
+                             [('committed',),('after backup',)])
+        self.assertEqual(verify_backup(dest),checked)
+        with self.assertRaisesRegex(StorageError,'empty restore destination'):
+            restore_candidate(dest,recovery,expected_digest=receipt_hash,policy=POLICY,
+                              require_distinct_volume=separate_restore)
+        incomplete=self.destination()
+        with patch('storage_gc_audit.audit_owned',side_effect=StorageError('injected reconciliation failure')):
+            with self.assertRaisesRegex(StorageError,'injected reconciliation failure'):
+                restore_candidate(dest,incomplete,expected_digest=receipt_hash,policy=POLICY,
+                                  require_distinct_volume=False)
+        self.assertFalse((incomplete/'restored.json').exists())
+        self.assertFalse((incomplete/'candidate'/MARKER).exists())
+        with self.assertRaisesRegex(StorageError,'empty restore destination'):
+            restore_candidate(dest,incomplete,expected_digest=receipt_hash,policy=POLICY,
+                              require_distinct_volume=False)
+        if disposable_fault_volume() is not None:
+            self.assertTrue(separate_restore)
+        print('VL_ST11_RESTORE_PASS',journal,'distinct_volume='+str(separate_restore).lower(),
+              'snapshot=ok','reconciliation=ok','activation=denied',flush=True)
         target=dest/'objects'/digest[:2]/digest
         target.write_bytes(b'X'*len(data))
         with self.assertRaisesRegex(StorageError,'backup object digest mismatch'):

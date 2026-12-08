@@ -598,6 +598,52 @@ class GCIntegration(unittest.TestCase):
         self.assertFalse(report['delete_authorized'])
         self.assertFalse(report['quota_release_authorized'])
         self.assertEqual(report,audit_offline(installation,external_pins=(Pin('replay',depid),)))
+        from storage_gc_journal import observe, resume
+        with InstallationOwner(root):
+            (root/'gc-audit').mkdir()
+        pins=(Pin('replay',depid),)
+        plan=observe(installation,policy=POLICY,external_pins=pins)
+        pid=plan['plan_id']
+        self.assertEqual(plan['observed'],report['observation_digest'])
+        self.assertEqual(resume(installation,policy=POLICY,plan_id=pid,external_pins=pins)['state'],'unchanged')
+        journal_path=root/'gc-audit'/'current.json'
+        old_record=journal_path.read_bytes()
+        with patch('storage_gc_journal.os.replace',side_effect=OSError('injected publication interruption')):
+            with self.assertRaisesRegex(OSError,'injected publication interruption'):
+                resume(installation,policy=POLICY,plan_id=pid,external_pins=pins)
+        self.assertEqual(journal_path.read_bytes(),old_record)
+        self.assertEqual(list((root/'gc-audit').iterdir()),[journal_path])
+        with self.assertRaises(StorageError):
+            resume(installation,policy=Quota(CAPS,1,4096),plan_id=pid,external_pins=pins)
+        self.assertEqual(journal_path.read_bytes(),old_record)
+        with self.assertRaises(StorageError):
+            resume(installation,policy=POLICY,plan_id='wrong',external_pins=pins)
+        with InstallationOwner(root):
+            cas.path(h(b'orphan')).write_bytes(b'ORPHAN')
+        stale=resume(installation,policy=POLICY,plan_id=pid,external_pins=pins)
+        self.assertEqual(stale['state'],'stale')
+        self.assertNotEqual(stale['current'],stale['observed'])
+        self.assertFalse(stale['delete_authorized'])
+        self.assertFalse(stale['quota_release_authorized'])
+        self.assertIn(h(b'orphan'),audit_offline(installation)['content_digest_mismatch'])
+        with InstallationOwner(root):
+            cas.path(h(b'orphan')).write_bytes(b'orphan')
+        self.assertEqual(resume(installation,policy=POLICY,plan_id=pid,external_pins=pins)['state'],'stale')
+        fresh=observe(installation,policy=POLICY,external_pins=pins)
+        self.assertNotEqual(fresh['plan_id'],pid)
+        # A new durable reference invalidates a report even if the CAS bytes
+        # and reachable release set are unchanged.
+        with InstallationOwner(root):
+            with closing(sqlite3.connect(installation.path(),autocommit=True)) as db:
+                db.execute('PRAGMA foreign_keys=ON')
+                db.execute('INSERT INTO content_references VALUES(?,?,?,?,?,?,?,?,?,?)',
+                    (b'Y'*16,activeid,'lesson','2',bytes.fromhex(h(active)),'other','1','variant','rubric',bytes.fromhex(h(active))))
+        self.assertEqual(resume(installation,policy=POLICY,plan_id=fresh['plan_id'],external_pins=pins)['state'],'stale')
+        journal_path.write_bytes(b'{"truncated":')
+        with self.assertRaises(StorageError):
+            observe(installation,policy=POLICY,external_pins=pins)
+        self.assertEqual(journal_path.read_bytes(),b'{"truncated":')
+        print('VL_ST10_JOURNAL_PASS',journal,'same_size=stale','new_pin=stale','interruption=preserved',flush=True)
         (root/'backups'/'unqualified.sqlite.gpg').write_bytes(b'unknown encrypted artifact')
         self.assertIn('backup-artifact-unqualified',audit_offline(installation)['blockers'])
         pool=RuntimeConnections(ReferenceFactory(installation),**LIMITS)

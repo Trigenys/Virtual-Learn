@@ -6,6 +6,9 @@ reference modules on PYTHONPATH after reviewing the dependency composition.
 from contextlib import closing
 from pathlib import Path
 import sqlite3
+import hashlib
+import json
+import zipfile
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -16,8 +19,12 @@ from dc03_connections import Busy
 from dc03_owner import InstallationOwner, MARKER
 from dc03_runtime import RuntimeConnections
 from dc03_test_fixtures import prepare_private_fixture
-from local_cas import StorageError
-from storage_dc03_bridge import submit_sql, migrate_owned
+from local_cas import StorageError, LocalCAS
+from storage_dc03_bridge import submit_sql, migrate_owned, PackWriter
+from storage_admission import ZipQuota, PackWriteAdmission
+from pack_archive import ArchiveIdentity
+from trusted_pack_session import TrustedPacks
+from dc02_connection_factory import authorize
 from storage_quota import Bytes, Quota
 
 MIB=1024**2
@@ -77,6 +84,86 @@ class StorageIntegration(unittest.TestCase):
 
     def test_wal(self): self.exercise('wal')
     def test_delete(self): self.exercise('delete')
+
+
+class PackIntegration(unittest.TestCase):
+    make=StorageIntegration.make
+    # A fixture authority for composition only. Real signed TUF is covered
+    # separately by the existing ST-06 suite; this is not a new trust adapter.
+    def exercise_pack(self,journal):
+        initial=self.make(journal)
+        result=migrate_owned(initial,runner,'A',policy=POLICY,sql_growth=GROWTH,
+                             backup_growth=8*MIB,app_version='st08')
+        installation=Installation(initial.root,initial.relative_db,initial.application_id,result['to'],journal)
+        root=installation.root
+        data=b'pack-fixture'
+        digest=hashlib.sha256(data).hexdigest()
+        raw=json.dumps(dict(v=1,pack='st08-fixture',version='1',platform='win-x64',sequence=1,
+            assets=[dict(sha256=digest,size=len(data),media_type='application/octet-stream',purpose='fixture')],
+            dependencies=[]),separators=(',',':')).encode()
+        archive=root/'candidate.zip'
+        with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_STORED) as z:
+            for name,content in [('manifest.json',raw),('assets/'+digest,data)]:
+                z.writestr(zipfile.ZipInfo(name,date_time=(2020,1,1,0,0,0)),content)
+        identity=ArchiveIdentity(hashlib.sha256(archive.read_bytes()).hexdigest(),archive.stat().st_size)
+        class FixtureTrust:
+            cache=root/'trust'
+            def authorize(self,metadata,raws,*,artifact=None):
+                if metadata!={'fixture':b'approved'} or raws!=[raw]:
+                    raise StorageError('fixture authorization refused')
+                if artifact is not None and artifact!=dict(manifest=hashlib.sha256(raw).hexdigest(),
+                    format='zip32',sha256=identity.sha256,size=identity.size):
+                    raise StorageError('fixture artifact refused')
+                return frozenset([hashlib.sha256(raw).hexdigest()])
+        trust=FixtureTrust()
+        with InstallationOwner(root):
+            LocalCAS(root/'cas')
+            trust.cache.mkdir()
+        pool=RuntimeConnections(ReferenceFactory(installation),**LIMITS)
+        quota=ZipQuota(POLICY,GROWTH)
+        meta={'fixture':b'approved'}
+        try:
+            writer=PackWriter(pool,quota=quota,trust=trust,platform='win-x64')
+            def count():
+                return pool.read(lambda db:db.execute('SELECT count(*) FROM installed_packs').fetchone()[0])
+            self.assertEqual(writer.put_asset(data,digest,size=len(data)).result(15).read_bytes(),data)
+            with self.assertRaises(StorageError):
+                writer.stage(raw,{},1,size=4096).result(15)
+            self.assertEqual(count(),0)
+            with patch.object(PackWriteAdmission,'before_commit',side_effect=StorageError('injected commit refusal')):
+                with self.assertRaisesRegex(StorageError,'injected commit refusal'):
+                    writer.stage(raw,meta,1,size=4096).result(15)
+            self.assertEqual(count(),0)
+            release=writer.stage(raw,meta,1,size=4096).result(15)
+            self.assertEqual(count(),1)
+            self.assertEqual(writer.import_bound_archive(archive,raw,meta,1,identity,size=4096).result(15),release)
+            with patch.object(PackWriteAdmission,'before_commit',side_effect=StorageError('injected activation refusal')):
+                with self.assertRaisesRegex(StorageError,'injected activation refusal'):
+                    writer.activate(release,meta,2,size=4096).result(15)
+            self.assertEqual(pool.read(lambda db:db.execute('SELECT state FROM installed_packs').fetchone()),('verified',))
+            writer.activate(release,meta,2,size=4096).result(15)
+            self.assertEqual(pool.read(lambda db:db.execute('SELECT state FROM installed_packs').fetchone()),('active',))
+            def authorizer_probe(db):
+                TrustedPacks(db,LocalCAS(root/'cas'),'win-x64',trust,storage_quota=quota,
+                             admitted_db_file=installation.path(),base_authorizer=authorize)
+                with self.assertRaises(sqlite3.DatabaseError):
+                    db.execute('PRAGMA foreign_keys=OFF')
+                with self.assertRaises(sqlite3.DatabaseError):
+                    db.execute('DELETE FROM installed_packs')
+                return db.execute('PRAGMA foreign_keys').fetchone()
+            self.assertEqual(pool.submit(authorizer_probe,size=1).result(15),(1,))
+            with self.assertRaises(Busy):
+                migrate_owned(installation,runner,'A',policy=POLICY,sql_growth=GROWTH,backup_growth=8*MIB,app_version='st08')
+            self.assertFalse(list((root/'cas'/'staging').iterdir()))
+        finally:
+            self.assertTrue(pool.close(15))
+        with closing(sqlite3.connect(installation.path())) as db:
+            self.assertEqual(db.execute('SELECT state FROM installed_packs').fetchone(),('active',))
+            self.assertEqual(db.execute('PRAGMA integrity_check').fetchone(),('ok',))
+            self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(),[])
+
+    def test_pack_wal(self): self.exercise_pack('wal')
+    def test_pack_delete(self): self.exercise_pack('delete')
 
 
 if __name__=='__main__': unittest.main()

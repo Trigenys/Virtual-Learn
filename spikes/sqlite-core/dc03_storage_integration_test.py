@@ -1149,6 +1149,78 @@ with patch('migration_durability.publish_backup',side_effect=boundary):
 
 
 class RetentionIntegration(unittest.TestCase):
+
+    def test_candidate_authority(self):
+        from storage_retention_audit import authority_matrix,assess_authority,policy_record
+        matrix=authority_matrix()
+        self.assertEqual(matrix,authority_matrix())
+        self.assertEqual(matrix['policy_digest'],policy_record()['digest'])
+        self.assertEqual(matrix['status'],'PROPOSED')
+        self.assertFalse(matrix['authority_provider_qualified'])
+        scope=('assignment',b'I'*16,b'A'*16)
+        base=dict(category='confirmed_bundle',request='purge-review',role='retention_officer',
+                  actor_scope=scope,target_scope=scope,policy_digest=matrix['policy_digest'],
+                  matrix_digest=matrix['digest'])
+        def check(compatible,reason=None,**overrides):
+            decision=assess_authority(**(base|overrides))
+            self.assertEqual(decision['candidate_review_compatible'],compatible)
+            self.assertEqual(decision['decision'],'DENY')
+            self.assertEqual(decision['policy_status'],'PROPOSED')
+            for key in ('authorized','delete_authorized','export_authorized','quota_release_authorized'):
+                self.assertIs(decision[key],False)
+            self.assertIn('policy-not-ratified',decision['blockers'])
+            if reason:self.assertIn(reason,decision['reasons'])
+            self.assertNotIn('actor_scope',decision)
+            self.assertNotIn('target_scope',decision)
+            return decision
+        check(True)
+        check(False,'protected-record',category='unsubmitted_work')
+        check(False,'protected-record',category='pending_submission')
+        check(False,'protected-record',protected=True)
+        check(False,'hold-present',hold=True)
+        check(False,'no-candidate-rule',role='student')
+        check(False,'no-candidate-rule',role='teacher')
+        check(False,'no-candidate-rule',role='admin')
+        check(False,'no-candidate-rule',role='operator')
+        check(False,'scope-mismatch',actor_scope=('assignment',b'J'*16,b'A'*16))
+        check(False,'scope-mismatch',actor_scope=('assignment',b'I'*16,b'B'*16))
+        check(False,'scope-mismatch',actor_scope=('session',b'I'*16,b'A'*16))
+        check(False,'invalid-scope',actor_scope=('assignment',b'I'*16,bytes(16)))
+        check(False,'invalid-scope',actor_scope=['assignment',b'I'*16,b'A'*16])
+        check(False,'invalid-scope',actor_scope=None)
+        check(False,'version-mismatch',policy_digest='0'*64)
+        check(False,'version-mismatch',matrix_digest='0'*64)
+        check(False,'ratification-claim-unverified',claimed_status='RATIFIED')
+        check(False,'ratification-claim-unverified',claimed_status='APPROVED')
+        check(False,'invalid-request',protected=1)
+        check(False,'invalid-request',hold=None)
+        check(False,'invalid-request',category=['confirmed_bundle'])
+        check(False,'no-candidate-rule',category='unknown')
+        check(False,'no-candidate-rule',request='purge')
+        check(True,category='official_school_record',request='export-review',role='teacher')
+        check(False,'no-candidate-rule',category='official_school_record',request='export-review',role='student')
+        check(True,category='official_school_record',request='archive-review')
+        check(True,category='unsubmitted_work',request='export-review',role='student',protected=True)
+        check(True,category='pending_submission',request='export-review',role='teacher',protected=True)
+        install=('installation',b'I'*16,b'I'*16)
+        check(True,category='teacher_backup',request='restore-review',role='operator',
+              actor_scope=install,target_scope=install)
+        check(False,'no-candidate-rule',category='official_school_record',request='export-review',role='teacher',
+              actor_scope=install,target_scope=install)
+        check(False,'invalid-scope',actor_scope=('installation',b'I'*16,b'B'*16),
+              target_scope=('installation',b'I'*16,b'B'*16))
+        # Every declared rule is review-compatible only for its exact scope;
+        # every rule's execution remains denied even with matching identities.
+        for rule in matrix['rules']:
+            s=(rule['scope'],b'I'*16,b'I'*16 if rule['scope']=='installation' else b'A'*16)
+            args=dict(category=rule['category'],request=rule['request'],role=rule['role'],
+                      actor_scope=s,target_scope=s)
+            check(True,**args)
+            check(False,'scope-mismatch',**(args|{'actor_scope':(s[0],b'J'*16,b'J'*16 if s[0]=='installation' else s[2])}))
+        self.assertEqual(matrix,authority_matrix())
+        print('VL_ST12_AUTHORITY_MATRIX_PASS',len(matrix['rules']),
+              'default=deny','scope=exact','ratification=unverified',flush=True)
+
     def test_retention_profiles(self):
         from storage_retention_audit import inspect_offline
         for profile in ('A','S','T'):

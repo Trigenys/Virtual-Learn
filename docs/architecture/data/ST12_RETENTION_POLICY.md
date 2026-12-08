@@ -64,3 +64,36 @@ P-03/suppression-fixture/1 : journal indépendant du snapshot, racine privée pr
 Restauration : réutilise la fixture ST11 WAL/DELETE, y ajoute une table synthétique dédiée avant backup (aucune migration canonique). Journal indépendant alimenté après restauration ; vérification du backup attendu, du reçu de restauration attendu, des octets DB et de la réconciliation ST10 actuelle, owner des trois racines, candidat non activable. Catalogue strict de quatre enregistrements, un confirmé et réconcilié, un pending, un dossier officiel, un confirmé non réconcilié. Les demandes post-snapshot sont rejouées en mémoire ; un hold est collant, annulation retire la demande. Seul un confirmé réconcilié sans hold peut apparaître dans la liste simulée. Aucune ligne supprimée ou masquée dans la DB, aucun crédit quota, aucun nouveau droit. L'historique de décisions est synthétique et non ratifié. L'exercice ne constitue pas un registre juridique, une vraie procédure de suppression ni une barrière d'admission sur une installation réelle.
 
 Tests : même réconciliation répétée, refus ancre ancienne, troncature, modification d'un événement, reçu incorrect, propriétaire concurrent et échec injecté avant publication ; les quatre sujets restent en DB, octets DB inchangés, intégrité/FK, marker absent. Les campagnes ST11 plain existantes permettent aussi d'exercer le volume distinct logique Linux. L'arrêt brutal du processus de ce ledger et son cycle de rétention, signature/ancre de confiance, identité/autorité réelle, legal holds et replay complet opérationnel restent à qualifier. Aucun export ni purge effective, aucun nouveau mesureur/workflow. Résultats exacts à enregistrer dans #58.
+
+
+## R4 — Revue de sortie expérimentale (2026-12-08)
+
+Les sections historiques de préparation ci-dessus sont conservées ; les résultats exécutés suivants les complètent. Critère canonique #58 inchangé : « Politiques P-03 versionnées et approuvées, données officielles/non remises conservées, purge/export/audit/restore et réapplication des suppressions ; aucune durée candidate traitée comme obligation légale. »
+
+### Preuves vérifiées
+
+- R0 : [composition 48049442906](https://github.com/Trigenys/Virtual-Learn/actions/runs/48049442906), 31/31 par OS, 12 sous-cas A/S/T WAL/DELETE ; [DT01 48049444465](https://github.com/Trigenys/Virtual-Learn/actions/runs/48049444465) 349/349 par OS, fixtures métier S/T (non remis, pending, ACK, officiel, résultats finalisés après retrait de sélection). A peuplé non qualifié.
+- R1 : [48051794320](https://github.com/Trigenys/Virtual-Learn/actions/runs/48051794320), 32/32 par OS, 20 règles de demande de revue ; aucune autorité effective.
+- R2 : [48053095953](https://github.com/Trigenys/Virtual-Learn/actions/runs/48053095953), 33/33 par OS, cinq catégories de projection synthétique et reçu diagnostique non signé/non durable.
+- R3 : [48055099479](https://github.com/Trigenys/Virtual-Learn/actions/runs/48055099479), head 5ee5779bec1e1b62a2084d148ac33be04d606f52, [Linux](https://github.com/Trigenys/Virtual-Learn/actions/runs/48055099479/job/147438516177) 33/33 (5.113 s) + 4/4 (0.885 s), [Windows](https://github.com/Trigenys/Virtual-Learn/actions/runs/48055099479/job/147438515621) 33/33 (24.250 s). Six marqueurs REPLAY_FIXTURE_PASS, deux sur volume logique distinct Linux ; marqueurs authority/export et douze sous-cas profils confirmés de nouveau. Module storage_retention_audit.py blob 8c27359cba0970fcb83a269984ab8300d423ec3c, SHA256 36099453627706d9969a0524fe1468f30145b4c70cd6269c5005d38a74a46d26 identique dans les deux logs. Références composées DC03 41f091b08e9a019d32575b1f368e6e42b6f8b2ae, DB06 0c7e75007d8d5cb377e0689a9c2101765fd18d9a. Python 3.13.18 Linux / 3.13.17 Windows. [DT01 48055100070](https://github.com/Trigenys/Virtual-Learn/actions/runs/48055100070) SUCCESS ; [SR03 48055099905](https://github.com/Trigenys/Virtual-Learn/actions/runs/48055099905) FAILURE, #105 ouverte.
+- Les suites rejouées ne sont pas cumulées comme preuves indépendantes. R3 interruption injectée avant publication, pas arrêt brutal réel du ledger ; les arrêts réels ST11 ne sont pas transposables à ce ledger.
+
+### Correspondance au critère de sortie
+
+| Exigence existante | Preuve candidate | Reste ouvert |
+|---|---|---|
+| P-03 versionnées et approuvées | Représentation versionnée, digest et matrice, refus d'une ratification déclarée | Approbation D027, établissement/juriste, preuve d'autorité réelle, adoption et cycle de politique |
+| Données officielles/non remises conservées | Inventaire read-only et fixtures S/T, résultats historiques, hold et pending | Couverture réelle, A peuplé, autorité des holds et références externes |
+| Purge/export/audit | Simulation de revue, projection fermée, reçu diagnostique et journal de décisions synthétiques | Autorisation métier et légale, export opérationnel et archivage, audit durable, exécution de purge et preuve de résultat ; aucun effacement activé |
+| Restore et réapplication | Six réconciliations de candidat ST11, comparaison DB/receipt/backup, ré-audit ST10 et replay idempotent sans mutation | Ancre authentifiée hors sauvegarde, gestion atomique de l'avance ancre/journal, reprise de publication, réapplication opérationnelle, admission avant activation, cycle de rétention des backups |
+| Durées candidates non légales | Aucun TTL destructif, distinction PROPOSED | Qualification juridique et paramétrage ratifié |
+
+Aucun critère supplémentaire ni modification de baseline. Périmètre expérimental R0–R3 consolidé, R4 soumis à revue indépendante ; ST12 PARTIEL proposé sur #107, 0/1 critère canonique accepté. Pas de preuve de suppression effective ; pas d'acceptation automatique ni de passage de la gate backend.
+
+### APL
+
+Trois observations comparables (départ déclaré→dernière preuve composée) : [R1](https://github.com/Trigenys/Virtual-Learn/issues/58#issuecomment-7515747474) 141.9775 s / 480 s ; [R2](https://github.com/Trigenys/Virtual-Learn/issues/58#issuecomment-7515934933) 138.3651648 s / 360 s ; [R3](https://github.com/Trigenys/Virtual-Learn/issues/58#issuecomment-7516235199) 164.7308453 s / 420 s. Total fenêtres disjointes 445.0735101 s / 1260 s, ratio descriptif 0.35323, erreur relative signée moyenne -64.26 %, 0/3 dans plages de jugement (non probabilistes). Même chantier et forte réutilisation ; pas de coefficient généralisable, pas de mesure d'effort. [R4 baseline documentaire](https://github.com/Trigenys/Virtual-Learn/issues/58#issuecomment-7518490788) endpoint dernier commit documentaire vérifié, distinct des trois paires, CI éventuelle séparée. Aucun nouveau mesureur ni recalibration rétrospective.
+
+### Suite
+
+Clôture des travaux expérimentaux ST08–ST12, pas du chantier canonique. Revue indépendante de #107, décisions D027 et résolution #105 avant intégration ; consolider les dépendances de #99 → #103 → #104 → #106 → #107 dans cet ordre avec contrôles après chaque intégration, sans fusion implicite. Ne pas répéter les campagnes acquises ; concentrer les nouveaux travaux sur les gates résiduelles ST06/07, qualification cible et gouvernance P03. Vérifier les autres domaines Database & Storage avant ouverture du backend métier.

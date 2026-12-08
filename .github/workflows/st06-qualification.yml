@@ -25,6 +25,9 @@ concurrency:
 jobs:
   security-evidence:
     uses: ./.github/workflows/sr03-cve-watch.yml
+    with:
+      # Only the full Linux+Windows qualification matrix owns both host checks.
+      host_drift_in_qualification: ${{ !(github.ref != 'refs/heads/main' && (contains(github.event.head_commit.message || '', 'tpm(st06):') || contains(github.event.head_commit.message || '', 'attest(st06):') || contains(github.event.head_commit.message || '', 'deploy(st06):'))) }}
     secrets:
       NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
 
@@ -58,7 +61,8 @@ jobs:
         run: |
           # setup-python links the system SQLite on Linux: bring it to the declared security update.
           sudo apt-get update -q
-          timeout 90s sudo apt-get install -y --no-install-recommends libsqlite3-0
+          # Match the standalone SR-03 Linux host inventory, including TPM tools.
+          timeout 90s sudo apt-get install -y --no-install-recommends libsqlite3-0 swtpm tpm2-tools
       - name: Checkout reviewed component-watch engine (AppFactory)
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -77,9 +81,11 @@ jobs:
           cd .st06-evidence
           npm ci --ignore-scripts --no-audit --no-fund
           node -p "require('./node_modules/tuf-js/package.json').version"
-      - name: Full SQLite regression
+      - name: Full SQLite regression with DT-01 baseline
         if: always() && !cancelled()
-        run: python -m unittest discover -s spikes/sqlite-core -p 'test_*.py' -v
+        run: |
+          test -s spikes/sqlite-core/test_baseline.json
+          python spikes/sqlite-core/check_regression.py --report .st06-evidence/dt01-regression.json
       - name: ST-07 reference validator and synthetic geometry qualification
         if: always() && !cancelled()
         run: |
@@ -126,7 +132,6 @@ jobs:
       - name: Isolated virtual TPM protocol laboratory
         if: matrix.os == 'ubuntu-latest' && !cancelled() && (contains(github.event.head_commit.message || '', 'tpm(st06):') || contains(github.event.head_commit.message || '', 'binding(st06):') || contains(github.event.head_commit.message || '', 'qualify(st06):'))
         run: |
-          timeout 90s sudo apt-get install -y --no-install-recommends swtpm tpm2-tools
           python spikes/tuf-offline/test_tpm_lab.py .st06-evidence/tpm-lab.json
           export TUF_MODULE="$(node -p "require('node:path').resolve('.st06-evidence/node_modules/tuf-js')")"
           export ST06_NV_EXTEND_REAL=1
@@ -136,7 +141,6 @@ jobs:
       - name: Isolated NV Certify authority laboratory
         if: matrix.os == 'ubuntu-latest' && !cancelled() && (contains(github.event.head_commit.message || '', 'attest(st06):') || contains(github.event.head_commit.message || '', 'qualify(st06):'))
         run: |
-          timeout 90s sudo apt-get install -y --no-install-recommends swtpm tpm2-tools
           export TUF_MODULE="$(node -p "require('node:path').resolve('.st06-evidence/node_modules/tuf-js')")"
           export ST06_NV_ATTESTATION_REAL=1
           export ST06_NV_ATTESTATION_REPORT="$PWD/.st06-evidence/nv-attestation.json"
@@ -191,6 +195,11 @@ jobs:
           npm audit --json > npm-audit.json || audit_status=$?
           cat npm-audit.json
           exit "$audit_status"
+      - name: Verify declared component versions (SR-03 drift guard)
+        if: always() && !cancelled()
+        run: |
+          test "$(git -C .component-watch-engine rev-parse HEAD)" = "0b467bcec86648b60380796534e8dda56bee67fb"
+          bash security/supply-chain/verify-installed.sh .component-watch-engine host
       - name: Package the qualified prebuilt authority image (no VPS build)
         if: matrix.os == 'ubuntu-latest' && success() && (contains(github.event.head_commit.message || '', 'ops-full(st06):') || (github.event_name == 'workflow_dispatch' && inputs.authority_release == true))
         run: |
@@ -247,11 +256,6 @@ jobs:
         run: |
           export VL_DATA="$HOME/.local/share/virtual-learn-trust" VL_PORT=8797 VL_UID="$(id -u)" VL_GID="$(id -g)"
           if test -f "$VL_DATA/compose.env"; then docker compose --project-name virtual-learn-trust --env-file "$VL_DATA/compose.env" -f deploy/trust-authority/compose.yml down; fi
-      - name: Verify declared component versions (SR-03 drift guard)
-        if: always() && !cancelled()
-        run: |
-          test "$(git -C .component-watch-engine rev-parse HEAD)" = "0b467bcec86648b60380796534e8dda56bee67fb"
-          bash security/supply-chain/verify-installed.sh .component-watch-engine host
       - name: Preserve experimental dependency lock and reports
         if: always() && !cancelled()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -269,6 +273,7 @@ jobs:
             .st06-evidence/nv-continuity.json
             .st06-evidence/nv-attestation.json
             .st06-evidence/continuity-model.json
+            .st06-evidence/dt01-regression.json
             .st06-evidence/windows-tbs.json
             .st06-evidence/auth-discovery.json
           include-hidden-files: true

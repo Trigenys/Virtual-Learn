@@ -74,4 +74,26 @@ class Portable(unittest.TestCase):
   with self.assertRaises(sqlite3.IntegrityError):self.dst.execute('UPDATE received_evidence SET displayed_text=\'fake\'')
   self.assertEqual(self.dst.execute('PRAGMA foreign_key_check').fetchall(),[])
  def test_legacy_adapter_rejects_v2(self):self.reject(lambda:x.receive(self.dst,self.e,authenticated_sender=self.t.worker,local_recipient=self.t.rec,now=11,sign_receipt=sign))
+ def test_gc_reference_authors(self):
+  from storage_gc_authors import scan_authors
+  self.submit();ack=self.receive();x.acknowledge(self.src,ack,verify_receipt=verify)
+  self.dst.executescript(Path(__file__).with_name('011_interop.sql').read_text())
+  for d,profile in ((self.src,'S'),(self.dst,'T')):
+   d.commit();d.execute('PRAGMA query_only=ON');d.execute('BEGIN')
+   try:
+    report=scan_authors(d,profile)
+    kinds={a['kind'] for a in report['authors']}
+    self.assertFalse(any(v.startswith('invalid-') or v.startswith('missing-') for v in report['blockers']))
+    self.assertIn('assignment',kinds)
+    self.assertIn('unresolved-assignment-reference',report['blockers'])
+    self.assertEqual(report['roots'],[])
+    self.assertEqual(report['pack_digest_hints'],[H.hex()])
+    if profile=='S':
+     self.assertTrue({'submission','submission-bundle','outbox','delivery-receipt','scientific-evidence'}<=kinds)
+    else:
+     self.assertTrue({'received-submission','received-bundle','acceptance-receipt','inbox','received-evidence'}<=kinds)
+     self.assertIn('legacy-bundle-external-replay-unqualified',report['blockers'])
+    self.assertEqual(report,scan_authors(d,profile))
+   finally:
+    d.rollback();d.execute('PRAGMA query_only=OFF')
 if __name__=='__main__':unittest.main(verbosity=2)

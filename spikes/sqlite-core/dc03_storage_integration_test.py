@@ -526,4 +526,271 @@ with InstallationOwner(root):
     def test_mixed_delete(self): self.exercise_load('delete')
 
 
+class GCIntegration(unittest.TestCase):
+    make=StorageIntegration.make
+
+    def exercise(self,journal):
+        from storage_gc_audit import audit_offline, Pin
+        from pack_lifecycle import Packs
+        import io
+        initial=self.make(journal)
+        result=migrate_owned(initial,runner,'A',policy=POLICY,sql_growth=GROWTH,
+                             backup_growth=8*MIB,app_version='st10',target=8)
+        installation=Installation(initial.root,initial.relative_db,initial.application_id,result['to'],journal)
+        root=installation.root
+        def h(data): return hashlib.sha256(data).hexdigest()
+        def raw(pack,version,sequence,data,dependencies=()):
+            return json.dumps(dict(v=1,pack=pack,version=version,platform='win-x64',sequence=sequence,
+                assets=[dict(sha256=h(data),size=len(data),media_type='application/octet-stream',
+                             purpose='fixture')],dependencies=list(dependencies)),separators=(',',':')).encode()
+        with InstallationOwner(root):
+            cas=LocalCAS(root/'cas')
+            with closing(sqlite3.connect(installation.path(),autocommit=True)) as db:
+                db.execute('PRAGMA foreign_keys=ON')
+                db.execute('PRAGMA recursive_triggers=ON')
+                packs=Packs(db,cas,'win-x64',lambda raw:True)
+                dep=raw('dependency','1',1,b'dep')
+                prev=raw('lesson','1',1,b'old',[h(dep)])
+                active=raw('lesson','2',2,b'new',[h(dep)])
+                verified=raw('other','1',1,b'verified')
+                for data in (b'dep',b'old',b'new',b'verified',b'orphan',b'registered'):
+                    cas.put(io.BytesIO(data),h(data),len(data))
+                depid=packs.stage(dep,1)
+                previd=packs.stage(prev,1)
+                packs.activate(previd,2)
+                activeid=packs.stage(active,3)
+                packs.activate(activeid,4)
+                verifiedid=packs.stage(verified,5)
+                db.execute('INSERT INTO asset_objects VALUES(?,?,?)',(bytes.fromhex(h(b'registered')),10,1))
+                # Current immutability guarantees must remain enabled.
+                with self.assertRaises(sqlite3.IntegrityError):
+                    db.execute('DELETE FROM asset_objects WHERE sha256=?',(bytes.fromhex(h(b'registered')),))
+                db.execute('INSERT INTO content_references VALUES(?,?,?,?,?,?,?,?,?,?)',
+                    (b'R'*16,None,'missing','1',b'P'*32,'experiment','1','variant','rubric',b'M'*32))
+                db.execute('INSERT INTO content_references VALUES(?,?,?,?,?,?,?,?,?,?)',
+                    (b'W'*16,previd,'lesson','1',bytes.fromhex(h(prev)),'experiment','1','variant','rubric',bytes.fromhex(h(prev))))
+                payload=b'{}'
+                db.execute('INSERT INTO run_execution_manifests VALUES(?,?,?,?,?,?,?)',
+                    (b'E'*16,b'W'*16,b'D'*32,'fixture-runtime',1,hashlib.sha256(payload).digest(),payload))
+        # Actual DB06 upgrade creates and verifies a backup of v8 with these
+        # records. No synthetic backup pin injected into the audit.
+        result=migrate_owned(installation,runner,'A',policy=POLICY,sql_growth=GROWTH,
+                             backup_growth=8*MIB,app_version='st10')
+        self.assertTrue(Path(result['backup']).is_file())
+        installation=Installation(root,initial.relative_db,initial.application_id,result['to'],journal)
+        report=audit_offline(installation,external_pins=(Pin('replay',depid),))
+        self.assertEqual(report['roots']['active'],[activeid.hex()])
+        self.assertEqual(report['roots']['previous'],[previd.hex()])
+        self.assertEqual(set(report['roots']['backup']),{r.hex() for r in (depid,previd,activeid,verifiedid)})
+        self.assertEqual(set(report['roots']['replay']),{depid.hex(),previd.hex()})
+        self.assertEqual(report['roots']['work'],[previd.hex()])
+        self.assertIn(('work','content_references',(b'W'*16).hex(),previd.hex()),report['durable_pin_sources'])
+        self.assertIn(('replay','run_execution_manifests',(b'E'*16).hex(),previd.hex()),report['durable_pin_sources'])
+        self.assertEqual(set(report['backup_protected_assets']),{h(v) for v in (b'dep',b'old',b'new',b'verified',b'registered')})
+        self.assertEqual([x['version'] for x in report['backup_evidence']],[1,8])
+        self.assertIn('backup-unresolved-content-reference',report['blockers'])
+        self.assertEqual(set(report['reachable_releases']),{r.hex() for r in (depid,previd,activeid,verifiedid)})
+        self.assertEqual(set(report['reachable_assets']),{h(v) for v in (b'dep',b'old',b'new',b'verified')})
+        self.assertEqual(report['registered_not_reached'],[h(b'registered')])
+        self.assertEqual(report['unregistered_observed'],[h(b'orphan')])
+        self.assertIn('unresolved-content-reference',report['blockers'])
+        self.assertFalse(report['complete'])
+        self.assertFalse(report['delete_authorized'])
+        self.assertFalse(report['quota_release_authorized'])
+        self.assertEqual(report,audit_offline(installation,external_pins=(Pin('replay',depid),)))
+        from storage_gc_journal import observe, resume
+        with InstallationOwner(root):
+            (root/'gc-audit').mkdir()
+        pins=(Pin('replay',depid),)
+        plan=observe(installation,policy=POLICY,external_pins=pins)
+        pid=plan['plan_id']
+        self.assertEqual(plan['observed'],report['observation_digest'])
+        self.assertEqual(resume(installation,policy=POLICY,plan_id=pid,external_pins=pins)['state'],'unchanged')
+        journal_path=root/'gc-audit'/'current.json'
+        old_record=journal_path.read_bytes()
+        with patch('storage_gc_journal.os.replace',side_effect=OSError('injected publication interruption')):
+            with self.assertRaisesRegex(OSError,'injected publication interruption'):
+                resume(installation,policy=POLICY,plan_id=pid,external_pins=pins)
+        self.assertEqual(journal_path.read_bytes(),old_record)
+        self.assertEqual(list((root/'gc-audit').iterdir()),[journal_path])
+        with self.assertRaises(StorageError):
+            resume(installation,policy=Quota(CAPS,1,4096),plan_id=pid,external_pins=pins)
+        self.assertEqual(journal_path.read_bytes(),old_record)
+        with self.assertRaises(StorageError):
+            resume(installation,policy=POLICY,plan_id='wrong',external_pins=pins)
+        with InstallationOwner(root):
+            cas.path(h(b'orphan')).write_bytes(b'ORPHAN')
+        stale=resume(installation,policy=POLICY,plan_id=pid,external_pins=pins)
+        self.assertEqual(stale['state'],'stale')
+        self.assertNotEqual(stale['current'],stale['observed'])
+        self.assertFalse(stale['delete_authorized'])
+        self.assertFalse(stale['quota_release_authorized'])
+        self.assertIn(h(b'orphan'),audit_offline(installation)['content_digest_mismatch'])
+        with InstallationOwner(root):
+            cas.path(h(b'orphan')).write_bytes(b'orphan')
+        self.assertEqual(resume(installation,policy=POLICY,plan_id=pid,external_pins=pins)['state'],'stale')
+        fresh=observe(installation,policy=POLICY,external_pins=pins)
+        self.assertNotEqual(fresh['plan_id'],pid)
+        # A new durable reference invalidates a report even if the CAS bytes
+        # and reachable release set are unchanged.
+        with InstallationOwner(root):
+            with closing(sqlite3.connect(installation.path(),autocommit=True)) as db:
+                db.execute('PRAGMA foreign_keys=ON')
+                db.execute('INSERT INTO content_references VALUES(?,?,?,?,?,?,?,?,?,?)',
+                    (b'Y'*16,activeid,'lesson','2',bytes.fromhex(h(active)),'other','1','variant','rubric',bytes.fromhex(h(active))))
+        self.assertEqual(resume(installation,policy=POLICY,plan_id=fresh['plan_id'],external_pins=pins)['state'],'stale')
+        journal_path.write_bytes(b'{"truncated":')
+        with self.assertRaises(StorageError):
+            observe(installation,policy=POLICY,external_pins=pins)
+        self.assertEqual(journal_path.read_bytes(),b'{"truncated":')
+        print('VL_ST10_JOURNAL_PASS',journal,'same_size=stale','new_pin=stale','interruption=preserved',flush=True)
+        (root/'backups'/'unqualified.sqlite.gpg').write_bytes(b'unknown encrypted artifact')
+        self.assertIn('backup-artifact-unqualified',audit_offline(installation)['blockers'])
+        pool=RuntimeConnections(ReferenceFactory(installation),**LIMITS)
+        try:
+            with self.assertRaises(Busy):
+                audit_offline(installation)
+        finally:
+            self.assertTrue(pool.close(10))
+        with InstallationOwner(root):
+            # Synthetic damage only: a missing file and a size discrepancy.
+            cas.path(h(b'registered')).unlink()
+            cas.path(h(b'orphan')).write_bytes(b'orphan unchanged identity')
+            cas.path(h(b'new')).write_bytes(b'wrong size')
+        damaged=audit_offline(installation)
+        self.assertEqual(damaged['missing'],[h(b'registered')])
+        self.assertEqual(damaged['size_mismatch'],[h(b'new')])
+        self.assertIn('missing-backup-protected-object',damaged['blockers'])
+        self.assertFalse(damaged['delete_authorized'])
+        self.assertTrue(cas.path(h(b'orphan')).exists())
+        with closing(sqlite3.connect(installation.path())) as db:
+            self.assertEqual(db.execute('PRAGMA integrity_check').fetchone(),('ok',))
+            self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(),[])
+        print('VL_ST10_DRY_RUN_PASS',journal,'delete_authorized=false','quota_release_authorized=false',flush=True)
+
+
+    def exercise_journal_crash(self,journal):
+        from storage_gc_journal import observe,reconcile,assess_purge
+        import io
+        initial=self.make(journal)
+        result=migrate_owned(initial,runner,'A',policy=POLICY,sql_growth=GROWTH,
+                             backup_growth=8*MIB,app_version='st10')
+        installation=Installation(initial.root,initial.relative_db,initial.application_id,result['to'],journal)
+        root=installation.root
+        directory=root/'gc-audit'
+        data=b'journal-crash-fixture'
+        digest=hashlib.sha256(data).hexdigest()
+        with InstallationOwner(root):
+            directory.mkdir()
+            cas=LocalCAS(root/'cas')
+            cas.put(io.BytesIO(data),digest,len(data))
+        published=observe(installation,policy=POLICY)
+        current=directory/'current.json'
+        previous=current.read_bytes()
+        unknown=directory/'operator-note'
+        unknown.write_bytes(b'preserve this evidence')
+        child_code="""
+import sys
+from pathlib import Path
+from unittest.mock import patch
+from threading import Event
+from dc02_connection_factory import Installation
+from storage_gc_journal import resume
+from storage_quota import Bytes,Quota
+root=Path(sys.argv[1])
+installation=Installation(root,Path('candidate.sqlite'),int(sys.argv[2]),int(sys.argv[3]),sys.argv[4])
+caps=Bytes(**{n:64*1024**2 for n in vars(Bytes())})
+policy=Quota(caps,128*1024**2,4096)
+def boundary(*args):
+    print('VL_GC_JOURNAL_BEFORE_REPLACE',flush=True)
+    Event().wait(45)
+    raise RuntimeError('fixture parent did not interrupt')
+with patch('storage_gc_journal.os.replace',side_effect=boundary):
+    resume(installation,policy=policy,plan_id=sys.argv[5])
+"""
+        log=root/'gc-crash.log'
+        with log.open('wb') as out:
+            child=subprocess.Popen([sys.executable,'-c',child_code,str(root),str(installation.application_id),
+                       str(installation.version),journal,published['plan_id']],
+                       stdout=out,stderr=subprocess.STDOUT)
+            try:
+                deadline=monotonic()+15
+                while monotonic()<deadline and child.poll() is None:
+                    if b'VL_GC_JOURNAL_BEFORE_REPLACE' in log.read_bytes():
+                        break
+                    sleep(.02)
+                self.assertIn(b'VL_GC_JOURNAL_BEFORE_REPLACE',log.read_bytes())
+                with self.assertRaises(Busy):
+                    with InstallationOwner(root): self.fail('child owner bypassed')
+                self.assertEqual(len(list(directory.glob('.observation-*'))),1)
+                child.kill()
+                self.assertNotEqual(child.wait(timeout=10),0)
+            finally:
+                if child.poll() is None:
+                    child.kill()
+                    child.wait(timeout=10)
+        self.assertEqual(current.read_bytes(),previous)
+        residue=next(directory.glob('.observation-*'))
+        residue_before=residue.read_bytes()
+        # Change only a reference after the interrupted publication.
+        with InstallationOwner(root):
+            with closing(sqlite3.connect(installation.path(),autocommit=True)) as db:
+                db.execute('INSERT INTO content_references VALUES(?,?,?,?,?,?,?,?,?,?)',
+                    (b'Z'*16,None,'unknown','1',b'P'*32,'experiment','1','variant','rubric',b'M'*32))
+        result=reconcile(installation,policy=POLICY,plan_id=published['plan_id'])
+        self.assertEqual(result['record']['state'],'stale')
+        self.assertFalse(result['delete_authorized'])
+        self.assertEqual(result['residues']['abandoned'],[dict(name=residue.name,bytes=len(residue_before),
+                                  sha256=hashlib.sha256(residue_before).hexdigest())])
+        self.assertEqual(result['residues']['unknown'],[unknown.name])
+        self.assertEqual(residue.read_bytes(),residue_before)
+        self.assertEqual(unknown.read_bytes(),b'preserve this evidence')
+        self.assertEqual(reconcile(installation,policy=POLICY,plan_id=published['plan_id']),result)
+        decision=assess_purge(installation,plan_id=published['plan_id'],digest=digest)
+        self.assertFalse(decision['delete_authorized'])
+        self.assertFalse(decision['quota_release_authorized'])
+        self.assertTrue({'stale-observation','purge-not-authorized','reference-coverage-incomplete',
+                         'unreconciled-journal-residues'}<=set(decision['blockers']))
+        self.assertEqual(cas.path(digest).read_bytes(),data)
+        # No promotion, even when the abandoned temporary is a valid record.
+        current.unlink()  # disposable fixture only
+        with self.assertRaises(StorageError):
+            reconcile(installation,policy=POLICY,plan_id=published['plan_id'])
+        self.assertFalse(current.exists())
+        self.assertEqual(residue.read_bytes(),residue_before)
+        with closing(sqlite3.connect(installation.path())) as db:
+            self.assertEqual(db.execute('SELECT v FROM quota_fixture').fetchall(),[('committed',)])
+            self.assertEqual(db.execute('PRAGMA integrity_check').fetchone(),('ok',))
+            self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(),[])
+        print('VL_ST10_JOURNAL_CRASH_PASS',journal,'residue=preserved','stale=refused','purge=denied',flush=True)
+
+    def test_journal_crash_wal(self): self.exercise_journal_crash('wal')
+    def test_journal_crash_delete(self): self.exercise_journal_crash('delete')
+
+    def test_gc_wal(self): self.exercise('wal')
+    def test_gc_delete(self): self.exercise('delete')
+
+    def test_other_profiles(self):
+        from storage_gc_audit import audit_offline
+        for profile in ('S','T'):
+            for journal in ('wal','delete'):
+                with self.subTest(profile=profile,journal=journal):
+                    with tempfile.TemporaryDirectory() as folder:
+                        root=Path(folder).resolve()
+                        prepare_private_fixture(root)
+                        marker=root/MARKER
+                        marker.write_bytes(b'0')
+                        marker.chmod(0o600)
+                        path=root/'candidate.sqlite'
+                        with InstallationOwner(root):
+                            result=runner.migrate(path,profile,app_version='st10',journal_mode=journal)
+                            LocalCAS(root/'cas')
+                        installation=Installation(root,Path(path.name),runner.APPLICATION_ID[profile],result['to'],journal)
+                        report=audit_offline(installation)
+                        self.assertFalse(report['complete'])
+                        self.assertFalse(report['delete_authorized'])
+                        self.assertEqual(report['protected_assets'],[])
+                        self.assertEqual('teacher-received-replay-provider-unqualified' in report['blockers'],profile=='T')
+
+
 if __name__=='__main__': unittest.main()

@@ -927,4 +927,117 @@ class BackupIntegration(unittest.TestCase):
     def test_backup_delete(self): self.exercise('delete')
 
 
+class SealedBackupIntegration(unittest.TestCase):
+    make=StorageIntegration.make
+    destination=BackupIntegration.destination
+
+    def test_sealed_backup(self):
+        import io
+        import shutil
+        from pack_lifecycle import Packs
+        from storage_consistent_backup import create_backup,verify_backup,_bytes
+        from storage_sealed_backup import seal_backup,restore_sealed,_private
+        if not shutil.which('gpg') or not shutil.which('gpgconf'):
+            if os.name=='posix': self.fail('GnuPG required for Linux seal gate')
+            self.skipTest('GnuPG unavailable on this Windows runner')
+        priv=self.destination()
+        pub=self.destination()
+        for home in (priv,pub):
+            self.addCleanup(subprocess.run,['gpgconf','--homedir','.','--kill','all'],
+                            cwd=home,capture_output=True,timeout=30)
+        # Reuse DB06 test_migrations keyring fixture and command shape.
+        def gpg(home,*args,stdin=None):
+            return subprocess.run(['gpg','--homedir','.','--batch','--pinentry-mode','loopback',
+                        '--passphrase','',*args],cwd=home,stdin=stdin,stdout=subprocess.PIPE,
+                        stderr=subprocess.PIPE,check=True,timeout=120).stdout
+        gpg(priv,'--quick-generate-key','ST11 fixture <fixture@example.invalid>','rsa2048','encr','1d')
+        fpr=next(line.split(':')[9] for line in gpg(priv,'--with-colons','--list-keys').decode().splitlines() if line.startswith('fpr:'))
+        public_key=priv/'public.asc'
+        public_key.write_bytes(gpg(priv,'--armor','--export',fpr))
+        with public_key.open('rb') as key:
+            gpg(pub,'--import',stdin=key)
+        for journal in ('wal','delete'):
+            with self.subTest(journal=journal):
+                initial=self.make(journal)
+                result=migrate_owned(initial,runner,'A',policy=POLICY,sql_growth=GROWTH,
+                                     backup_growth=8*MIB,app_version='st11')
+                install=Installation(initial.root,initial.relative_db,initial.application_id,result['to'],journal)
+                data=b'ST11 confidential synthetic asset'
+                digest=hashlib.sha256(data).hexdigest()
+                raw=json.dumps(dict(v=1,pack='sealed',version='1',platform='win-x64',sequence=1,
+                    assets=[dict(sha256=digest,size=len(data),media_type='application/octet-stream',
+                                 purpose='fixture')],dependencies=[]),separators=(',',':')).encode()
+                with InstallationOwner(install.root):
+                    cas=LocalCAS(install.root/'cas')
+                    cas.put(io.BytesIO(data),digest,len(data))
+                    with closing(sqlite3.connect(install.path(),autocommit=True)) as db:
+                        db.execute('PRAGMA foreign_keys=ON')
+                        db.execute('PRAGMA recursive_triggers=ON')
+                        packs=Packs(db,cas,'win-x64',lambda _:True)
+                        packs.activate(packs.stage(raw,1),2)
+                plain=self.destination()
+                work=self.destination()
+                sealed=self.destination()
+                create_backup(install,plain,require_distinct_volume=False)
+                checked=verify_backup(plain)
+                expected=hashlib.sha256(_bytes(checked)).hexdigest()
+                with self.assertRaisesRegex(runner.MigrationError,'public keys only'):
+                    seal_backup(plain,sealed,work,expected_digest=expected,recipient=fpr,
+                                gnupg_home=priv,require_distinct_volume=False)
+                self.assertEqual({p.name for p in sealed.iterdir()},{MARKER})
+                self.assertEqual({p.name for p in work.iterdir()},{MARKER})
+                if os.name=='posix':
+                    work.chmod(0o755)
+                    try:
+                        with self.assertRaises(RuntimeError):
+                            seal_backup(plain,sealed,work,expected_digest=expected,recipient=fpr,
+                                        gnupg_home=pub,require_distinct_volume=False)
+                    finally: work.chmod(0o700)
+                elif os.name=='nt':
+                    subprocess.run(['icacls',str(work),'/grant','*S-1-1-0:(OI)(CI)R'],
+                                   check=True,capture_output=True)
+                    try:
+                        with self.assertRaises(RuntimeError):
+                            seal_backup(plain,sealed,work,expected_digest=expected,recipient=fpr,
+                                        gnupg_home=pub,require_distinct_volume=False)
+                    finally: prepare_private_fixture(work)
+                receipt=seal_backup(plain,sealed,work,expected_digest=expected,recipient=fpr,
+                                    gnupg_home=pub,require_distinct_volume=False)
+                self.assertEqual({p.name for p in sealed.iterdir()},{MARKER,'snapshot.gpg'})
+                self.assertEqual({p.name for p in work.iterdir()},{MARKER})
+                cipher=sealed/'snapshot.gpg'
+                _private(cipher)
+                saved=cipher.read_bytes()
+                self.assertNotIn(data,saved)
+                self.assertNotIn(b'SQLite format 3',saved)
+                self.assertEqual(receipt['cipher']['sha256'],hashlib.sha256(saved).hexdigest())
+                self.assertEqual(verify_backup(plain),checked)
+                recovery=self.destination()
+                kwargs=dict(expected_cipher_digest=receipt['cipher']['sha256'],
+                            expected_backup_digest=expected,policy=POLICY,require_distinct_volume=False)
+                with self.assertRaises(runner.MigrationError):
+                    restore_sealed(sealed,recovery,work,gnupg_home=pub,**kwargs)
+                self.assertEqual({p.name for p in recovery.iterdir()},{MARKER})
+                self.assertEqual({p.name for p in work.iterdir()},{MARKER})
+                restored=restore_sealed(sealed,recovery,work,gnupg_home=priv,**kwargs)
+                self.assertFalse(restored['activation_authorized'])
+                self.assertEqual((recovery/'candidate'/'cas'/'objects'/digest[:2]/digest).read_bytes(),data)
+                with closing(sqlite3.connect(recovery/'candidate'/'candidate.sqlite')) as db:
+                    self.assertEqual(db.execute('SELECT exact_manifest FROM pack_manifests').fetchall(),[(raw,)])
+                    self.assertEqual(db.execute('SELECT v FROM quota_fixture').fetchall(),[('committed',)])
+                    self.assertEqual(db.execute('PRAGMA integrity_check').fetchone(),('ok',))
+                    self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(),[])
+                self.assertFalse((recovery/'candidate'/MARKER).exists())
+                self.assertEqual({p.name for p in work.iterdir()},{MARKER})
+                damaged=bytearray(saved);damaged[-1]^=1;cipher.write_bytes(damaged)
+                empty=self.destination()
+                with self.assertRaisesRegex(StorageError,'ciphertext digest mismatch'):
+                    restore_sealed(sealed,empty,work,gnupg_home=priv,**kwargs)
+                self.assertEqual({p.name for p in empty.iterdir()},{MARKER})
+                self.assertEqual({p.name for p in work.iterdir()},{MARKER})
+                self.assertEqual(cas.path(digest).read_bytes(),data)
+                print('VL_ST11_SEALED_PASS',journal,'roundtrip=ok','public_only=ok',
+                      'acl_refusal=ok','tamper=refused','activation=denied',flush=True)
+
+
 if __name__=='__main__': unittest.main()

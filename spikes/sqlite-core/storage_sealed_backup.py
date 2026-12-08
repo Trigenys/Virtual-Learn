@@ -9,9 +9,9 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import tempfile
+from contextlib import contextmanager
+import uuid
 import zipfile
-import re
 import shutil
 
 from dc03_owner import InstallationOwner, MARKER
@@ -39,6 +39,25 @@ def _private(path,directory=False):
     else:
         s=path.stat()
         require(s.st_uid==os.getuid() and not s.st_mode&0o077,'private backup path required')
+
+
+def _mkdir_private(path,*,exist_ok=False):
+    # Python 3.13 special-cases mode 0700 on Windows and may introduce
+    # a different DACL. Use inheritance from the validated private parent,
+    # then check the actual child's DACL before any sensitive write.
+    _private(path.parent,True)
+    path.mkdir(mode=0o700 if os.name=='posix' else 0o777,exist_ok=exist_ok)
+    _private(path,True)
+
+
+@contextmanager
+def _workspace(root,prefix):
+    path=root/(prefix+uuid.uuid4().hex)
+    _mkdir_private(path)
+    try:
+        yield path
+    finally:
+        shutil.rmtree(path)
 
 
 def _restrict(path):
@@ -115,9 +134,9 @@ def _unpack(archive,stage,expected_digest):
                 'unexpected sealed member')
         _write_member(z,'completion.json',stage/'completion.json',len(raw),expected_digest)
         _write_member(z,'database.sqlite',stage/name,dbbytes,hash_name(db['sha256']))
-        objects=stage/'objects';objects.mkdir(mode=0o700);_private(objects,True)
+        objects=stage/'objects';_mkdir_private(objects)
         for h,n in sorted(descriptors.items()):
-            shard=objects/h[:2];shard.mkdir(mode=0o700,exist_ok=True);_private(shard,True)
+            shard=objects/h[:2];_mkdir_private(shard,exist_ok=True)
             _write_member(z,'assets/'+h,shard/h,n,h)
     # The stage is a new private backup root with no active DB runtime.
     marker=stage/MARKER
@@ -141,8 +160,7 @@ def seal_backup(backup,destination,workspace,*,expected_digest,recipient,gnupg_h
         require(len(record['assets'])<=MAX_ASSETS,'sealed asset count')
         _space(work,MAX_ARCHIVE)
         _space(dest,MAX_CIPHER)
-        with tempfile.TemporaryDirectory(prefix='st11-seal-',dir=work) as folder:
-            temp=Path(folder);_private(temp,True)
+        with _workspace(work,'st11-seal-') as temp:
             archive=temp/'snapshot.zip'
             with zipfile.ZipFile(archive,'x',compression=zipfile.ZIP_STORED,allowZip64=False) as z:
                 z.write(src/'completion.json','completion.json')
@@ -185,8 +203,7 @@ def restore_sealed(backup,destination,workspace,*,expected_cipher_digest,expecte
         # Separate workspace capacity and reserve: archive + decoded backup
         # can coexist. This is a conservative preflight, not reservation.
         _space(work,MAX_ARCHIVE+MAX_BYTES+MAX_RECORD)
-        with tempfile.TemporaryDirectory(prefix='st11-open-',dir=work) as folder:
-            temp=Path(folder);_private(temp,True)
+        with _workspace(work,'st11-open-') as temp:
             archive=temp/'snapshot.zip'
             fd=os.open(archive,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
             with os.fdopen(fd,'wb') as out,cipher.open('rb') as inp:
@@ -195,7 +212,7 @@ def restore_sealed(backup,destination,workspace,*,expected_cipher_digest,expecte
                 out.flush();os.fsync(out.fileno())
             _private(archive)
             require(0<archive.stat().st_size<=MAX_ARCHIVE,'decrypted archive bound')
-            stage=temp/'verified';stage.mkdir(mode=0o700);_private(stage,True)
+            stage=temp/'verified';_mkdir_private(stage)
             _unpack(archive,stage,expected_backup_digest)
             return restore_candidate(stage,dest,expected_digest=expected_backup_digest,
                                      policy=policy,require_distinct_volume=require_distinct_volume)

@@ -37,7 +37,7 @@ def _identity(db,profile,version):
     manifests=[]
     total=0
     for release,h,pack,version_code,platform,sequence,raw in _rows(db,
-        'SELECT r.release_id,r.manifest_digest,r.pack_code,r.pack_version,p.platform,p.sequence,p.exact_manifest '
+        'SELECT r.release_id,r.manifest_digest,r.pack_code,r.version,p.platform,p.sequence,p.exact_manifest '
         'FROM content_releases r JOIN pack_manifests p USING(release_id)'):
         total+=len(raw)
         require(total<=MAX_BYTES,'manifest byte bound')
@@ -109,7 +109,7 @@ def create_backup(installation,destination,*,require_distinct_volume=True):
             require({p.name for p in dest.iterdir()}=={MARKER},'empty backup destination required')
             profile=next((k for k,v in runner.APPLICATION_ID.items() if v==installation.application_id),None)
             require(profile is not None,'backup profile')
-            state=inventory(root,db_name=source.name)
+            inventory(root,db_name=source.name)
             with closing(sqlite3.connect(source.as_uri()+'?mode=ro',uri=True)) as db:
                 db.execute('PRAGMA query_only=ON')
                 expected=_identity(db,profile,installation.version)

@@ -186,6 +186,8 @@ class CacheWriter:
             if command=='put': return cache.put(*args)
             if command=='invalidate': return cache.invalidate(*args)
             if command=='trim': return cache.trim(*args)
+            if command=='trim_step': return cache.trim_step(*args)
+            if command=='recover_pending': return cache.recover_pending()
             raise StorageError('unknown cache command')
         from dc03_connections import Busy
         # Same condition as Connections.submit (reentrant default lock).
@@ -210,6 +212,12 @@ class CacheWriter:
         return self._submit('trim',(target_bytes,),size)
 
 
+    def trim_step(self,target_bytes,*,size):
+        return self._submit('trim_step',(target_bytes,),size)
+
+    def recover_pending(self,*,size):
+        return self._submit('recover_pending',(),size)
+
     def resolve(self,key,build,*,size):
         """Background-only cache-aside reconstruction, never on the writer.
 
@@ -228,7 +236,7 @@ class CacheWriter:
             raise StorageError('invalid cache reconstruction request')
         try:
             existing=self.get(key,size=size).result()
-        except Busy:
+        except (Busy,OSError):
             existing=None
         if existing is not None:
             return existing,'hit'
@@ -243,4 +251,6 @@ class CacheWriter:
             return data,'uncached-writer-busy'
         except StorageError:
             return data,'uncached-admission-or-conflict'
+        except OSError:
+            return data,'uncached-io'
         return data,'rebuilt'

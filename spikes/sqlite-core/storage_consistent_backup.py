@@ -291,7 +291,7 @@ def restore_candidate(backup,destination,*,expected_digest,policy,require_distin
             cas=root/'cas'
             _mkdir_private(cas);objects=cas/'objects';_mkdir_private(objects);_mkdir_private(cas/'staging')
             for digest,size in record['assets']:
-                folder=objects/digest[:2];folder.mkdir(exist_ok=True)
+                folder=objects/digest[:2];_mkdir_private(folder,exist_ok=True)
                 require(shutil.disk_usage(dest).free>=policy.reserve+size,'restore volume reserve')
                 _copy(source/'objects'/digest[:2]/digest,folder/digest,size,digest)
             require(_bytes(_read_identity(dbfile,record['profile'],record['version']))==

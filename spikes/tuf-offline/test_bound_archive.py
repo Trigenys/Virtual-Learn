@@ -202,7 +202,7 @@ def exercise_composed(root,trust,f):
     import migration_runner as runner
     journal=os.environ['VL_ST07_COMPOSED_JOURNAL']
     assert journal in ('wal','delete') and f.get('format','zip32')=='zip32'
-    root.mkdir()
+    root.mkdir(mode=0o700 if os.name=='posix' else 0o777)
     root=root.resolve()
     prepare_private_fixture(root)
     marker=root/MARKER

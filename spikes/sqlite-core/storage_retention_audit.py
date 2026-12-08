@@ -113,3 +113,97 @@ def inspect_offline(installation):
                 return inspect_retention(db,profile)
             finally:
                 db.execute('ROLLBACK')
+
+
+# Proposed authority matrix. This is a reviewable model, not an access
+# control provider. Scope and role assertions are synthetic inputs only.
+MATRIX_VERSION='P-03/authority/candidate-1'
+# Exact scope kinds, no implicit inheritance from school/installation.
+# Entries express who MAY REQUEST review, never who may perform a mutation.
+_RULES=(
+    ('unsubmitted_work','assignment','student','export-review'),
+    ('unsubmitted_work','assignment','teacher','export-review'),
+    ('pending_submission','assignment','student','export-review'),
+    ('pending_submission','assignment','teacher','export-review'),
+    ('confirmed_bundle','assignment','student','export-review'),
+    ('confirmed_bundle','assignment','teacher','export-review'),
+    ('confirmed_bundle','assignment','retention_officer','purge-review'),
+    ('official_school_record','assignment','teacher','export-review'),
+    ('official_school_record','assignment','retention_officer','archive-review'),
+    ('official_school_record','assignment','retention_officer','purge-review'),
+    ('scientific_evidence','assignment','student','export-review'),
+    ('scientific_evidence','assignment','teacher','export-review'),
+    ('checkpoint','assignment','retention_officer','purge-review'),
+    ('scientific_journal','assignment','retention_officer','purge-review'),
+    ('exchange_ledger','session','retention_officer','compact-review'),
+    ('quarantine','installation','retention_officer','purge-review'),
+    ('diagnostic_log','installation','operator','rotate-review'),
+    ('teacher_backup','installation','operator','restore-review'),
+    ('teacher_backup','installation','retention_officer','rotation-review'),
+    ('pack_asset','installation','operator','gc-review'),
+)
+_PROTECTED=('unsubmitted_work','pending_submission')
+_SCOPE_KINDS=('assignment','session','installation')
+
+
+def authority_matrix():
+    """Fresh, versioned representation pinned to the existing policy digest."""
+    record=dict(version=MATRIX_VERSION,policy_digest=policy_record()['digest'],
+                source_blob=POLICY_SOURCE_BLOB,status='PROPOSED',
+                rules=[dict(category=c,scope=s,role=r,request=a) for c,s,r,a in _RULES],
+                default='deny',authority_provider_qualified=False)
+    raw=json.dumps(record,sort_keys=True,separators=(',',':')).encode('ascii')
+    return dict(json.loads(raw),digest=hashlib.sha256(raw).hexdigest())
+
+
+def _scope_valid(scope):
+    # (kind, installation-id, exact object-id). Opaque UUID bytes, not names.
+    # An installation scope uses the same identity in both positions.
+    return (type(scope) is tuple and len(scope)==3 and type(scope[0]) is str
+            and scope[0] in _SCOPE_KINDS and all(type(v) is bytes and
+            len(v)==16 and v!=bytes(16) for v in scope[1:])
+            and (scope[0]!='installation' or scope[1]==scope[2]))
+
+
+def assess_authority(*,category,request,role,actor_scope,target_scope,
+                     policy_digest,matrix_digest,claimed_status='PROPOSED',
+                     protected=False,hold=False):
+    """Pure candidate decision. Never grants actual permissions.
+
+    Exact match of caller-provided fixture scopes demonstrates a rule shape
+    only. Real identity, school membership, ownership, holds, reconciliation
+    and approval must come from qualified authorities in later increments.
+    Caller claims of ratification are rejected, not promoted to approval.
+    Output intentionally excludes scope ids and payloads.
+    """
+    matrix=authority_matrix()
+    blockers=set(BLOCKERS)
+    reasons=[]
+    strings=(category,request,role,policy_digest,matrix_digest,claimed_status)
+    valid=all(type(v) is str and 0<len(v)<=128 for v in strings)
+    if not valid or type(protected) is not bool or type(hold) is not bool:
+        reasons.append('invalid-request')
+    else:
+        if policy_digest!=matrix['policy_digest'] or matrix_digest!=matrix['digest']:
+            reasons.append('version-mismatch')
+        if claimed_status!='PROPOSED':
+            reasons.append('ratification-claim-unverified')
+        if not _scope_valid(actor_scope) or not _scope_valid(target_scope):
+            reasons.append('invalid-scope')
+        elif actor_scope!=target_scope:
+            reasons.append('scope-mismatch')
+        elif (category,target_scope[0],role,request) not in _RULES:
+            reasons.append('no-candidate-rule')
+        if request in ('purge-review','compact-review','rotation-review','gc-review','rotate-review'):
+            if category in _PROTECTED or protected:
+                reasons.append('protected-record')
+            if hold:
+                reasons.append('hold-present')
+    blockers.update(reasons)
+    # "review compatible" only means the proposal contains such a rule.
+    # Even a compatible review request does not authenticate or authorize.
+    return dict(matrix_version=MATRIX_VERSION,policy_status='PROPOSED',
+                candidate_review_compatible=not reasons,
+                decision='DENY',reasons=sorted(set(reasons)),blockers=sorted(blockers),
+                authorized=False,delete_authorized=False,export_authorized=False,
+                quota_release_authorized=False)

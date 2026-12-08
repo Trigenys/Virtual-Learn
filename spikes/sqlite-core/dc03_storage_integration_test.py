@@ -1221,6 +1221,80 @@ class RetentionIntegration(unittest.TestCase):
         print('VL_ST12_AUTHORITY_MATRIX_PASS',len(matrix['rules']),
               'default=deny','scope=exact','ratification=unverified',flush=True)
 
+
+    def test_export_fixture(self):
+        from storage_retention_audit import authority_matrix,export_fixture,_digest
+        matrix=authority_matrix()
+        scope=('assignment',b'F'*16,b'A'*16)
+        base=dict(actor='fixture-owner',category='unsubmitted_work',
+                  actor_scope=scope,target_scope=scope,fields=('state','evidence_count'),
+                  request_id=1,policy_digest=matrix['policy_digest'],matrix_digest=matrix['digest'])
+        def check(ok,reason=None,**overrides):
+            result=export_fixture(**(base|overrides))
+            receipt=result['receipt']
+            self.assertEqual(receipt['receipt_digest'],_digest({k:v for k,v in receipt.items() if k!='receipt_digest'}))
+            self.assertTrue(receipt['synthetic_only'])
+            for k in ('export_authorized','delete_authorized','quota_release_authorized'):
+                self.assertIs(receipt[k],False)
+            self.assertEqual(receipt['policy_digest'],matrix['policy_digest'])
+            self.assertEqual(receipt['matrix_digest'],matrix['digest'])
+            if ok:
+                self.assertEqual(receipt['outcome'],'FIXTURE_PROJECTED')
+                self.assertEqual(receipt['payload_digest'],_digest(result['projection']))
+                self.assertEqual(receipt['field_count'],len(result['projection']))
+                self.assertEqual(set(result['projection']),set((base|overrides)['fields']))
+                self.assertTrue(receipt['request_digest'])
+            else:
+                self.assertEqual(receipt['outcome'],'DENIED')
+                self.assertIsNone(result['projection'])
+                self.assertIsNone(receipt['payload_digest'])
+                self.assertIsNone(receipt['request_digest'])
+                self.assertEqual(receipt['field_count'],0)
+                if reason:self.assertIn(reason,receipt['reasons'])
+            encoded=json.dumps(result,sort_keys=True)
+            self.assertNotIn('DO_NOT_EXPORT',encoded)
+            self.assertNotIn('fixture-owner',encoded)
+            self.assertNotIn('fixture-assignment-A',encoded)
+            self.assertNotIn('student_name',encoded)
+            self.assertNotIn('report_body',encoded)
+            return result
+        observed=check(True)
+        self.assertEqual(observed['projection'],dict(state='draft',evidence_count=2))
+        self.assertEqual(observed,check(True))
+        self.assertEqual(observed,check(True,fields=('evidence_count','state')))
+        other=check(True,request_id=2)
+        self.assertNotEqual(other['receipt']['request_digest'],observed['receipt']['request_digest'])
+        self.assertEqual(other['receipt']['payload_digest'],observed['receipt']['payload_digest'])
+        narrower=check(True,fields=('state',))
+        self.assertNotEqual(narrower['receipt']['payload_digest'],observed['receipt']['payload_digest'])
+        self.assertNotEqual(narrower['receipt']['request_digest'],observed['receipt']['request_digest'])
+        for category in ('unsubmitted_work','pending_submission','confirmed_bundle','scientific_evidence'):
+            check(True,category=category)
+            check(True,category=category,actor='fixture-teacher')
+        check(True,category='official_school_record',actor='fixture-teacher',
+              fields=('state','evaluation_count'))
+        check(False,'no-candidate-rule',category='official_school_record',fields=('state',))
+        check(False,'fixture-subject-mismatch',actor='fixture-peer')
+        check(False,'unknown-fixture-request',actor='UNTRUSTED_ACTOR_VALUE')
+        check(False,'unknown-fixture-request',category='unknown')
+        check(False,'unknown-fixture-request',request_id=True)
+        check(False,'unknown-fixture-request',request_id=1000001)
+        check(False,'outside-fixture-scope',actor_scope=('assignment',b'F'*16,b'B'*16))
+        check(False,'outside-fixture-scope',target_scope=('assignment',b'X'*16,b'A'*16))
+        check(False,'invalid-scope',target_scope=None)
+        check(False,'version-mismatch',policy_digest='0'*64)
+        check(False,'version-mismatch',matrix_digest='0'*64)
+        check(False,'ratification-claim-unverified',claimed_status='RATIFIED')
+        for field in ('student_name','external_id','report_body','raw_evidence','score','secret','*'):
+            check(False,'field-not-allowlisted',fields=(field,))
+        check(False,'duplicate-field',fields=('state','state'))
+        check(False,'invalid-field-selection',fields=())
+        check(False,'invalid-field-selection',fields=['state'])
+        check(False,'invalid-field-selection',fields=(None,))
+        check(False,'field-not-allowlisted',fields=('state','evaluation_count'))
+        print('VL_ST12_EXPORT_FIXTURE_PASS','closed-catalogue','subject-scope','minimized',
+              'receipt-bound','operational-export-denied',flush=True)
+
     def test_retention_profiles(self):
         from storage_retention_audit import inspect_offline
         for profile in ('A','S','T'):

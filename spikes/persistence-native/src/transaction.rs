@@ -136,24 +136,30 @@ mod tests {
         db.execute_batch("ROLLBACK").unwrap();
     }
 
-    fn real_db06(journal: Journal, name: &str) {
+    fn real_db06(profile: u8, journal: Journal, name: &str) {
         use crate::admission::{Evidence, Factory, Installation};
         use rusqlite::{OpenFlags, params};
         let root=std::path::PathBuf::from(std::env::var_os("VL_DB06_FIXTURES").expect("explicit DB06 fixture root required"))
-            .join(format!("A-{name}"));
+            .join(format!("{}-{name}",char::from(profile)));
         let reference=Connection::open_with_flags(root.join("reference.sqlite"),OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
         let approved=Evidence::read(&reference).unwrap();
         drop(reference);
         let factory=Factory{installation:Installation{root,relative:"candidate.sqlite".into(),
-            application_id:i32::from_be_bytes([b'V',b'L',0,b'A']),version:9,journal},approved};
+            application_id:i32::from_be_bytes([b'V',b'L',0,profile]),version:9,journal},approved};
+        let session:[u8;16]=if profile==b'A' {[0x71u8;16]} else {
+            std::fs::read(factory.installation.root.join("dc04-session.bin")).unwrap().try_into().unwrap()
+        };
         let mut rt=Runtime::new(factory.clone(),4,65536,WAIT,1,WAIT).unwrap();
-        let session=[0x71u8;16];
+        if profile==b'A' {
         let policy=[b'p';16];
         let first=submit(&rt,128,move|tx|{
             tx.execute("INSERT INTO lab_sessions(session_id,mode,status,policy_id,policy_version) VALUES(?1,'autonomous','draft',?2,1)",params![&session[..],&policy[..]])?;
             Ok(Decision::Commit(()))
         }).unwrap();
         assert_eq!(first.wait(WAIT),Ok(Outcome::Committed(())));
+        }
+        let initial=rt.read(|db|db.query_row("SELECT lock_version FROM lab_sessions WHERE session_id=?1",[&session[..]],|r|r.get::<_,i64>(0))).unwrap();
+        assert_eq!(initial,0);
         let op=|marker:u8|move|tx:&Transaction<'_>|{
             tx.execute("INSERT INTO asset_objects VALUES(?1,12,1)",[&[marker;32][..]])?;
             let n=tx.execute("UPDATE lab_sessions SET lock_version=lock_version+1 WHERE session_id=?1 AND lock_version=0 AND lock_version<9223372036854775807",[&session[..]])?;
@@ -165,16 +171,43 @@ mod tests {
         assert_eq!(b.wait(WAIT),Ok(Outcome::Conflict));
         let state=rt.read(|db|{
             let version=db.query_row("SELECT lock_version FROM lab_sessions WHERE session_id=?1",[&session[..]],|r|r.get::<_,i64>(0))?;
-            let count=db.query_row("SELECT count(*) FROM asset_objects WHERE sha256 IN (?1,?2)",params![&[0xc1u8;32][..],&[0xc2u8;32][..]],|r|r.get::<_,i64>(0))?;
-            Ok((version,count))
+            let winner=db.query_row("SELECT count(*) FROM asset_objects WHERE sha256=?1",[&[0xc1u8;32][..]],|r|r.get::<_,i64>(0))?;
+            let loser=db.query_row("SELECT count(*) FROM asset_objects WHERE sha256=?1",[&[0xc2u8;32][..]],|r|r.get::<_,i64>(0))?;
+            Ok((version,winner,loser))
         }).unwrap();
-        assert_eq!(state,(1,1));
+        assert_eq!(state,(1,1,0));
         assert!(rt.close(WAIT));
         let _owner=crate::runtime::Owner::acquire(&factory.installation.root).unwrap();
         let db=Connection::open_with_flags(factory.installation.path().unwrap(),OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
         assert_eq!(db.query_row("PRAGMA integrity_check",[],|r|r.get::<_,String>(0)).unwrap(),"ok");
         assert!(db.prepare("PRAGMA foreign_key_check").unwrap().query([]).unwrap().next().unwrap().is_none());
     }
-    #[test] #[ignore="requires independently generated DB06 fixtures"] fn dc04_real_a_wal(){real_db06(Journal::Wal,"wal");}
-    #[test] #[ignore="requires independently generated DB06 fixtures"] fn dc04_real_a_delete(){real_db06(Journal::Delete,"delete");}
+    #[test] #[ignore="requires independently generated DB06 fixtures"] fn dc04_real_a_wal(){real_db06(b'A',Journal::Wal,"wal");}
+    #[test] #[ignore="requires independently generated DB06 fixtures"] fn dc04_real_a_delete(){real_db06(b'A',Journal::Delete,"delete");}
+
+    #[test] #[ignore="requires independently generated DB06 fixtures"] fn dc04_real_s_wal(){real_db06(b'S',Journal::Wal,"wal");}
+    #[test] #[ignore="requires independently generated DB06 fixtures"] fn dc04_real_s_delete(){real_db06(b'S',Journal::Delete,"delete");}
+    #[test] #[ignore="requires independently generated DB06 fixtures"] fn dc04_real_t_wal(){real_db06(b'T',Journal::Wal,"wal");}
+    #[test] #[ignore="requires independently generated DB06 fixtures"] fn dc04_real_t_delete(){real_db06(b'T',Journal::Delete,"delete");}
+
+    #[test] fn dc04_commit_rejected_no_replay() {
+        let db=Connection::open_in_memory().unwrap();
+        db.execute_batch("PRAGMA foreign_keys=ON; CREATE TABLE parent(id INTEGER PRIMARY KEY); CREATE TABLE child(id INTEGER PRIMARY KEY, parent_id INTEGER REFERENCES parent(id) DEFERRABLE INITIALLY DEFERRED);").unwrap();
+        let calls=AtomicUsize::new(0);
+        let failed=run(&db,|tx|{
+            calls.fetch_add(1,Ordering::SeqCst);
+            tx.execute("INSERT INTO child VALUES(1,99)",[])?;
+            Ok(Decision::Commit(()))
+        });
+        assert!(matches!(failed,Err(Error::SqliteFailure(code,_)) if code.extended_code==libsqlite3_sys::SQLITE_CONSTRAINT_FOREIGNKEY));
+        assert_eq!(calls.load(Ordering::SeqCst),1);
+        assert!(db.is_autocommit());
+        assert_eq!(db.query_row("SELECT count(*) FROM child",[],|r|r.get::<_,i64>(0)).unwrap(),0);
+        assert_eq!(run(&db,|tx|{
+            tx.execute("INSERT INTO parent VALUES(99)",[])?;
+            tx.execute("INSERT INTO child VALUES(2,99)",[])?;
+            Ok(Decision::Commit(()))
+        }).unwrap(),Outcome::Committed(()));
+        assert_eq!(db.query_row("SELECT count(*) FROM child",[],|r|r.get::<_,i64>(0)).unwrap(),1);
+    }
 }

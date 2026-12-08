@@ -6,13 +6,14 @@ reference modules on PYTHONPATH after reviewing the dependency composition.
 from contextlib import closing
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event
-from time import perf_counter_ns
+from time import perf_counter_ns, monotonic, sleep
 from pathlib import Path
 import sqlite3
 import hashlib
 import errno
 import os
 import subprocess
+import sys
 import json
 import zipfile
 import tempfile
@@ -347,6 +348,138 @@ class CacheIntegration(unittest.TestCase):
 
     def test_reconstruct_wal(self): self.exercise_reconstruction('wal')
     def test_reconstruct_delete(self): self.exercise_reconstruction('delete')
+
+
+class CacheRecoveryAndLoad(unittest.TestCase):
+    make=StorageIntegration.make
+
+    def prepare(self,journal):
+        installation=self.make(journal)
+        with InstallationOwner(installation.root):
+            (installation.root/'cache'/'derived-v1').mkdir(parents=True)
+        return installation
+
+    def key(self,version):
+        return CacheKey(hashlib.sha256(b'source').hexdigest(),'thumbnail',str(version),
+                        hashlib.sha256(b'params').hexdigest())
+
+    def exercise_crash(self,journal):
+        installation=self.prepare(journal)
+        root=installation.root
+        directory=root/'cache'/'derived-v1'
+        old=self.key('old')
+        missing=self.key('interrupted')
+        pool=RuntimeConnections(ReferenceFactory(installation),**LIMITS)
+        try:
+            self.assertTrue(CacheWriter(pool,policy=POLICY).put(old,b'prior',size=256).result(10))
+        finally:
+            self.assertTrue(pool.close(10))
+        unknown=directory/'unknown.keep'
+        unknown.write_bytes(b'unknown')
+        # Exact pre-publication boundary: child has flushed and fsynced the
+        # temporary, but never executes replace. The owner is OS-released.
+        child_code="""
+import sys
+from pathlib import Path
+from unittest.mock import patch
+from threading import Event
+from dc03_owner import InstallationOwner
+from derived_cache import DerivedCache, CacheKey
+from storage_quota import Bytes, Quota
+root=Path(sys.argv[1])
+key=CacheKey(*sys.argv[2:])
+caps=Bytes(**{n:16*1024**2 for n in vars(Bytes())})
+policy=Quota(caps,64*1024**2,4096)
+def boundary(*args):
+    print('VL_CACHE_BEFORE_PUBLISH',flush=True)
+    Event().wait(45)
+    raise RuntimeError('parent did not interrupt fixture')
+with InstallationOwner(root):
+    cache=DerivedCache(root,'candidate.sqlite',policy)
+    with patch('derived_cache.os.replace',side_effect=boundary):
+        cache.put(key,b'interrupted bytes')
+"""
+        log=root/'cache-crash.log'
+        with log.open('wb') as out:
+            child=subprocess.Popen([sys.executable,'-c',child_code,str(root),missing.source_digest,
+                       missing.transform,missing.version,missing.parameters_digest],
+                       stdout=out,stderr=subprocess.STDOUT)
+            try:
+                deadline=monotonic()+15
+                while monotonic()<deadline and child.poll() is None:
+                    if b'VL_CACHE_BEFORE_PUBLISH' in log.read_bytes():
+                        break
+                    sleep(.02)
+                self.assertIn(b'VL_CACHE_BEFORE_PUBLISH',log.read_bytes())
+                with self.assertRaises(Busy):
+                    with InstallationOwner(root): self.fail('child owner bypassed')
+                self.assertEqual(len(list(directory.glob('.pending-*'))),1)
+                child.kill()
+                self.assertNotEqual(child.wait(timeout=10),0)
+            finally:
+                if child.poll() is None:
+                    child.kill()
+                    child.wait(timeout=10)
+        pool=RuntimeConnections(ReferenceFactory(installation),**LIMITS)
+        try:
+            writer=CacheWriter(pool,policy=POLICY)
+            self.assertIsNone(writer.get(missing,size=256).result(10))
+            self.assertEqual(writer.get(old,size=256).result(10),b'prior')
+            self.assertEqual(writer.recover_pending(size=256).result(10),dict(removed=1,remaining=0))
+            self.assertEqual(writer.recover_pending(size=256).result(10),dict(removed=0,remaining=0))
+            self.assertTrue(writer.put(missing,b'interrupted bytes',size=256).result(10))
+            self.assertEqual(writer.get(missing,size=256).result(10),b'interrupted bytes')
+            self.assertEqual(unknown.read_bytes(),b'unknown')
+            self.assertEqual(pool.read(lambda db:db.execute('SELECT v FROM quota_fixture').fetchall()),[('committed',)])
+        finally:
+            self.assertTrue(pool.close(10))
+        with closing(sqlite3.connect(installation.path())) as db:
+            self.assertEqual(db.execute('PRAGMA integrity_check').fetchone(),('ok',))
+            self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(),[])
+        print('VL_ST09_PROCESS_CRASH_PASS',journal,'pending=1','recovery=ok',flush=True)
+
+    def exercise_load(self,journal):
+        installation=self.prepare(journal)
+        pool=RuntimeConnections(ReferenceFactory(installation),**LIMITS)
+        writer=CacheWriter(pool,policy=POLICY)
+        samples={'baseline':[],'mixed':[]}
+        expected=['committed']
+        payload=b'c'*16384
+        try:
+            for repeat in range(3):
+                order=('baseline','mixed') if repeat%2==0 else ('mixed','baseline')
+                for variant in order:
+                    for n in range(12):
+                        tag=f'{repeat}-{variant}-{n}'
+                        start=perf_counter_ns()
+                        pending=None
+                        if variant=='mixed':
+                            pending=writer.put(self.key(tag),payload,size=16640)
+                        receipt=submit_sql(pool,lambda db,t=tag:db.execute(
+                            'INSERT INTO quota_fixture VALUES (?)',(t,)).rowcount,
+                            size=256,policy=POLICY,growth=GROWTH)
+                        self.assertEqual(receipt.result(10),1)
+                        samples[variant].append(perf_counter_ns()-start)
+                        expected.append(tag)
+                        if pending is not None:
+                            self.assertTrue(pending.result(10))
+                    if variant=='mixed':
+                        steps=[writer.trim_step(0,size=256).result(10) for _ in range(2)]
+                        self.assertEqual(sum(s['removed'] for s in steps),12)
+                        self.assertTrue(steps[-1]['complete'])
+            self.assertEqual(pool.read(lambda db:db.execute('SELECT v FROM quota_fixture ORDER BY rowid').fetchall()),
+                             [(v,) for v in expected])
+        finally:
+            self.assertTrue(pool.close(15))
+        with closing(sqlite3.connect(installation.path())) as db:
+            self.assertEqual(db.execute('PRAGMA integrity_check').fetchone(),('ok',))
+            self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(),[])
+        print('VL_ST09_MIXED_LOAD',json.dumps(dict(journal=journal,**samples)),flush=True)
+
+    def test_crash_wal(self): self.exercise_crash('wal')
+    def test_crash_delete(self): self.exercise_crash('delete')
+    def test_mixed_wal(self): self.exercise_load('wal')
+    def test_mixed_delete(self): self.exercise_load('delete')
 
 
 if __name__=='__main__': unittest.main()

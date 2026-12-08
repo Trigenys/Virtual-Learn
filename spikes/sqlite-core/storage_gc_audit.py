@@ -21,6 +21,7 @@ from storage_gc_authors import scan_authors
 MAX_ROWS=100000
 MAX_BACKUPS=32
 MAX_BACKUP_BYTES=64*1024*1024
+MAX_CAS_HASH_BYTES=128*1024*1024
 KINDS=frozenset(('active','previous','work','backup','replay','verified'))
 HEX=re.compile(r'[0-9a-f]{64}')
 
@@ -46,6 +47,23 @@ def _hex(value,size):
     if type(value) is not bytes or len(value)!=size:
         raise StorageError('invalid registry identity')
     return value.hex()
+
+
+def _fingerprint(path,limit):
+    plain_path(path)
+    before=path.stat()
+    if before.st_size>limit: raise StorageError('GC fingerprint byte bound')
+    h=hashlib.sha256(); n=0
+    with path.open('rb') as fd:
+        while chunk:=fd.read(65536):
+            n+=len(chunk)
+            if n>limit: raise StorageError('GC fingerprint byte bound')
+            h.update(chunk)
+    after=path.stat()
+    fields=lambda s:(s.st_dev,s.st_ino,s.st_size,s.st_mtime_ns)
+    if fields(before)!=fields(after) or n!=before.st_size:
+        raise StorageError('GC file changed during observation')
+    return dict(bytes=n,sha256=h.hexdigest())
 
 
 def _backup_pins(root,db_name,profile):
@@ -104,7 +122,7 @@ def _backup_pins(root,db_name,profile):
                 author_report=scan_authors(b,profile,version=version)
                 blockers.update('backup-'+v for v in author_report['blockers'])
                 releases.update(rs);digests.update(ds)
-                evidence.append(dict(file=name,version=version,bytes=n,
+                evidence.append(dict(file=name,version=version,bytes=n,sha256=_fingerprint(p,n)['sha256'],
                                      releases=sorted(rs),assets=sorted(ds),authors=author_report))
         except (sqlite3.Error,ValueError,RuntimeError,OSError):
             blockers.add('backup-unreadable-or-unverified')
@@ -183,6 +201,8 @@ def audit(db,root,db_name,*,external_pins=(),profile=None):
     plain_path(cas,directory=True)
     plain_path(objects,directory=True)
     physical={}
+    fingerprints={}
+    hashed=0
     unknown=0
     count=0
     with os.scandir(objects) as shards:
@@ -202,12 +222,17 @@ def audit(db,root,db_name,*,external_pins=(),profile=None):
                         continue
                     p=Path(entry.path)
                     plain_path(p)
-                    physical[entry.name]=amount(p.stat().st_size)
+                    observation=_fingerprint(p,MAX_CAS_HASH_BYTES-hashed)
+                    hashed+=observation['bytes']
+                    physical[entry.name]=observation['bytes']
+                    fingerprints[entry.name]=observation['sha256']
     missing=sorted(registered.keys()-physical.keys())
     if backup_assets-physical.keys(): blockers.add('missing-backup-protected-object')
     mismatched=sorted(h for h,n in registered.items() if h in physical and physical[h]!=n)
     if missing: blockers.add('missing-registered-object')
     if mismatched: blockers.add('size-mismatch')
+    corrupt=sorted(h for h,v in fingerprints.items() if h!=v)
+    if corrupt: blockers.add('CAS-content-digest-mismatch')
     if unknown: blockers.add('unknown-CAS-layout')
     report=dict(roots={k:sorted(v) for k,v in roots.items()},
                 reachable_releases=sorted(reached),
@@ -221,6 +246,9 @@ def audit(db,root,db_name,*,external_pins=(),profile=None):
                 unregistered_observed=sorted(physical.keys()-registered.keys()),
                 protected_assets=sorted(set(registered)|backup_assets|reachable),
                 missing=missing,size_mismatch=mismatched,unknown_entries=unknown,
+                content_digest_mismatch=corrupt,physical_fingerprints=sorted((h,physical[h],v) for h,v in fingerprints.items()),
+                dependency_edges=sorted((a,b) for a,ds in deps.items() for b in ds),
+                asset_edges=sorted((a,b) for a,ds in assets.items() for b in ds),
                 logical_cas_bytes=observed.used.cas,
                 blockers=sorted(blockers),complete=False,
                 delete_authorized=False,quota_release_authorized=False)
@@ -229,25 +257,30 @@ def audit(db,root,db_name,*,external_pins=(),profile=None):
     return report
 
 
+def audit_owned(installation,path,*,external_pins=()):
+    """Internal observation; caller already holds DC03 maintenance owner."""
+    path=Path(path).absolute()
+    root=Path(installation.root).absolute()
+    if path.parent!=root or path!=Path(installation.path()).absolute():
+        raise StorageError('invalid GC installation layout')
+    plain_path(path)
+    import migration_runner as runner
+    profile=next((k for k,v in runner.APPLICATION_ID.items() if v==installation.application_id),None)
+    if profile is None: raise StorageError('unknown installation profile')
+    with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True,autocommit=True)) as db:
+        db.execute('PRAGMA query_only=ON')
+        db.execute('BEGIN')
+        try:
+            _,version=runner.inspect(db,profile)
+            if version!=installation.version or version<8:
+                raise StorageError('GC requires current pack registry schema')
+            return audit(db,root,path.name,external_pins=external_pins,profile=profile)
+        finally:
+            db.execute('ROLLBACK')
+
+
 def audit_offline(installation,*,external_pins=()):
     """Existing owner, SQLite mode=ro, no GC SQL or filesystem writes."""
     from dc03_runtime import maintenance
     with maintenance(installation) as path:
-        path=Path(path).absolute()
-        root=Path(installation.root).absolute()
-        if path.parent!=root:
-            raise StorageError('invalid GC installation layout')
-        plain_path(path)
-        import migration_runner as runner
-        profile=next((k for k,v in runner.APPLICATION_ID.items() if v==installation.application_id),None)
-        if profile is None: raise StorageError('unknown installation profile')
-        with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True,autocommit=True)) as db:
-            db.execute('PRAGMA query_only=ON')
-            db.execute('BEGIN')
-            try:
-                _,version=runner.inspect(db,profile)
-                if version!=installation.version or version<8:
-                    raise StorageError('GC requires current pack registry schema')
-                return audit(db,root,path.name,external_pins=external_pins,profile=profile)
-            finally:
-                db.execute('ROLLBACK')
+        return audit_owned(installation,path,external_pins=external_pins)

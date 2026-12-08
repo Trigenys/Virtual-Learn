@@ -40,15 +40,33 @@ class DurabilityTests(unittest.TestCase):
             self.assertEqual(dest.read_bytes(),b'original')
             self.assertEqual(partial.read_bytes(),b'replacement')
 
-    @unittest.skipUnless(os.name=='posix','POSIX directory fsync')
-    def test_directory_sync_failure_propagates(self):
+    def test_publication_durability_failure_propagates(self):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp)/'x.partial'; p.write_bytes(b'data')
-            with patch.object(d,'sync_directory',side_effect=OSError('injected sync failure')):
-                with self.assertRaisesRegex(OSError,'injected'):
-                    d.publish_backup(p,Path(tmp)/'x.sqlite')
-            # Outcome uncertain: retain any already-published file, never claim success.
-            self.assertEqual((Path(tmp)/'x.sqlite').read_bytes(),b'data')
+            dest=Path(tmp)/'x.sqlite'
+            if os.name=='posix':
+                with patch.object(d,'sync_directory',side_effect=OSError('injected sync failure')):
+                    with self.assertRaisesRegex(OSError,'injected'):
+                        d.publish_backup(p,dest)
+                # Outcome uncertain after link: retain published bytes, never acknowledge success.
+                self.assertEqual(dest.read_bytes(),b'data')
+                self.assertFalse(p.exists())
+            elif os.name=='nt':
+                import ctypes
+                # Exercise the actual Windows branch, inject failure at the native
+                # publication boundary, and assert no fallback or success.
+                with patch.object(ctypes,'WinDLL') as dll, patch.object(ctypes,'get_last_error',return_value=5):
+                    move=dll.return_value.MoveFileExW
+                    move.return_value=0
+                    with self.assertRaises(OSError) as exc:
+                        d.publish_backup(p,dest)
+                    self.assertEqual(exc.exception.winerror,5)
+                    dll.assert_called_once_with('kernel32',use_last_error=True)
+                    move.assert_called_once_with(str(p.absolute()),str(dest.absolute()),0x8)
+                self.assertFalse(dest.exists())
+                self.assertEqual(p.read_bytes(),b'data')
+            else:
+                self.fail('publication durability platform not qualified')
 
     def test_file_sync_failure_stops_publication(self):
         with tempfile.TemporaryDirectory() as tmp:

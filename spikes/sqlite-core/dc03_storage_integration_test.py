@@ -828,6 +828,11 @@ class BackupIntegration(unittest.TestCase):
                 packs=Packs(db,cas,'win-x64',lambda _:True)
                 release=packs.stage(raw,1)
                 packs.activate(release,2)
+                # Explicit synthetic-only table; never a canonical migration.
+                db.execute('CREATE TABLE st12_retention_fixture(subject INTEGER PRIMARY KEY, category TEXT NOT NULL, reconciled INTEGER NOT NULL) STRICT')
+                db.executemany('INSERT INTO st12_retention_fixture VALUES(?,?,?)',
+                               [(1,'confirmed_bundle',1),(2,'pending_submission',0),
+                                (3,'official_school_record',0),(4,'confirmed_bundle',0)])
         dest=self.destination()
         separate=installation.root.stat().st_dev!=dest.stat().st_dev
         if not separate:
@@ -913,6 +918,7 @@ class BackupIntegration(unittest.TestCase):
             self.assertTrue(separate_restore)
         print('VL_ST11_RESTORE_PASS',journal,'distinct_volume='+str(separate_restore).lower(),
               'snapshot=ok','reconciliation=ok','activation=denied',flush=True)
+        self.exercise_retention_replay(dest,recovery,receipt_hash,receipt)
         target=dest/'objects'/digest[:2]/digest
         target.write_bytes(b'X'*len(data))
         with self.assertRaisesRegex(StorageError,'backup object digest mismatch'):
@@ -922,6 +928,84 @@ class BackupIntegration(unittest.TestCase):
             self.assertTrue(separate)
         print('VL_ST11_BACKUP_PASS',journal,'distinct_volume='+str(separate).lower(),
               'integrity=ok','tamper=refused','partial=refused',flush=True)
+
+
+    def exercise_retention_replay(self,backup,recovery,snapshot,receipt):
+        from storage_retention_audit import (append_fixture_decision,reconcile_fixture_restore,
+                                             GENESIS,_digest)
+        ledger=self.destination()
+        root=recovery/'candidate'
+        dbfile=root/'candidate.sqlite'
+        before=dbfile.read_bytes()
+        restored_hash=_digest(receipt)
+        expected=(0,GENESIS)
+        def append(subject,action,anchor):
+            return append_fixture_decision(ledger,snapshot=snapshot,expected_anchor=anchor,
+                                           subject=subject,action=action,policy=POLICY)
+        def reconcile(anchor,**overrides):
+            args=dict(expected_anchor=anchor,expected_backup_digest=snapshot,
+                      expected_restore_digest=restored_hash)
+            return reconcile_fixture_restore(ledger,backup,recovery,**(args|overrides))
+        # Journal is outside the earlier snapshot. Decisions come later.
+        first=append(1,'request-review',expected)
+        for subject in (2,3,4):
+            expected=append(subject,'request-review',first if subject==2 else expected)
+        plan=reconcile(expected)
+        self.assertEqual(plan['simulated_suppression'],[1])
+        self.assertEqual(plan['preserved'],[2,3,4])
+        self.assertEqual(plan,reconcile(expected))
+        for key in ('activation_authorized','delete_authorized','export_authorized','quota_release_authorized','complete'):
+            self.assertIs(plan[key],False)
+        with self.assertRaisesRegex(StorageError,'anchor mismatch'):
+            reconcile(first)
+        with self.assertRaisesRegex(StorageError,'anchor mismatch'):
+            append(1,'request-review',first)
+        with self.assertRaisesRegex(StorageError,'receipt mismatch'):
+            reconcile(expected,expected_restore_digest='0'*64)
+        with self.assertRaises(Busy):
+            with InstallationOwner(recovery):
+                reconcile(expected)
+        # Cancel and later request, then hold. No hold release in prototype.
+        expected=append(1,'cancel-review',expected)
+        self.assertEqual(reconcile(expected)['simulated_suppression'],[])
+        expected=append(1,'request-review',expected)
+        self.assertEqual(reconcile(expected)['simulated_suppression'],[1])
+        expected=append(1,'hold',expected)
+        expected=append(1,'request-review',expected)
+        final=reconcile(expected)
+        self.assertEqual(final['simulated_suppression'],[])
+        self.assertEqual(final['preserved'],[1,2,3,4])
+        self.assertEqual(final,reconcile(expected))
+        last=ledger/f'decision-{expected[0]:06}.json'
+        raw=last.read_bytes()
+        last.unlink()  # disposable fixture only: demonstrate truncation refusal
+        with self.assertRaisesRegex(StorageError,'anchor mismatch'):
+            reconcile(expected)
+        from storage_consistent_backup import _open_private
+        with _open_private(last) as fd: fd.write(raw)
+        self.assertEqual(reconcile(expected),final)
+        altered=raw.replace(b'request-review',b'cancel-review')
+        self.assertNotEqual(altered,raw)
+        last.write_bytes(altered)
+        with self.assertRaisesRegex(StorageError,'chain mismatch'):
+            reconcile(expected)
+        last.write_bytes(raw)
+        # Interrupted publication stays as evidence and blocks subsequent use.
+        with patch('migration_durability.publish_backup',side_effect=OSError('injected ledger publication failure')):
+            with self.assertRaisesRegex(OSError,'injected ledger publication failure'):
+                append(1,'cancel-review',expected)
+        self.assertTrue((ledger/'decision.partial').exists())
+        with self.assertRaisesRegex(StorageError,'interrupted publication'):
+            reconcile(expected)
+        self.assertEqual(dbfile.read_bytes(),before)
+        self.assertFalse((root/MARKER).exists())
+        with closing(sqlite3.connect(dbfile.as_uri()+'?mode=ro',uri=True)) as db:
+            self.assertEqual(db.execute('SELECT subject FROM st12_retention_fixture ORDER BY subject').fetchall(),
+                             [(1,),(2,),(3,),(4,)])
+            self.assertEqual(db.execute('PRAGMA integrity_check').fetchone(),('ok',))
+            self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(),[])
+        print('VL_ST12_REPLAY_FIXTURE_PASS','anchor=checked','pending-official=preserved',
+              'hold=sticky','replay=idempotent','partial=refused','mutation=none',flush=True)
 
     def test_backup_wal(self): self.exercise('wal')
     def test_backup_delete(self): self.exercise('delete')

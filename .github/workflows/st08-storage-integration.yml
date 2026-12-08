@@ -1,0 +1,91 @@
+name: ST-08 composed storage gate
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/st08-storage-integration.yml'
+      - 'spikes/sqlite-core/storage_dc03_bridge.py'
+      - 'spikes/sqlite-core/dc03_storage_integration_test.py'
+      - 'spikes/sqlite-core/storage_quota.py'
+      - 'spikes/sqlite-core/storage_inventory.py'
+      - 'spikes/sqlite-core/local_cas.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: st08-storage-integration-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  composed-reference:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: '3.13.18'
+          - os: windows-latest
+            python: '3.13.17'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 41f091b08e9a019d32575b1f368e6e42b6f8b2ae
+          path: .st08-dc03-reference
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 0c7e75007d8d5cb377e0689a9c2101765fd18d9a
+          path: .st08-db06-reference
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Verify and compose only required reference sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib, os, shutil, subprocess, sys
+          from pathlib import Path
+          root = Path.cwd()
+          target = root / '.st08-composed'
+          target.mkdir()
+          inputs = [
+              (root, None, ['local_cas.py', 'storage_quota.py', 'storage_inventory.py',
+                            'storage_dc03_bridge.py', 'dc03_storage_integration_test.py']),
+              (root / '.st08-dc03-reference', '41f091b08e9a019d32575b1f368e6e42b6f8b2ae',
+               ['dc02_connection_factory.py', 'dc03_connections.py', 'dc03_owner.py',
+                'dc03_runtime.py', 'dc03_wal.py', 'dc03_windows_security.py',
+                'dc03_test_fixtures.py']),
+              (root / '.st08-db06-reference', '0c7e75007d8d5cb377e0689a9c2101765fd18d9a',
+               ['migration_runner.py', 'migration_durability.py', 'profile_schema.py']),
+          ]
+          for checkout, expected, names in inputs:
+              rev = subprocess.check_output(['git', '-C', str(checkout), 'rev-parse', 'HEAD'], text=True).strip()
+              if expected is not None and rev != expected:
+                  raise RuntimeError('reference mismatch: ' + str(checkout))
+              print('REFERENCE', checkout.name, rev, flush=True)
+              core = checkout / 'spikes' / 'sqlite-core'
+              if checkout.name == '.st08-db06-reference':
+                  names = names + sorted(p.name for p in core.glob('*.sql'))
+              for name in names:
+                  src = core / name
+                  dst = target / name
+                  if dst.exists():
+                      raise RuntimeError('duplicate composed source: ' + name)
+                  shutil.copyfile(src, dst)
+                  expected_blob = subprocess.check_output(
+                      ['git', '-C', str(checkout), 'rev-parse', 'HEAD:spikes/sqlite-core/' + name], text=True).strip()
+                  observed_blob = subprocess.check_output(
+                      ['git', '-C', str(checkout), 'hash-object', '--path=spikes/sqlite-core/' + name, str(dst)], text=True).strip()
+                  if expected_blob != observed_blob:
+                      raise RuntimeError('source blob mismatch: ' + name)
+                  print('SOURCE', name, expected_blob, hashlib.sha256(dst.read_bytes()).hexdigest(), flush=True)
+          env = dict(os.environ, PYTHONPATH=str(target), PYTHONUTF8='1')
+          subprocess.run([sys.executable, '-P', '-m', 'unittest', '-v', 'dc03_storage_integration_test'],
+                         cwd=target, env=env, check=True, timeout=180)
+          PY

@@ -1,6 +1,6 @@
 //! DC-04 candidate: transaction boundary over the existing DC-03 writer.
 //! Trusted internal callbacks only; no engine ABI, scheduler or SQL exposure.
-use crate::{runtime::{Runtime, Result as RuntimeResult}, scheduler::Ticket};
+use crate::{runtime::{Runtime, RuntimeError}, scheduler::Ticket};
 use rusqlite::{Connection, Error, ErrorCode, Transaction, TransactionBehavior};
 
 #[derive(Debug, PartialEq, Eq)]
@@ -30,7 +30,7 @@ where F: FnOnce(&Transaction<'_>) -> rusqlite::Result<Decision<T>> {
     }
 }
 
-pub(crate) fn submit<T,F>(runtime: &Runtime, bytes: usize, op: F) -> RuntimeResult<Ticket<Outcome<T>>>
+pub(crate) fn submit<T,F>(runtime: &Runtime, bytes: usize, op: F) -> std::result::Result<Ticket<Outcome<T>>, RuntimeError>
 where T: Send + 'static, F: FnOnce(&Transaction<'_>) -> rusqlite::Result<Decision<T>> + Send + 'static {
     runtime.submit(bytes, move |db| run(db, op))
 }

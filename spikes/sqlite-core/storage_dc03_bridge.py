@@ -152,3 +152,52 @@ class PackWriter:
 
     def import_bound_archive(self,archive,raw,metadata,now,identity,*,size):
         return self._submit('import',(Path(archive),raw,metadata,now,identity),size)
+
+
+class CacheWriter:
+    """Reference asynchronous cache commands on the existing DC-03 queue.
+
+    Futures must not be awaited synchronously on the interactive thread.
+    Queue delay and head-of-line effects require separate qualification.
+    Same policy as PackWriter must be supplied by the trusted installation.
+    """
+    def __init__(self,runtime,*,policy):
+        from dc02_connection_factory import ReferenceFactory
+        if not isinstance(runtime,RuntimeConnections) or type(runtime.factory) is not ReferenceFactory:
+            raise StorageError('exact DC-02 reference factory required')
+        if type(policy) is not Quota:
+            raise StorageError('explicit cache quota required')
+        self.runtime=runtime
+        self.policy=replace(policy,reserve=max(policy.reserve,runtime.reserve_bytes))
+
+    def _submit(self,command,args,size):
+        from derived_cache import DerivedCache
+        if not amount(size):
+            raise StorageError('positive retained payload size required')
+        def run(db):
+            installation=self.runtime.installation
+            path=Path(installation.path()).absolute()
+            root=Path(installation.root).absolute()
+            if path.parent!=root or db.in_transaction:
+                raise StorageError('invalid cache writer lease')
+            cache=DerivedCache(root,path.name,self.policy)
+            if command=='get': return cache.get(*args)
+            if command=='put': return cache.put(*args)
+            if command=='invalidate': return cache.invalidate(*args)
+            if command=='trim': return cache.trim(*args)
+            raise StorageError('unknown cache command')
+        return self.runtime.submit(run,size=size)
+
+    def get(self,key,*,size):
+        return self._submit('get',(key,),size)
+
+    def put(self,key,data,*,size):
+        if type(data) is not bytes or amount(size)<len(data):
+            raise StorageError('invalid retained cache payload bound')
+        return self._submit('put',(key,data),size)
+
+    def invalidate(self,key,*,size):
+        return self._submit('invalidate',(key,),size)
+
+    def trim(self,target_bytes,*,size):
+        return self._submit('trim',(target_bytes,),size)

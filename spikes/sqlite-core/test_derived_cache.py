@@ -120,4 +120,26 @@ class CacheTests(unittest.TestCase):
             self.assertEqual(self.canonical.read_bytes(),b'canonical bytes')
 
 
+    def test_bounded_trim_and_unknown_pending(self):
+        for i in range(10):
+            self.cache.put(self.key_for(str(i+1)),b'pixels')
+        with self.assertRaisesRegex(StorageError,'bounded eviction'):
+            self.cache.trim(0)
+        self.assertEqual(len(list(self.cache.directory.glob('*.cache'))),10)
+        step=self.cache.trim_step(0)
+        self.assertEqual(step['removed'],8)
+        self.assertEqual(step['examined'],8)
+        self.assertLessEqual(step['read_bytes'],8*MIB)
+        self.assertFalse(step['complete'])
+        self.assertTrue(self.cache.trim_step(0)['complete'])
+        for i in range(10):
+            (self.cache.directory/f'.pending-{i:08d}').write_bytes(b'interrupted')
+        unknown=self.cache.directory/'.pending-not-ours'
+        unknown.write_bytes(b'unknown')
+        self.assertEqual(self.cache.recover_pending(),dict(removed=8,remaining=2))
+        self.assertEqual(self.cache.recover_pending(),dict(removed=2,remaining=0))
+        self.assertEqual(unknown.read_bytes(),b'unknown')
+        self.assertEqual(self.canonical.read_bytes(),b'canonical bytes')
+
+
 if __name__=='__main__': unittest.main()

@@ -4,6 +4,9 @@ Not auto-discovered on any one uncomposed branch. Run with the selected
 reference modules on PYTHONPATH after reviewing the dependency composition.
 """
 from contextlib import closing
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
+from time import perf_counter_ns
 from pathlib import Path
 import sqlite3
 import hashlib
@@ -259,6 +262,91 @@ class CacheIntegration(unittest.TestCase):
 
     def test_cache_wal(self): self.exercise('wal')
     def test_cache_delete(self): self.exercise('delete')
+
+
+    def exercise_reconstruction(self,journal):
+        installation=self.make(journal)
+        root=installation.root
+        with InstallationOwner(root):
+            (root/'cache'/'derived-v1').mkdir(parents=True)
+        pool=RuntimeConnections(ReferenceFactory(installation),**LIMITS)
+        key=CacheKey(hashlib.sha256(b'verified fixture').hexdigest(),'thumbnail','1',
+                     hashlib.sha256(b'params').hexdigest())
+        building,finish_build,writing,finish_write=(Event() for _ in range(4))
+        writer=CacheWriter(pool,policy=POLICY)
+        def build():
+            building.set()
+            if not finish_build.wait(10): raise RuntimeError('fixture builder timeout')
+            return b'derived'
+        def interactive(db):
+            writing.set()
+            if not finish_write.wait(10): raise RuntimeError('fixture writer timeout')
+            return db.execute("INSERT INTO quota_fixture VALUES ('interactive')").rowcount
+        try:
+            with self.assertRaisesRegex(StorageError,'background caller'):
+                writer.resolve(key,lambda:b'derived',size=256)
+            with ThreadPoolExecutor(max_workers=1) as background:
+                try:
+                    pending=background.submit(writer.resolve,key,build,size=256)
+                    self.assertTrue(building.wait(10))
+                    # The builder remains blocked; the SQL writer must still run.
+                    start=perf_counter_ns()
+                    receipt=submit_sql(pool,lambda db:db.execute(
+                        "INSERT INTO quota_fixture VALUES ('during build')").rowcount,
+                        size=256,policy=POLICY,growth=GROWTH)
+                    self.assertEqual(receipt.result(10),1)
+                    elapsed=perf_counter_ns()-start
+                    self.assertFalse(pending.done())
+                    work=submit_sql(pool,interactive,size=256,policy=POLICY,growth=GROWTH)
+                    self.assertTrue(writing.wait(10))
+                    rejected_at=perf_counter_ns()
+                    for command in (lambda:writer.get(key,size=256),
+                                    lambda:writer.put(key,b'derived',size=256),
+                                    lambda:writer.trim(0,size=256),
+                                    lambda:writer.invalidate(key,size=256)):
+                        with self.assertRaisesRegex(Busy,'cache deferred'):
+                            command()
+                    refusal_ns=perf_counter_ns()-rejected_at
+                    finish_build.set()
+                    self.assertEqual(pending.result(10),(b'derived','uncached-writer-busy'))
+                    self.assertFalse(work.done())
+                    finish_write.set()
+                    self.assertEqual(work.result(10),1)
+                    self.assertIsNone(writer.get(key,size=256).result(10))
+                    self.assertEqual(background.submit(writer.resolve,key,lambda:b'derived',size=256).result(10),
+                                     (b'derived','rebuilt'))
+                    def unexpected_build(): self.fail('cache hit invoked builder')
+                    self.assertEqual(background.submit(writer.resolve,key,unexpected_build,size=256).result(10),
+                                     (b'derived','hit'))
+                    next_key=CacheKey(key.source_digest,key.transform,'2',key.parameters_digest)
+                    tiny=CacheWriter(pool,policy=Quota(CAPS,1,4096))
+                    self.assertEqual(background.submit(tiny.resolve,next_key,lambda:b'new',size=256).result(10),
+                                     (b'new','uncached-admission-or-conflict'))
+                    self.assertIsNone(writer.get(next_key,size=256).result(10))
+                    self.assertEqual(background.submit(writer.resolve,next_key,lambda:b'12345',size=1).result(10),
+                                     (b'12345','uncached-payload-budget'))
+                    def broken(): raise RuntimeError('transform failed')
+                    with self.assertRaisesRegex(RuntimeError,'transform failed'):
+                        background.submit(writer.resolve,next_key,broken,size=256).result(10)
+                    self.assertIsNone(writer.get(next_key,size=256).result(10))
+                finally:
+                    finish_build.set()
+                    finish_write.set()
+            self.assertEqual(pool.read(lambda db:db.execute(
+                'SELECT v FROM quota_fixture ORDER BY rowid').fetchall()),
+                [('committed',),('during build',),('interactive',)])
+            print('VL_ST09_INTERACTIVE_PASS',journal,'commit_ns='+str(elapsed),
+                  'four_refusals_ns='+str(refusal_ns),flush=True)
+        finally:
+            finish_build.set()
+            finish_write.set()
+            self.assertTrue(pool.close(15))
+        with closing(sqlite3.connect(installation.path())) as db:
+            self.assertEqual(db.execute('PRAGMA integrity_check').fetchone(),('ok',))
+            self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(),[])
+
+    def test_reconstruct_wal(self): self.exercise_reconstruction('wal')
+    def test_reconstruct_delete(self): self.exercise_reconstruction('delete')
 
 
 if __name__=='__main__': unittest.main()

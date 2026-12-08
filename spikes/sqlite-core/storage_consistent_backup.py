@@ -1,0 +1,186 @@
+"""ST11 reference backup: coherent DB + registered CAS + exact manifests.
+
+Operator-owned quiescent installation and separately provisioned private
+destination. No restore-in-place, retention, encryption, or trust adoption.
+Only a verified completion record denotes a candidate backup.
+"""
+from contextlib import closing
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import sqlite3
+
+from dc03_owner import InstallationOwner, MARKER
+from dc03_runtime import maintenance
+from local_cas import StorageError, plain_path, CHUNK
+from storage_gc_audit import _fingerprint, _rows
+from storage_inventory import inventory
+from pack_lifecycle import manifest
+import migration_runner as runner
+import migration_durability as durability
+
+MAX_BYTES=128*1024*1024
+MAX_RECORD=4*1024*1024
+RESERVE=4096
+
+
+def require(ok,why):
+    if not ok: raise StorageError(why)
+
+
+def _identity(db,profile,version):
+    require(runner.inspect(db,profile)[1]==version and version>=8,'backup schema identity')
+    runner._verify(db)
+    assets={h.hex():n for h,n in _rows(db,'SELECT sha256,byte_size FROM asset_objects')}
+    manifests=[]
+    total=0
+    for release,h,pack,version_code,platform,sequence,raw in _rows(db,
+        'SELECT r.release_id,r.manifest_digest,r.pack_code,r.pack_version,p.platform,p.sequence,p.exact_manifest '
+        'FROM content_releases r JOIN pack_manifests p USING(release_id)'):
+        total+=len(raw)
+        require(total<=MAX_BYTES,'manifest byte bound')
+        m=manifest(raw,platform)
+        require(hashlib.sha256(raw).digest()==h and (m['pack'],m['version'],m['sequence'])==
+                (pack,version_code,sequence),'manifest identity mismatch')
+        expected=sorted((a['sha256'],a['purpose']) for a in m['assets'])
+        actual=sorted((d.hex(),p) for d,p in db.execute(
+            'SELECT asset_digest,purpose FROM pack_asset_references WHERE release_id=?',(release,)))
+        require(expected==actual and all(assets.get(a['sha256'])==a['size'] for a in m['assets']),
+                'manifest asset mismatch')
+        deps=sorted(d.hex() for d, in db.execute(
+            'SELECT r.manifest_digest FROM pack_dependencies d JOIN content_releases r ON r.release_id=d.dependency_release_id WHERE d.release_id=?',(release,)))
+        require(deps==sorted(m['dependencies']),'manifest dependency mismatch')
+        manifests.append((release.hex(),h.hex()))
+    require(len(manifests)==db.execute('SELECT count(*) FROM content_releases').fetchone()[0],
+            'release without exact manifest')
+    return dict(assets=sorted(assets.items()),manifests=sorted(manifests))
+
+
+def _read_identity(path,profile,version):
+    plain_path(path)
+    require(not any(Path(str(path)+s).exists() for s in ('-wal','-shm','-journal')),
+            'backup database has sidecars')
+    with closing(sqlite3.connect(path.as_uri()+'?mode=ro&immutable=1',uri=True)) as db:
+        db.execute('PRAGMA query_only=ON')
+        return _identity(db,profile,version)
+
+
+def _bytes(record):
+    return json.dumps(record,sort_keys=True,separators=(',',':'),ensure_ascii=True).encode('ascii')
+
+
+def _target(source,destination,distinct):
+    a=Path(source).absolute(); b=Path(destination).absolute()
+    require(a.resolve()!=b.resolve() and a not in b.parents and b not in a.parents,
+            'backup root must be separate')
+    require(type(distinct) is bool,'explicit volume policy')
+    separate=a.stat().st_dev!=b.stat().st_dev
+    require(separate or not distinct,'distinct backup volume required')
+    return b,separate
+
+
+def _space(root,growth):
+    require(shutil.disk_usage(root).free>=RESERVE+growth,'backup destination reserve')
+
+
+def _copy(source,dest,size,digest):
+    plain_path(source)
+    h=hashlib.sha256(); n=0
+    with source.open('rb') as src,dest.open('xb') as out:
+        while chunk:=src.read(CHUNK):
+            n+=len(chunk)
+            require(n<=size,'backup asset growth')
+            h.update(chunk)
+            require(out.write(chunk)==len(chunk),'short backup copy')
+        require(n==size and h.hexdigest()==digest,'backup asset integrity')
+        out.flush();os.fsync(out.fileno())
+    require(_fingerprint(dest,size)['sha256']==digest,'backup copy verification')
+
+
+def create_backup(installation,destination,*,require_distinct_volume=True):
+    """New empty private destination with stable owner marker. No overwrite."""
+    with maintenance(installation) as source:
+        source=Path(source).absolute()
+        root=Path(installation.root).absolute()
+        with InstallationOwner(Path(destination).absolute()):
+            dest,separate=_target(root,destination,require_distinct_volume)
+            require({p.name for p in dest.iterdir()}=={MARKER},'empty backup destination required')
+            profile=next((k for k,v in runner.APPLICATION_ID.items() if v==installation.application_id),None)
+            require(profile is not None,'backup profile')
+            state=inventory(root,db_name=source.name)
+            with closing(sqlite3.connect(source.as_uri()+'?mode=ro',uri=True)) as db:
+                db.execute('PRAGMA query_only=ON')
+                expected=_identity(db,profile,installation.version)
+                db_estimate=db.execute('PRAGMA page_count').fetchone()[0]*db.execute('PRAGMA page_size').fetchone()[0]
+            total=sum(n for _,n in expected['assets'])
+            require(0<=total+db_estimate<=MAX_BYTES,'backup byte bound')
+            _space(dest,total+db_estimate+MAX_RECORD)
+            # DB06 already implements SQLite online backup, standalone DELETE,
+            # verified publication and file durability. No rotation/encryption here.
+            dbfile=runner._backup(source,dest,installation.version)
+            database=_fingerprint(dbfile,MAX_BYTES-total)
+            identity=_read_identity(dbfile,profile,installation.version)
+            require(_bytes(identity)==_bytes(expected),'backup snapshot mismatch')
+            objects=dest/'objects';objects.mkdir()
+            for digest,n in expected['assets']:
+                folder=objects/digest[:2];folder.mkdir(exist_ok=True)
+                plain_path(folder,directory=True)
+                plain_path(root/'cas',directory=True)
+                plain_path(root/'cas'/'objects',directory=True)
+                original=root/'cas'/'objects'/digest[:2]
+                plain_path(original,directory=True)
+                _space(dest,n)
+                _copy(original/digest,folder/digest,n,digest)
+            if os.name=='posix':
+                for p in objects.iterdir(): durability.sync_directory(p)
+                durability.sync_directory(objects)
+            record=dict(schema='vl-backup/1',profile=profile,version=installation.version,
+                        source_journal=installation.journal,separate_volume=separate,
+                        database=dict(name=dbfile.name,**database),**identity,
+                        scope='registered-db-cas-manifests',encrypted=False,
+                        trust_requalification_required=True)
+            raw=_bytes(record)
+            require(len(raw)<=MAX_RECORD,'backup record bound')
+            _space(dest,len(raw))
+            partial=dest/'completion.partial'
+            with partial.open('xb') as f: f.write(raw)
+            durability.publish_backup(partial,dest/'completion.json')
+            return record
+
+
+def verify_backup(destination):
+    """Re-open exact published bytes; no restore or trust authorization."""
+    dest=Path(destination).absolute()
+    with InstallationOwner(dest):
+        path=dest/'completion.json'
+        plain_path(path)
+        with path.open('rb') as f: raw=f.read(MAX_RECORD+1)
+        require(len(raw)<=MAX_RECORD,'backup record bound')
+        try: record=json.loads(raw)
+        except (ValueError,RecursionError) as e: raise StorageError('invalid completion record') from e
+        require(type(record) is dict and _bytes(record)==raw and record.get('schema')=='vl-backup/1',
+                'invalid completion record')
+        name=record['database']['name']
+        require(type(name) is str and Path(name).name==name and name.endswith('.sqlite') and not any(c in name for c in '/\\:'),
+                'invalid backup database name')
+        require(set(p.name for p in dest.iterdir())=={MARKER,'completion.json','objects',name},
+                'unexpected backup entry')
+        dbfile=dest/name
+        expected=_read_identity(dbfile,record['profile'],record['version'])
+        require(_bytes(expected)==_bytes({k:record[k] for k in ('assets','manifests')}),'backup ledger mismatch')
+        total=sum(n for _,n in expected['assets'])
+        require(_fingerprint(dbfile,MAX_BYTES-total)=={k:record['database'][k] for k in ('bytes','sha256')},
+                'backup database digest mismatch')
+        objects=dest/'objects';plain_path(objects,directory=True)
+        actual=set()
+        for shard in objects.iterdir():
+            plain_path(shard,directory=True)
+            for p in shard.iterdir():
+                plain_path(p);actual.add((shard.name,p.name))
+                require(len(actual)<=100000,'backup object count')
+        require(actual=={(h[:2],h) for h,_ in expected['assets']},'backup object inventory mismatch')
+        for h,n in expected['assets']:
+            require(_fingerprint(objects/h[:2]/h,n)==dict(bytes=n,sha256=h),'backup object digest mismatch')
+        return record

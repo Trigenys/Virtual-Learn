@@ -6,6 +6,7 @@ A resumed or previously checked observation never authorizes a mutation.
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import tempfile
 import uuid
@@ -17,6 +18,8 @@ from storage_quota import Bytes, Quota, admit
 from storage_inventory import inventory
 
 MAX_RECORD=65536
+MAX_JOURNAL_ENTRIES=32
+TEMP_NAME=re.compile(r'\.observation-[a-z0-9_]{8}')
 SCHEMA='vl-gc-observation/1'
 
 
@@ -124,3 +127,81 @@ def resume(installation,*,policy,plan_id,external_pins=()):
         current['current']=digest
         current['state']='stale' if record['state']=='stale' or digest!=record['observed'] else 'unchanged'
         return _save(path,current,installation,policy)
+
+
+def _residues(directory):
+    """Observe bounded abandoned journal files, never promote or unlink them."""
+    result=[]
+    unknown=[]
+    with os.scandir(directory) as scan:
+        for i,entry in enumerate(scan,1):
+            if i>MAX_JOURNAL_ENTRIES:
+                raise StorageError('GC journal directory bound')
+            if entry.name=='current.json':
+                continue
+            if not TEMP_NAME.fullmatch(entry.name):
+                unknown.append(entry.name)
+                continue
+            path=Path(entry.path)
+            plain_path(path)
+            with path.open('rb') as fd:
+                raw=fd.read(MAX_RECORD+1)
+            if len(raw)>MAX_RECORD:
+                raise StorageError('GC journal residue bound')
+            result.append(dict(name=entry.name,bytes=len(raw),
+                               sha256=hashlib.sha256(raw).hexdigest()))
+    return dict(abandoned=sorted(result,key=lambda r:r['name']),
+                unknown=sorted(unknown))
+
+
+def reconcile(installation,*,policy,plan_id,external_pins=()):
+    """Resume published record, report residues without trusting their contents.
+
+    The published current.json is the only resumable record. A missing or
+    invalid current record fails closed, even with a complete-looking temp.
+    No unlink, promotion, quota credit or deletion authority is provided.
+    """
+    with maintenance(installation) as dbpath:
+        dbpath=Path(dbpath).absolute()
+        path=_path(Path(installation.root))
+        record=_load(path)
+        if record is None or record['plan_id']!=plan_id or record['scope']!=_scope(installation,dbpath):
+            raise StorageError('GC observation identity mismatch')
+        residues=_residues(path.parent)
+        report=audit_owned(installation,dbpath,external_pins=external_pins)
+        digest=report['observation_digest']
+        current=dict(record)
+        current.pop('checksum')
+        current['current']=digest
+        current['state']='stale' if record['state']=='stale' or digest!=record['observed'] else 'unchanged'
+        saved=_save(path,current,installation,policy)
+        return dict(record=saved,residues=residues,
+                    blockers=sorted(set(report['blockers'])|{'purge-not-authorized'}|
+                        ({'unreconciled-journal-residues'} if residues['abandoned'] or residues['unknown'] else set())),
+                    complete=False,delete_authorized=False,quota_release_authorized=False)
+
+
+def assess_purge(installation,*,plan_id,digest,external_pins=()):
+    """Diagnostic denial only. No deletion capability or caller override."""
+    hash_name(digest)
+    with maintenance(installation) as dbpath:
+        dbpath=Path(dbpath).absolute()
+        path=_path(Path(installation.root))
+        record=_load(path)
+        if record is None or record['plan_id']!=plan_id or record['scope']!=_scope(installation,dbpath):
+            raise StorageError('GC observation identity mismatch')
+        report=audit_owned(installation,dbpath,external_pins=external_pins)
+        residues=_residues(path.parent)
+        blockers=set(report['blockers'])|{'purge-not-authorized','reference-coverage-incomplete'}
+        if record['state']=='stale' or report['observation_digest']!=record['observed']:
+            blockers.add('stale-observation')
+        if digest in report['protected_assets']:
+            blockers.add('protected-asset')
+        if digest not in report['unregistered_observed']:
+            blockers.add('not-an-unregistered-observation')
+        if digest in report['content_digest_mismatch']:
+            blockers.add('CAS-content-digest-mismatch')
+        if residues['abandoned'] or residues['unknown']:
+            blockers.add('unreconciled-journal-residues')
+        return dict(plan_id=plan_id,digest=digest,blockers=sorted(blockers),
+                    complete=False,delete_authorized=False,quota_release_authorized=False)

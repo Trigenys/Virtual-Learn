@@ -24,10 +24,10 @@ import migration_runner as runner
 from dc02_connection_factory import Installation, ReferenceFactory
 from dc03_connections import Busy
 from dc03_owner import InstallationOwner, MARKER
-from dc03_runtime import RuntimeConnections
+from dc03_runtime import RuntimeConnections, DiskPressure
 from dc03_test_fixtures import prepare_private_fixture
 from local_cas import StorageError, LocalCAS
-from storage_dc03_bridge import submit_sql, migrate_owned, PackWriter, CacheWriter
+from storage_dc03_bridge import submit_sql, migrate_owned, PackWriter, CacheWriter, recover_cache_offline
 from derived_cache import CacheKey, HEADER
 from storage_admission import ZipQuota, PackWriteAdmission
 from pack_archive import ArchiveIdentity
@@ -376,7 +376,7 @@ class CacheRecoveryAndLoad(unittest.TestCase):
             self.assertTrue(pool.close(10))
         unknown=directory/'unknown.keep'
         unknown.write_bytes(b'unknown')
-        # Exact pre-publication boundary: child has flushed and fsynced the
+        # Exact pre-publication boundary: child has flushed and closed the
         # temporary, but never executes replace. The owner is OS-released.
         child_code="""
 import sys
@@ -475,6 +475,50 @@ with InstallationOwner(root):
             self.assertEqual(db.execute('PRAGMA integrity_check').fetchone(),('ok',))
             self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(),[])
         print('VL_ST09_MIXED_LOAD',json.dumps(dict(journal=journal,**samples)),flush=True)
+
+    def exercise_pressure(self,journal):
+        installation=self.prepare(journal)
+        root=installation.root
+        directory=root/'cache'/'derived-v1'
+        old=self.key('old')
+        missing=self.key('missing')
+        pool=RuntimeConnections(ReferenceFactory(installation),**LIMITS)
+        try:
+            writer=CacheWriter(pool,policy=POLICY)
+            self.assertTrue(writer.put(old,b'prior',size=256).result(10))
+            (directory/'.pending-abcdefgh').write_bytes(b'temporary')
+            unknown=directory/'unknown.keep'
+            unknown.write_bytes(b'unknown')
+            with patch.object(pool,'pressure',return_value=dict(free_bytes=0,wal_bytes=0,
+                                                               low_disk=True,wal_notice=False)):
+                with self.assertRaises(DiskPressure):
+                    writer.put(missing,b'new',size=256).result(10)
+                with self.assertRaises(DiskPressure):
+                    submit_sql(pool,lambda db:self.fail('write bypassed reserve'),size=256,
+                               policy=POLICY,growth=GROWTH).result(10)
+                self.assertEqual(writer.recover_pending(size=256).result(10),dict(removed=1,remaining=0))
+                self.assertEqual(writer.trim_step(len(b'unknown'),size=256).result(10)['removed'],1)
+                with self.assertRaises(Busy):
+                    recover_cache_offline(installation,policy=POLICY)
+            self.assertIsNone(writer.get(old,size=256).result(10))
+            self.assertIsNone(writer.get(missing,size=256).result(10))
+            self.assertTrue(writer.put(missing,b'new',size=256).result(10))
+        finally:
+            self.assertTrue(pool.close(10))
+        (directory/'.pending-ijklmnop').write_bytes(b'interrupted')
+        # Offline recovery opens no SQLite lease and needs no free-space credit.
+        with patch('sqlite3.connect',side_effect=AssertionError('unexpected SQLite open')):
+            self.assertEqual(recover_cache_offline(installation,policy=POLICY),dict(removed=1,remaining=0))
+            self.assertEqual(recover_cache_offline(installation,policy=POLICY,target_bytes=len(b'unknown'))['removed'],1)
+        self.assertEqual(unknown.read_bytes(),b'unknown')
+        with closing(sqlite3.connect(installation.path())) as db:
+            self.assertEqual(db.execute('SELECT v FROM quota_fixture').fetchall(),[('committed',)])
+            self.assertEqual(db.execute('PRAGMA integrity_check').fetchone(),('ok',))
+            self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(),[])
+        print('VL_ST09_PRESSURE_RECOVERY_PASS',journal,'online=ok','offline=ok',flush=True)
+
+    def test_pressure_wal(self): self.exercise_pressure('wal')
+    def test_pressure_delete(self): self.exercise_pressure('delete')
 
     def test_crash_wal(self): self.exercise_crash('wal')
     def test_crash_delete(self): self.exercise_crash('delete')

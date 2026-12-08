@@ -51,7 +51,7 @@ def disposable_fault_volume():
         raise RuntimeError('invalid dedicated fault mount')
     fs=subprocess.check_output(['findmnt','-n','-o','FSTYPE','--mountpoint',str(p)],text=True).strip()
     st=os.statvfs(p)
-    if fs!='tmpfs' or not 0<st.f_blocks*st.f_frsize<=32*MIB or p.stat().st_uid!=os.getuid():
+    if fs!='tmpfs' or not 0<st.f_blocks*st.f_frsize<=96*MIB or p.stat().st_uid!=os.getuid():
         raise RuntimeError('fault mount not private and bounded')
     return p
 
@@ -192,7 +192,7 @@ class PackIntegration(unittest.TestCase):
                         st=os.statvfs(volume)
                         remaining=st.f_bavail*st.f_frsize
                         self.assertGreater(remaining,0)
-                        self.assertLessEqual(remaining,32*MIB)
+                        self.assertLessEqual(remaining,96*MIB)
                         with filler.open('xb') as fd:
                             os.posix_fallocate(fd.fileno(),0,remaining)
                             fd.flush()

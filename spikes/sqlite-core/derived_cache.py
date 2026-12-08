@@ -20,6 +20,9 @@ MAGIC=b'VLDC1'
 HEADER=5+32+32+8
 MAX_ENTRY=4*1024*1024
 MAX_FILES=1024
+MAX_TRIM_CANDIDATES=8
+MAX_TRIM_BYTES=8*1024*1024
+PENDING=re.compile(r'\.pending-[a-z0-9_]{8}')
 NAME=re.compile(r'[0-9a-f]{64}\.cache')
 
 
@@ -96,8 +99,10 @@ class DerivedCache:
             raise StorageError('cache key conflict or corrupt entry; invalidate explicitly')
         raw=MAGIC+bytes.fromhex(key.digest())+hashlib.sha256(data).digest()+len(data).to_bytes(8,'big')+data
         self._admit(len(raw))
-        if sum(1 for _ in self._entries())>=MAX_FILES:
-            raise StorageError('cache entry count')
+        with os.scandir(self.directory) as scan:
+            for i,_ in enumerate(scan,1):
+                if i>=MAX_FILES:
+                    raise StorageError('cache entry count')
         fd,tmp=tempfile.mkstemp(prefix='.pending-',dir=self.directory)
         try:
             with os.fdopen(fd,'wb') as out:
@@ -133,24 +138,58 @@ class DerivedCache:
                     st=path.stat()
                     yield (st.st_mtime_ns,entry.name,st.st_size,path)
 
-    def trim(self,target_bytes):
-        """Explicit FIFO-by-mtime eviction, stable digest tie break.
-
-        All cache bytes count, but only verified entries in this namespace are
-        eligible. Unknown/corrupt files are not automatically deleted.
-        """
+    def _trim(self,target_bytes,*,partial):
         target=amount(target_bytes)
         used=inventory(self.root,db_name=self.db_name).used.cache
         plan=[]
+        examined=0
+        read_bytes=0
+        limited=False
         for _,name,n,path in sorted(self._entries()):
             if used<=target:
                 break
+            if examined>=MAX_TRIM_CANDIDATES or read_bytes+min(n,HEADER+self.max_entry+1)>MAX_TRIM_BYTES:
+                limited=True
+                break
+            examined+=1
+            read_bytes+=min(n,HEADER+self.max_entry+1)
             if self._read(path,name[:-6]) is None:
                 continue
             plan.append(path)
             used-=n
-        if used>target:
-            raise StorageError('cache target unreachable without unknown entries')
+        if used>target and (not partial or not limited or not plan):
+            raise StorageError('cache target unreachable within bounded eviction')
         for path in plan:
             path.unlink()
-        return len(plan)
+        return dict(removed=len(plan),remaining=used,complete=used<=target,
+                    examined=examined,read_bytes=read_bytes)
+
+    def trim(self,target_bytes):
+        """One bounded all-or-refuse plan, same FIFO semantics as before."""
+        return self._trim(target_bytes,partial=False)['removed']
+
+    def trim_step(self,target_bytes):
+        """One bounded partial eviction; caller may schedule another idle step."""
+        return self._trim(target_bytes,partial=True)
+
+    def recover_pending(self):
+        """Remove only our reserved temporary names under the existing owner.
+
+        Caller must have exclusive ownership and no outstanding cache I/O.
+        The namespace must be private and dedicated; unknown files retained.
+        No attempt to promote interrupted bytes into a valid entry.
+        """
+        plain_path(self.directory,directory=True)
+        candidates=[]
+        with os.scandir(self.directory) as scan:
+            for i,entry in enumerate(scan,1):
+                if i>MAX_FILES:
+                    raise StorageError('cache directory entry limit')
+                if PENDING.fullmatch(entry.name):
+                    path=Path(entry.path)
+                    plain_path(path)
+                    candidates.append(path)
+        plan=sorted(candidates)[:MAX_TRIM_CANDIDATES]
+        for path in plan:
+            path.unlink()
+        return dict(removed=len(plan),remaining=len(candidates)-len(plan))

@@ -44,3 +44,21 @@ def verify_report(report, baseline_path, platform_name):
     if computed['executed'] != computed['passed'] + computed['skipped']:
         raise ValueError('unaccounted outcomes')
     return computed
+
+if __name__ == '__main__':
+    import argparse
+    import sys
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('report')
+    parser.add_argument('--baseline', required=True)
+    args = parser.parse_args()
+    try:
+        path = Path(args.report)
+        if path.stat().st_size > 4 * 1024 * 1024:
+            raise ValueError('report exceeds size bound')
+        report = json.loads(path.read_text(encoding='utf-8'))
+        result = verify_report(report, args.baseline, sys.platform)
+        print(f"DT01_CONTENT_VERIFIED {result['platform']} {result['executed']}")
+    except (OSError, ValueError, gate.BaselineError, TypeError, KeyError) as exc:
+        print(f"DT01 evidence rejected: {exc}", file=sys.stderr)
+        sys.exit(1)

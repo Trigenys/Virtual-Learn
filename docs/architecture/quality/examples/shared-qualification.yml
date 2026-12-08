@@ -1,0 +1,351 @@
+# INACTIVE research model: do not copy into .github/workflows before migration review.
+# Call from a single trusted event router; both selectors are required.
+name: Shared ST-06 and DT-01 qualification candidate
+on:
+  workflow_call:
+    inputs:
+      st06:
+        type: boolean
+        required: true
+      dt01:
+        type: boolean
+        required: true
+      reduced_linux:
+        type: boolean
+        default: false
+      authority_release:
+        type: boolean
+        default: false
+    secrets:
+      NVD_API_KEY:
+        required: false
+permissions:
+  contents: read
+jobs:
+  security-evidence:
+    if: ${{ inputs.st06 }}
+    uses: ./.github/workflows/sr03-cve-watch.yml
+    with:
+      # Only the full Linux+Windows qualification matrix owns both host checks.
+      host_drift_in_qualification: ${{ !inputs.reduced_linux }}
+    secrets:
+      NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+
+  qualification:
+    if: ${{ inputs.st06 }}
+    name: ST-06 / ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.reduced_linux && '["ubuntu-latest"]' || '["ubuntu-latest","windows-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHON: python
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.23.0'
+          package-manager-cache: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: ${{ runner.os == 'Windows' && '3.13.17' || '3.13.18' }}
+      - name: Install declared host packages (SR-03 inventory)
+        if: runner.os == 'Linux'
+        run: |
+          # setup-python links the system SQLite on Linux: bring it to the declared security update.
+          sudo apt-get update -q
+          # Match the standalone SR-03 Linux host inventory, including TPM tools.
+          timeout 90s sudo apt-get install -y --no-install-recommends libsqlite3-0 swtpm tpm2-tools
+      - name: Checkout reviewed component-watch engine (AppFactory)
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: Trigenys/appfactory
+          ref: 0b467bcec86648b60380796534e8dda56bee67fb
+          persist-credentials: false
+          path: .component-watch-engine
+      - name: Record toolchain and install experimental exact TUF candidate
+        run: |
+          node --version
+          npm --version
+          python -c 'import sys,sqlite3; print(sys.version); print(sqlite3.sqlite_version)'
+          mkdir -p .st06-evidence
+          cp spikes/tuf-offline/package.json spikes/tuf-offline/package-lock.json .st06-evidence/
+          node -e "const fs=require('node:fs'),c=require('node:crypto'); if(c.createHash('sha256').update(fs.readFileSync('.st06-evidence/package-lock.json')).digest('hex')!=='299189730ec7187591c760745a8b2e2b5f49886c535486dbaf9c1c670137f3de') throw Error('unexpected qualified lockfile')"
+          cd .st06-evidence
+          npm ci --ignore-scripts --no-audit --no-fund
+          node -p "require('./node_modules/tuf-js/package.json').version"
+      - name: Full SQLite regression with DT-01 baseline
+        if: always() && !cancelled()
+        run: |
+          test -s spikes/sqlite-core/test_baseline.json
+          python spikes/sqlite-core/check_regression.py --require-baseline --evidence --report .st06-evidence/dt01-regression.json
+          python spikes/sqlite-core/dt01_evidence.py .st06-evidence/dt01-regression.json --baseline spikes/sqlite-core/test_baseline.json
+      - name: ST-07 reference validator and synthetic geometry qualification
+        if: always() && !cancelled()
+        run: |
+          npm ci --prefix spikes/glb-reference --ignore-scripts --no-audit --no-fund
+          node .component-watch-engine/security-assurance/component-watch.mjs verify security/supply-chain/components.json "gltf-validator-lab=$(node -p "require('./spikes/glb-reference/node_modules/gltf-validator/package.json').version")"
+          python spikes/glb-reference/qualify.py .st06-evidence/st07-glb-reference.json
+      - name: TUF cryptographic and integrated tests
+        if: always() && !cancelled()
+        run: |
+          test -d .st06-evidence/node_modules/tuf-js
+          export TUF_MODULE="$(node -p "require('node:path').resolve('.st06-evidence/node_modules/tuf-js')")"
+          node --test spikes/tuf-offline/offline_tuf.test.cjs spikes/tuf-offline/test_trust_session.cjs
+      - name: Continuity finite model and real process fault injection
+        if: always() && !cancelled()
+        run: |
+          python spikes/tuf-offline/model_continuity.py .st06-evidence/continuity-model.json
+          python spikes/tuf-offline/test_continuity_concurrency.py -v
+          python spikes/tuf-offline/test_native_adapters.py -v
+          python spikes/tuf-offline/test_auth_client.py -v
+          python -m py_compile spikes/tuf-offline/identity_qualification.py
+          bash -n deploy/trust-authority/acl-apply.sh
+          bash -n deploy/trust-authority/tls-rollover.sh
+          python -m py_compile spikes/tuf-offline/native_enrollment.py spikes/tuf-offline/enrollment_policy.py spikes/tuf-offline/enrollment_client.py spikes/tuf-offline/prepare_enrollment_approval.py spikes/tuf-offline/native_preflight.py spikes/tuf-offline/native_provisioning.py spikes/tuf-offline/windows_pilot_state.py spikes/tuf-offline/authority_revoke.py deploy/trust-authority/authority_backup.py
+      - name: Native Windows TPM capability detection
+        if: matrix.os == 'windows-latest' && !cancelled()
+        run: python spikes/tuf-offline/windows_tbs_probe.py .st06-evidence/windows-tbs.json
+      - name: Windows NTFS junction qualification
+        if: matrix.os == 'windows-latest' && !cancelled()
+        run: python spikes/tuf-offline/test_windows_paths.py
+      - name: Windows isolated ACL qualification
+        if: matrix.os == 'windows-latest' && !cancelled()
+        shell: pwsh
+        run: ./spikes/tuf-offline/test_windows_acl.ps1
+      - name: Lab host preflight and bounded QEMU block smoke
+        if: matrix.os == 'ubuntu-latest' && !cancelled() && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'lab(st06)'))
+        env:
+          LC_ALL: C
+        run: |
+          if ! command -v qemu-io >/dev/null; then
+            # One-shot on explicit lab commits/dispatch, not on every PR edit.
+            timeout 65s sudo apt-get install -y --no-install-recommends qemu-utils || echo 'QEMU tools unavailable; record NOT_EXECUTED'
+          fi
+          python spikes/tuf-offline/lab_preflight.py .st06-evidence/lab-preflight.json
+      - name: Isolated virtual TPM protocol laboratory
+        if: matrix.os == 'ubuntu-latest' && !cancelled() && (contains(github.event.head_commit.message || '', 'tpm(st06):') || contains(github.event.head_commit.message || '', 'binding(st06):') || contains(github.event.head_commit.message || '', 'qualify(st06):'))
+        run: |
+          python spikes/tuf-offline/test_tpm_lab.py .st06-evidence/tpm-lab.json
+          export TUF_MODULE="$(node -p "require('node:path').resolve('.st06-evidence/node_modules/tuf-js')")"
+          export ST06_NV_EXTEND_REAL=1
+          export ST06_NV_EXTEND_REPORT="$PWD/.st06-evidence/nv-binding.json"
+          export ST06_NV_CONTINUITY_REPORT="$PWD/.st06-evidence/nv-continuity.json"
+          node --test --test-name-pattern='NV (binding journal|continuity pack lifecycle)' spikes/tuf-offline/test_trust_session.cjs
+      - name: Isolated NV Certify authority laboratory
+        if: matrix.os == 'ubuntu-latest' && !cancelled() && (contains(github.event.head_commit.message || '', 'attest(st06):') || contains(github.event.head_commit.message || '', 'qualify(st06):'))
+        run: |
+          export TUF_MODULE="$(node -p "require('node:path').resolve('.st06-evidence/node_modules/tuf-js')")"
+          export ST06_NV_ATTESTATION_REAL=1
+          export ST06_NV_ATTESTATION_REPORT="$PWD/.st06-evidence/nv-attestation.json"
+          node --test --test-name-pattern='NV attestation laboratory' spikes/tuf-offline/test_trust_session.cjs
+      - name: Read-only Trigenys Auth public discovery
+        if: matrix.os == 'ubuntu-latest' && !cancelled() && contains(github.event.head_commit.message || '', 'qualify(st06):')
+        run: python spikes/tuf-offline/probe_live_auth.py .st06-evidence/auth-discovery.json
+      - name: Encrypted backup qualification (real GPG, simulated remote)
+        if: matrix.os == 'ubuntu-latest' && !cancelled()
+        run: |
+          python deploy/trust-authority/test_authority_backup.py -v
+          python deploy/trust-authority/test_shared_storage_backup.py -v
+      - name: Checkout exact deployed authority baseline for upgrade qualification
+        if: matrix.os == 'ubuntu-latest' && !cancelled() && (contains(github.event.head_commit.message || '', 'ops-full(st06):') || (github.event_name == 'workflow_dispatch' && inputs.authority_release == true))
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: fa75c4734c46863fec3a470b33bc534b1a373a08
+          path: .st06-baseline
+          persist-credentials: false
+      - name: Private authority deployment configuration smoke
+        if: matrix.os == 'ubuntu-latest' && !cancelled() && (contains(github.event.head_commit.message || '', 'deploy(st06):') || (contains(github.event.head_commit.message || '', 'ops-full(st06):') || (github.event_name == 'workflow_dispatch' && inputs.authority_release == true)))
+        run: |
+          bash -n deploy/trust-authority/apply-private.sh
+          export VL_UID="$(id -u)" VL_GID="$(id -g)" VL_DATA="$HOME/.local/share/virtual-learn-trust" VL_PORT=8797
+          if test -d .st06-baseline; then
+            bash .st06-baseline/deploy/trust-authority/apply-private.sh --initialize
+            rm -rf .st06-baseline
+            printf '%s\n' '{"schema":1,"assignments":[{"sub":"fixture-operator","org":"fixture-org","device":"fixture-device","repository":"fixture-repo","epoch":"fixture-epoch"}]}' > "$VL_DATA/acl.json"
+            before=$(sha256sum "$VL_DATA/keys/checkpoint.pub" "$VL_DATA/keys/time.pub" "$VL_DATA/acl.json" "$VL_DATA/compose.env")
+            unset VL_PORT
+            bash deploy/trust-authority/apply-private.sh --update
+            test "$before" = "$(sha256sum "$VL_DATA/keys/checkpoint.pub" "$VL_DATA/keys/time.pub" "$VL_DATA/acl.json" "$VL_DATA/compose.env")"
+            export VL_PORT=8797
+            docker compose --project-name virtual-learn-trust --env-file "$VL_DATA/compose.env" -f deploy/trust-authority/compose.yml exec -T authority python3 -c 'import sqlite3; db=sqlite3.connect("/data/state/authority.sqlite"); assert db.execute("PRAGMA integrity_check").fetchone()==("ok",); assert db.execute("SELECT count(*) FROM authority_identity").fetchone()==(1,); assert db.execute("SELECT count(*) FROM revoked_device").fetchone()==(0,); assert db.execute("SELECT count(*) FROM enrollment_snapshot").fetchone()==(0,)' </dev/null
+          else
+            bash deploy/trust-authority/apply-private.sh --initialize
+          fi
+          curl --fail --silent --cacert "$VL_DATA/keys/tls.crt" https://127.0.0.1:8797/health
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' --cacert "$VL_DATA/keys/tls.crt" -H 'Content-Type: application/json' -d '{"identity":["device","repo","epoch"]}' https://127.0.0.1:8797/v1/challenge)" = 403
+          bash deploy/trust-authority/tls-rollover.sh --stage
+          new=$(openssl x509 -in "$VL_DATA/tls-rollover/new.crt" -outform DER | sha256sum | cut -d' ' -f1)
+          bash deploy/trust-authority/tls-rollover.sh --apply "$new"
+          curl --fail --silent --cacert "$VL_DATA/tls-rollover/overlap.pem" https://127.0.0.1:8797/health
+          # Keep the isolated test authority running for the prebuilt bundle qualification.
+      - name: Record dependency tree and advisory report
+        if: always() && !cancelled()
+        working-directory: .st06-evidence
+        run: |
+          npm ls --all --json > dependency-tree.json
+          npm sbom --sbom-format=cyclonedx > sbom.cdx.json
+          audit_status=0
+          npm audit --json > npm-audit.json || audit_status=$?
+          cat npm-audit.json
+          exit "$audit_status"
+      - name: Verify declared component versions (SR-03 drift guard)
+        if: always() && !cancelled()
+        run: |
+          test "$(git -C .component-watch-engine rev-parse HEAD)" = "0b467bcec86648b60380796534e8dda56bee67fb"
+          bash security/supply-chain/verify-installed.sh .component-watch-engine host
+      - name: Package the qualified prebuilt authority image (no VPS build)
+        if: matrix.os == 'ubuntu-latest' && success() && (contains(github.event.head_commit.message || '', 'ops-full(st06):') || (github.event_name == 'workflow_dispatch' && inputs.authority_release == true))
+        run: |
+          bash -n deploy/trust-authority/vps-ops.sh
+          mkdir -p .st06-release
+          export VL_DATA="$HOME/.local/share/virtual-learn-trust" VL_PORT=8797 VL_UID="$(id -u)" VL_GID="$(id -g)"
+          source_image=$(docker compose --project-name virtual-learn-trust --env-file "$VL_DATA/compose.env" -f deploy/trust-authority/compose.yml config --images)
+          tag="virtual-learn-trust-authority:git-$GITHUB_SHA"
+          docker tag "$source_image" "$tag"
+          # Declared image components (security/supply-chain/components.json) must match what was built.
+          bash security/supply-chain/verify-installed.sh .component-watch-engine image "$tag"
+          docker save "$tag" | gzip -1 > .st06-release/authority.tar.gz
+          cp deploy/trust-authority/{compose.prebuilt.yml,vps-ops.sh,authority_backup.py,virtual-learn-trust-backup.service,virtual-learn-trust-backup.timer,tls-rollover.sh} .st06-release/
+          python - <<'PY'
+          import hashlib,json,os,pathlib,subprocess
+          p=pathlib.Path(".st06-release");rev=os.environ["GITHUB_SHA"]
+          image="virtual-learn-trust-authority:git-"+rev
+          info=json.loads(subprocess.check_output(["docker","image","inspect",image]))[0]
+          hashes={}
+          for f in p.iterdir():
+              with f.open("rb") as h:hashes[f.name]=hashlib.file_digest(h,"sha256").hexdigest()
+          (p/"release.json").write_text(json.dumps({"schema":1,"revision":rev,"run_id":os.environ["GITHUB_RUN_ID"],"image":image,"image_id":info["Id"],"bytes_unpacked":info["Size"],"files":hashes},sort_keys=True)+"\n")
+          PY
+      - name: Qualify read-only audit and IaC plan against isolated live authority
+        if: matrix.os == 'ubuntu-latest' && success() && (contains(github.event.head_commit.message || '', 'ops-full(st06):') || (github.event_name == 'workflow_dispatch' && inputs.authority_release == true))
+        run: |
+          export VL_DATA="$HOME/.local/share/virtual-learn-trust" VL_PORT=8797 VL_UID="$(id -u)" VL_GID="$(id -g)"
+          before=$(sha256sum "$VL_DATA/keys/checkpoint.pub" "$VL_DATA/keys/time.pub" "$VL_DATA/acl.json" "$VL_DATA/compose.env")
+          cid=$(docker compose --project-name virtual-learn-trust --env-file "$VL_DATA/compose.env" -f deploy/trust-authority/compose.yml ps -q authority)
+          bash .st06-release/vps-ops.sh --audit
+          bash .st06-release/vps-ops.sh --plan .st06-release
+          # Emulate sudo env_reset while executing real Docker commands.
+          docker_real=$(command -v docker)
+          shim=$(mktemp -d)
+          printf '#!/bin/bash\nexec env -u VL_IMAGE -u VL_UID -u VL_GID -u VL_DATA -u VL_PORT "%s" "$@"\n' "$docker_real" > "$shim/docker"
+          chmod 700 "$shim/docker"
+          PATH="$shim:$PATH" bash .st06-release/vps-ops.sh --plan .st06-release
+          rm -rf "$shim"
+          if bash .st06-release/vps-ops.sh --apply .st06-release fixture-review; then echo 'Unexpected apply without backup config' >&2; exit 1; fi
+          test "$before" = "$(sha256sum "$VL_DATA/keys/checkpoint.pub" "$VL_DATA/keys/time.pub" "$VL_DATA/acl.json" "$VL_DATA/compose.env")"
+          test "$cid" = "$(docker compose --project-name virtual-learn-trust --env-file "$VL_DATA/compose.env" -f deploy/trust-authority/compose.yml ps -q authority)"
+          echo ST06_IAC_PLAN_VERIFIED
+      - name: Upload private authority release archive
+        if: matrix.os == 'ubuntu-latest' && success() && (contains(github.event.head_commit.message || '', 'ops-full(st06):') || (github.event_name == 'workflow_dispatch' && inputs.authority_release == true))
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: st06-authority-release
+          path: .st06-release/
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: error
+      - name: Cleanup isolated authority on CI only
+        if: matrix.os == 'ubuntu-latest' && always() && (contains(github.event.head_commit.message || '', 'deploy(st06):') || (contains(github.event.head_commit.message || '', 'ops-full(st06):') || (github.event_name == 'workflow_dispatch' && inputs.authority_release == true)))
+        run: |
+          export VL_DATA="$HOME/.local/share/virtual-learn-trust" VL_PORT=8797 VL_UID="$(id -u)" VL_GID="$(id -g)"
+          if test -f "$VL_DATA/compose.env"; then docker compose --project-name virtual-learn-trust --env-file "$VL_DATA/compose.env" -f deploy/trust-authority/compose.yml down; fi
+      - name: Preserve experimental dependency lock and reports
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: st06-evidence-${{ matrix.os }}
+          path: |
+            .st06-evidence/package.json
+            .st06-evidence/package-lock.json
+            .st06-evidence/dependency-tree.json
+            .st06-evidence/npm-audit.json
+            .st06-evidence/sbom.cdx.json
+            .st06-evidence/lab-preflight.json
+            .st06-evidence/tpm-lab.json
+            .st06-evidence/nv-binding.json
+            .st06-evidence/nv-continuity.json
+            .st06-evidence/nv-attestation.json
+            .st06-evidence/continuity-model.json
+            .st06-evidence/dt01-regression.json
+            .st06-evidence/windows-tbs.json
+            .st06-evidence/auth-discovery.json
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: warn
+
+  sql-tests:
+    name: SQL regression / ${{ matrix.os }}
+    if: ${{ inputs.dt01 && (!inputs.st06 || inputs.reduced_linux) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.st06 && '["windows-latest"]' || '["ubuntu-latest","windows-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: ${{ runner.os == 'Windows' && '3.13.17' || '3.13.18' }}
+      - name: Install declared host SQLite (same as ST-06)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          timeout 90s sudo apt-get install -y --no-install-recommends libsqlite3-0
+      - name: Non-regression gate against the versioned baseline
+        run: |
+          python spikes/sqlite-core/check_regression.py --require-baseline --evidence --report "dt01-report-${{ runner.os }}.json"
+          python spikes/sqlite-core/dt01_evidence.py "dt01-report-${{ runner.os }}.json" --baseline spikes/sqlite-core/test_baseline.json
+      - name: Keep the run report
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dt01-report-${{ runner.os }}
+          path: dt01-report-${{ runner.os }}.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  shared-verdict:
+    # Gate refuses malformed selector combinations and requires every owning
+    # job to succeed. Skips are accepted only when the explicit route owns
+    # the corresponding obligation elsewhere in this same run.
+    if: ${{ always() }}
+    needs: [security-evidence, qualification, sql-tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      ST06: ${{ inputs.st06 }}
+      DT01: ${{ inputs.dt01 }}
+      REDUCED: ${{ inputs.reduced_linux }}
+      RELEASE: ${{ inputs.authority_release }}
+      RESULTS: ${{ toJSON(needs) }}
+    steps:
+      - name: Check owning jobs
+        run: |
+          python - <<'PY'
+          import json, os
+          st06, dt01, reduced, release = [os.environ[k] == 'true' for k in ('ST06','DT01','REDUCED','RELEASE')]
+          assert not reduced or st06, 'reduced matrix requires ST-06'
+          assert not release or (st06 and not reduced), 'release requires full ST-06 matrix'
+          results = json.loads(os.environ['RESULTS'])
+          expected = {'security-evidence': st06, 'qualification': st06, 'sql-tests': dt01 and (not st06 or reduced)}
+          for name, required in expected.items():
+              assert results[name]['result'] == ('success' if required else 'skipped'), (name, results[name])
+          print('SHARED_QUALIFICATION_PASS')
+          PY

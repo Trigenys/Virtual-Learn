@@ -60,8 +60,8 @@ Référence de preuve actuelle : #37 fusionnée (`cd3e802`, CI 47176715970), pui
 | ID | Critère | État au 2026-12-01 | Condition de sortie / preuve |
 |---|---|---|---|
 | DC-01 | Driver natif et version SQLite sécurisée | À FAIRE | Choix stack/driver après POC, version native maintenue et corrigée (WAL-reset), source ID/options/CVE vérifiés. |
-| DC-02 | Connection Factory | À FAIRE | Connexions configurées/contrôlées par profil, FK, journal, sync, busy, droits et tests. |
-| DC-03 | Gestion des connexions | À FAIRE | Writer borné, lecteurs, contention, cycle de vie, WAL/checkpoint et fermeture. |
+| DC-02 | Connection Factory | PROTO | Connexions configurées/contrôlées par profil, FK, journal, sync, busy, droits et tests. |
+| DC-03 | Gestion des connexions | BLOQUÉ | Writer borné, lecteurs, contention, cycle de vie, WAL/checkpoint et fermeture. |
 | DC-04 | Transaction Manager | PARTIEL | Helpers expérimentaux ; contrat native driver, rollback, lock_version, retry borné et tests de concurrence. |
 | DC-05 | Persistence Adapter | À FAIRE | Ports/adaptateurs réutilisables, DTO et scopes, erreurs, intégration driver réelle, aucune logique du domaine dépendante de SQLite. |
 
@@ -458,3 +458,12 @@ Suite de la dérogation bornée consignée ci-dessus, autorisée pour travaux in
 **Vue de sortie des 12 sous-jalons sur la branche candidate** : 5 PROTO (ST01–05), 1 BLOQUÉ (PARTIEL) (ST06), 6 PARTIEL (ST07–12), 0 VALIDÉ. Les 6 critères parents SE : 3 PROTO (SE01–03), 3 PARTIEL (SE04–06), 0 VALIDÉ. Cette vue n'est pas le statut de main, ni un taux de complétude. Main conserve ST09/ST10/ST12 À FAIRE, ST11 PARTIEL ; SE04/06 À FAIRE au contrôle. Les 12 sous-jalons ne s'ajoutent pas aux 34 critères canoniques.
 
 **Intégration** : #99 (main), #103 (base #99), #104 (base #103), #106 (base #104), #107 (base #106) toutes ouvertes non fusionnées au contrôle. Ordre recommandé après revue et résolution des blocages : #99 → #103 → #104 → #106 → #107 ; vérifier bases, conflits et CI à chaque étape. Pas d'autorisation de fusion donnée par cette note. DC03 #85 et DB06 #100 restent des références épinglées dans la composition ; vérifier leur intégration et stack cible. #105 reste le blocage sécurité transversal. Les preuves existantes ne suffisent pas à ratifier P03, garantir complétude des pins, purge, support physique/terrain, confiance et compatibilité native. Priorité : revue et traitement des gates, notamment ST06/ST07, D027, qualification cible, puis évaluation des autres critères Database & Storage. Aucun démarrage backend métier.
+
+
+### DC-02 / DC-03 — Réconciliation et qualification composée (2026-12-08)
+
+#44, [observation APL](https://github.com/Trigenys/Virtual-Learn/issues/44#issuecomment-7523272058). #76 et #85 synchronisées avec la roadmap de main fee1774f0 par modification documentaire uniquement ; heads 146249d7 et cfe395cf, les deux Git-mergeable, draft/non intégrées. Les preuves historiques et sources des deux prototypes sont conservées dans leurs dossiers propres et #44. Les sept fichiers DC02 sont identiques dans #76 et #85. DB06 #100 eaa99520 (test uniquement depuis 0c7e7500) : [CI autonome 48091230442](https://github.com/Trigenys/Virtual-Learn/actions/runs/48091230442), 284/284 par OS, 0 skip.
+
+PR #107 f4d56d43663f41a0f402d76ff1333b7cbd81dafb : [CI composée 48104135255](https://github.com/Trigenys/Virtual-Learn/actions/runs/48104135255) SUCCESS. Références cfe395cf et eaa99520 vérifiées par la composition. DC02 28/28 par OS ; DC03 35 PASS Linux et 36 PASS Windows (3 N/A spécifiques OS sur 74 tests découverts) ; Storage 33/33 par OS +4/4 Linux et huit scénarios TUF/ZIP32 signés via writer DC03. [DT01](https://github.com/Trigenys/Virtual-Learn/actions/runs/48104136412) SUCCESS, [SR03](https://github.com/Trigenys/Virtual-Learn/actions/runs/48104135759) FAILURE #105 ouvert. APL : 189.234 s calendaires observées contre 600 s probables ; pas de recalibration, effort actif UNKNOWN.
+
+DC02 PROTO et DC03 BLOQUÉ (référence qualifiée) sur cette vue candidate, sans modification de critères ou de baseline. Les preuves sont composées sur #107 et non des checks autonomes #76/#85. Ni portage cible, ni qualification native C/Rust supplémentaire, ni preuve physique, ni revue indépendante, ni fusion. Main non modifiée. Reprendre DC04/DC05 dans le périmètre indépendant autorisé après coordination avec #92 ; le choix de stack reste D-015/D-027. Aucun backend métier ou production.

@@ -13,7 +13,7 @@ MAX_AUTHORS=100000
 MAX_PAYLOAD_BYTES=64*1024*1024
 
 
-def scan_authors(db,profile):
+def scan_authors(db,profile,*,version=9):
     if profile not in ('A','S','T') or not db.in_transaction or db.execute('PRAGMA query_only').fetchone()!=(1,):
         raise StorageError('author scan requires read-only profile snapshot')
     rows=[]
@@ -54,8 +54,9 @@ def scan_authors(db,profile):
         linked("SELECT s.received_id,c.release_id,c.reference_id,c.pack_digest FROM received_submissions s"+context,'received-submission')
         linked("SELECT o.receipt_id,c.release_id,c.reference_id,c.pack_digest FROM acceptance_receipts o JOIN received_submissions s USING(received_id)"+context,'acceptance-receipt')
         linked("SELECT o.message_id,c.release_id,c.reference_id,c.pack_digest FROM inbox_messages o JOIN received_submissions s ON s.received_id=o.outcome_ref"+context,'inbox')
-    if profile=='T':
+    if profile=='T' and version>=6:
         linked("SELECT e.evidence_id,c.release_id,c.reference_id,c.pack_digest FROM received_evidence e JOIN received_submissions s USING(received_id)"+context,'received-evidence')
+    if profile=='T' and version>=5:
         linked("SELECT p.publication_id,c.release_id,c.reference_id,c.pack_digest FROM grade_publications p JOIN individual_results i USING(result_id) JOIN evaluation_revisions v USING(evaluation_revision_id) JOIN evaluations e USING(evaluation_id) JOIN received_submissions s USING(received_id)"+context,'grade-publication')
 
     def check_bundle(kind,author,assignment,submission,grant,attempt,recipient,sender,version,n,raw,digest,revision=None):
@@ -104,6 +105,7 @@ def scan_authors(db,profile):
           LEFT JOIN attempt_grants g ON g.attempt_id=s.remote_attempt_id AND g.assignment_id=s.assignment_id"""
         for row in db.execute(sql):
             check_bundle('received-bundle',*row)
+    blockers.add('opaque-scientific-payload-and-external-export-unqualified')
     return dict(roots=sorted(roots),authors=sorted(rows,key=lambda a:(a['kind'],a['author'],str(a))),
                 pack_digest_hints=sorted(hints),blockers=sorted(blockers),
                 inspected_payload_bytes=total)

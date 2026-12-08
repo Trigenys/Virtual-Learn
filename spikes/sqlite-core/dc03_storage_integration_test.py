@@ -535,7 +535,7 @@ class GCIntegration(unittest.TestCase):
         import io
         initial=self.make(journal)
         result=migrate_owned(initial,runner,'A',policy=POLICY,sql_growth=GROWTH,
-                             backup_growth=8*MIB,app_version='st10')
+                             backup_growth=8*MIB,app_version='st10',target=8)
         installation=Installation(initial.root,initial.relative_db,initial.application_id,result['to'],journal)
         root=installation.root
         def h(data): return hashlib.sha256(data).hexdigest()
@@ -567,11 +567,28 @@ class GCIntegration(unittest.TestCase):
                     db.execute('DELETE FROM asset_objects WHERE sha256=?',(bytes.fromhex(h(b'registered')),))
                 db.execute('INSERT INTO content_references VALUES(?,?,?,?,?,?,?,?,?,?)',
                     (b'R'*16,None,'missing','1',b'P'*32,'experiment','1','variant','rubric',b'M'*32))
-        report=audit_offline(installation,external_pins=(Pin('backup',previd),Pin('replay',depid)))
+                db.execute('INSERT INTO content_references VALUES(?,?,?,?,?,?,?,?,?,?)',
+                    (b'W'*16,previd,'lesson','1',bytes.fromhex(h(prev)),'experiment','1','variant','rubric',bytes.fromhex(h(prev))))
+                payload=b'{}'
+                db.execute('INSERT INTO run_execution_manifests VALUES(?,?,?,?,?,?,?)',
+                    (b'E'*16,b'W'*16,b'D'*32,'fixture-runtime',1,hashlib.sha256(payload).digest(),payload))
+        # Actual DB06 upgrade creates and verifies a backup of v8 with these
+        # records. No synthetic backup pin injected into the audit.
+        result=migrate_owned(installation,runner,'A',policy=POLICY,sql_growth=GROWTH,
+                             backup_growth=8*MIB,app_version='st10')
+        self.assertTrue(Path(result['backup']).is_file())
+        installation=Installation(root,initial.relative_db,initial.application_id,result['to'],journal)
+        report=audit_offline(installation,external_pins=(Pin('replay',depid),))
         self.assertEqual(report['roots']['active'],[activeid.hex()])
         self.assertEqual(report['roots']['previous'],[previd.hex()])
-        self.assertEqual(report['roots']['backup'],[previd.hex()])
-        self.assertEqual(report['roots']['replay'],[depid.hex()])
+        self.assertEqual(set(report['roots']['backup']),{r.hex() for r in (depid,previd,activeid,verifiedid)})
+        self.assertEqual(set(report['roots']['replay']),{depid.hex(),previd.hex()})
+        self.assertEqual(report['roots']['work'],[previd.hex()])
+        self.assertIn(('work','content_references',(b'W'*16).hex(),previd.hex()),report['durable_pin_sources'])
+        self.assertIn(('replay','run_execution_manifests',(b'E'*16).hex(),previd.hex()),report['durable_pin_sources'])
+        self.assertEqual(set(report['backup_protected_assets']),{h(v) for v in (b'dep',b'old',b'new',b'verified',b'registered')})
+        self.assertEqual([x['version'] for x in report['backup_evidence']],[1,8])
+        self.assertIn('backup-unresolved-content-reference',report['blockers'])
         self.assertEqual(set(report['reachable_releases']),{r.hex() for r in (depid,previd,activeid,verifiedid)})
         self.assertEqual(set(report['reachable_assets']),{h(v) for v in (b'dep',b'old',b'new',b'verified')})
         self.assertEqual(report['registered_not_reached'],[h(b'registered')])
@@ -580,7 +597,9 @@ class GCIntegration(unittest.TestCase):
         self.assertFalse(report['complete'])
         self.assertFalse(report['delete_authorized'])
         self.assertFalse(report['quota_release_authorized'])
-        self.assertEqual(report,audit_offline(installation,external_pins=(Pin('replay',depid),Pin('backup',previd))))
+        self.assertEqual(report,audit_offline(installation,external_pins=(Pin('replay',depid),)))
+        (root/'backups'/'unqualified.sqlite.gpg').write_bytes(b'unknown encrypted artifact')
+        self.assertIn('backup-artifact-unqualified',audit_offline(installation)['blockers'])
         pool=RuntimeConnections(ReferenceFactory(installation),**LIMITS)
         try:
             with self.assertRaises(Busy):
@@ -595,6 +614,7 @@ class GCIntegration(unittest.TestCase):
         damaged=audit_offline(installation)
         self.assertEqual(damaged['missing'],[h(b'registered')])
         self.assertEqual(damaged['size_mismatch'],[h(b'new')])
+        self.assertIn('missing-backup-protected-object',damaged['blockers'])
         self.assertFalse(damaged['delete_authorized'])
         self.assertTrue(cas.path(h(b'orphan')).exists())
         with closing(sqlite3.connect(installation.path())) as db:
@@ -604,6 +624,28 @@ class GCIntegration(unittest.TestCase):
 
     def test_gc_wal(self): self.exercise('wal')
     def test_gc_delete(self): self.exercise('delete')
+
+    def test_other_profiles(self):
+        from storage_gc_audit import audit_offline
+        for profile in ('S','T'):
+            for journal in ('wal','delete'):
+                with self.subTest(profile=profile,journal=journal):
+                    with tempfile.TemporaryDirectory() as folder:
+                        root=Path(folder).resolve()
+                        prepare_private_fixture(root)
+                        marker=root/MARKER
+                        marker.write_bytes(b'0')
+                        marker.chmod(0o600)
+                        path=root/'candidate.sqlite'
+                        with InstallationOwner(root):
+                            result=runner.migrate(path,profile,app_version='st10',journal_mode=journal)
+                            LocalCAS(root/'cas')
+                        installation=Installation(root,Path(path.name),runner.APPLICATION_ID[profile],result['to'],journal)
+                        report=audit_offline(installation)
+                        self.assertFalse(report['complete'])
+                        self.assertFalse(report['delete_authorized'])
+                        self.assertEqual(report['protected_assets'],[])
+                        self.assertEqual('teacher-received-replay-provider-unqualified' in report['blockers'],profile=='T')
 
 
 if __name__=='__main__': unittest.main()

@@ -151,10 +151,24 @@ fi
 if [ "$phase" = batch_load ]; then
     [ "$VL_VM_PROFILE" != synthetic ] && [ "$VL_VM_JOURNAL" = wal ]
     for repeat in 1 2 3; do
-        if ! su vl -s /bin/sh -c "export VL_VM_ROOT=/work VL_VM_LAB=1 VL_VM_JOURNAL=$VL_VM_JOURNAL VL_VM_BOUNDARY=$VL_VM_BOUNDARY VL_VM_PROFILE=$VL_VM_PROFILE VL_VM_RESOURCE=$VL_VM_RESOURCE VL_VM_REPEAT=$repeat VL_VM_LOAD=$VL_VM_LOAD; /bin/vl-tests --exact vm_lab::db06_lab::batch_load --ignored --nocapture"; then
-            echo VL_VM_GUEST_FAIL
-            poweroff -f
+        variants="legacy"
+        if [ "$VL_VM_KEEPER" = on ]; then
+            variants="fresh keeper"
+            # Alternate order within the same resource profile and pattern.
+            if [ "$repeat" -eq 2 ]; then variants="keeper fresh"; fi
         fi
+        for variant in $variants; do
+            variant_env="unset VL_VM_VARIANT;"
+            case "$variant" in
+                fresh|keeper) variant_env="export VL_VM_VARIANT=$variant;";;
+                legacy) :;;
+                *) exit 1;;
+            esac
+            if ! su vl -s /bin/sh -c "$variant_env export VL_VM_ROOT=/work VL_VM_LAB=1 VL_VM_JOURNAL=$VL_VM_JOURNAL VL_VM_BOUNDARY=$VL_VM_BOUNDARY VL_VM_PROFILE=$VL_VM_PROFILE VL_VM_RESOURCE=$VL_VM_RESOURCE VL_VM_REPEAT=$repeat VL_VM_LOAD=$VL_VM_LOAD; /bin/vl-tests --exact vm_lab::db06_lab::batch_load --ignored --nocapture"; then
+                echo VL_VM_GUEST_FAIL
+                poweroff -f
+            fi
+        done
     done
     sync
     umount /work

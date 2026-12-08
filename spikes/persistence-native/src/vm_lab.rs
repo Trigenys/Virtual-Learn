@@ -630,14 +630,28 @@ mod db06_lab {
         type Group=(Vec<(u8,u64)>,u64,Instant,std::result::Result<Ticket<Instant>,Instant>);
         let(root,journal)=settings();assert!(matches!(journal,Journal::Wal));
         let pattern=std::env::var("VL_VM_LOAD").unwrap();
+        // P02 only: preserve the historical unpaired trace schema.
+        let variant=match std::env::var("VL_VM_VARIANT").as_deref(){
+            Ok("fresh")=>Some("fresh"),
+            Ok("keeper")=>Some("keeper"),
+            Err(std::env::VarError::NotPresent)=>None,
+            _=>panic!("invalid load variant")
+        };
         assert!(["paced","burst","overload","mixed"].contains(&pattern.as_str()));
         assert!((1..96).all(|i|load_offset(i-1,&pattern)<=load_offset(i,&pattern)));
         let repeat=std::env::var("VL_VM_REPEAT").unwrap().parse::<usize>().unwrap();
         assert!((1..=3).contains(&repeat));
         let mut sizes=[1usize,4,8];sizes.rotate_left(repeat-1);
         for size in sizes{
-            let f=factory(&root.join(format!("batch-load-{pattern}-{repeat}-{size}")),journal,true);
-            let mut rt=runtime(f.clone());seed_asset(&rt);
+            let suffix=variant.map_or(String::new(),|v|format!("-{v}"));
+            let f=factory(&root.join(format!("batch-load-{pattern}-{repeat}-{size}{suffix}")),journal,true);
+            let mut rt=runtime(f.clone());
+            let keeper=if variant==Some("keeper"){
+                let db=f.open(Role::Writer).unwrap();
+                assert!(db.is_autocommit());
+                Some(db)
+            }else{None};
+            seed_asset(&rt);
             for first in [201u8,205,209,213]{
                 rt.submit_estimated(4*8192,4*128*1024,move|db|{
                     db.execute_batch("BEGIN IMMEDIATE")?;
@@ -717,14 +731,23 @@ mod db06_lab {
             assert_eq!(stats.completed,5+(confirmed/size) as u64);
             assert_eq!(stats.refused,((96-confirmed)/size) as u64);
             load_verify(&rt,&ids);
+            if let Some(db)=keeper {
+                assert!(db.is_autocommit());
+                assert!(rt.pressure().unwrap().wal_bytes>0);
+                db.close().unwrap();
+            }
             assert!(rt.close(WAIT));check_closed(&f);
             let mut reopened=runtime(f.clone());load_verify(&reopened,&ids);
             assert!(reopened.close(WAIT));check_closed(&f);
+            let label=match variant {
+                Some(v)=>format!("{} {pattern} {repeat} {size} {v}",char::from(profile())),
+                None=>format!("{} {pattern} {repeat} {size}",char::from(profile()))
+            };
             for r in rows{
-                println!("\nVL_BATCH_LOAD_ROW {} {pattern} {repeat} {size} {} {} {} {} {} {} {}",
-                    char::from(profile()),r.id,r.due,r.ready,r.dispatch,r.commit,r.decision,r.status);
+                println!("\nVL_BATCH_LOAD_ROW {label} {} {} {} {} {} {} {}",
+                    r.id,r.due,r.ready,r.dispatch,r.commit,r.decision,r.status);
             }
-            println!("\nVL_BATCH_LOAD_PASS {} {pattern} {repeat} {size}",char::from(profile()));
+            println!("\nVL_BATCH_LOAD_PASS {label}");
         }
         println!("VL_VM_RECOVERY_OK");
     }

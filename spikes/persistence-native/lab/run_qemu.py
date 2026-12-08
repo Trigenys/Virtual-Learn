@@ -176,6 +176,7 @@ def main():
     parser.add_argument('--paired',action='store_true')
     parser.add_argument('--batch-contract',action='store_true')
     parser.add_argument('--batch-load',choices=PATTERNS)
+    parser.add_argument('--paired-load',action='store_true',help='pair fresh and idle WAL keeper under identical batch-load schedules')
     parser.add_argument('--endurance',action='store_true')
     parser.add_argument('--keeper-faults',action='store_true')
     parser.add_argument('--soak',action='store_true')
@@ -186,6 +187,7 @@ def main():
         parser.error('--batch-contract requires exclusive wave 03 Low-End profile mode')
     if args.batch_load and (args.wave!='03' or args.resource!='low' or any((args.contention,args.paired,args.endurance,args.keeper_faults,args.soak,args.batch_contract))):
         parser.error('--batch-load requires exclusive wave 03 Low-End profile mode')
+    if args.paired_load and not args.batch_load: parser.error('--paired-load requires --batch-load')
     binary=P(os.environ["VL_LAB_BINARY"]).resolve(strict=True)
     kernel=P(os.environ["VL_LAB_KERNEL"]).resolve(strict=True)
     # Copy kernel with its original version name (provided by CI) outside /boot.
@@ -202,22 +204,28 @@ def main():
                 with disk.open("xb") as file:
                     file.truncate(256*1024*1024)
                 run("mkfs.ext4","-q","-F","-m","0",str(disk))
-                lines=boot(work,kernel,initramfs,disk,"wal","batch_load","before",profile,args.resource,load_pattern=args.batch_load)
+                lines=boot(work,kernel,initramfs,disk,"wal","batch_load","before",profile,args.resource,keeper=args.paired_load,load_pattern=args.batch_load)
                 expected={(profile,args.batch_load,str(r),str(s)) for r in (1,2,3) for s in (1,4,8)}
+                if args.paired_load:
+                    expected={(*key,v) for key in expected for v in ("fresh","keeper")}
+                width=5 if args.paired_load else 4
                 markers=[tuple(x.split()[1:]) for x in lines if x.startswith("VL_BATCH_LOAD_PASS ")]
-                if len(markers)!=9 or set(markers)!=expected:
+                if len(markers)!=len(expected) or set(markers)!=expected:
                     raise ValueError("incomplete or duplicate batch load cases")
                 trace=[x.split()[1:] for x in lines if x.startswith("VL_BATCH_LOAD_ROW ")]
-                if len(trace)!=864 or any(tuple(row[:4]) not in expected for row in trace):
+                if len(trace)!=96*len(expected) or any(tuple(row[:width]) not in expected for row in trace):
                     raise ValueError("unexpected batch load trace")
                 for key in sorted(expected):
-                    rows=[row[4:] for row in trace if tuple(row[:4])==key]
+                    rows=[row[width:] for row in trace if tuple(row[:width])==key]
                     record=summarize(rows,int(key[3]),args.batch_load)
+                    if args.paired_load: record["variant"]=key[4]
                     print("VL_BATCH_LOAD_RECORD",json.dumps(dict(resource=args.resource,profile=profile,pattern=args.batch_load,repeat=int(key[2]),size=int(key[3]),**record),separators=(",",":")),flush=True)
                     count+=1
                 disk.unlink()
-            assert count==27
-            print("VL_WAVE03_BATCH_LOAD_PASS",args.batch_load,"27/27",flush=True)
+            expected_count=54 if args.paired_load else 27
+            if count!=expected_count: raise ValueError("incomplete batch load matrix")
+            marker="VL_WAVE03_PAIRED_LOAD_PASS" if args.paired_load else "VL_WAVE03_BATCH_LOAD_PASS"
+            print(marker,args.batch_load,f"{count}/{expected_count}",flush=True)
             return
         if args.batch_contract:
             count=0

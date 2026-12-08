@@ -1,3 +1,4 @@
+from contextlib import closing
 import hashlib
 import os
 from pathlib import Path
@@ -83,7 +84,6 @@ class CacheTests(unittest.TestCase):
         self.assertFalse(list(self.cache.directory.iterdir()))
 
     def test_failure_after_write_removes_temporary(self):
-        original=self.cache._admit
         with patch.object(self.cache,'_admit',side_effect=[None,StorageError('injected reserve loss')]):
             with self.assertRaisesRegex(StorageError,'injected reserve loss'):
                 self.cache.put(self.key,b'pixels')
@@ -106,7 +106,7 @@ class CacheTests(unittest.TestCase):
         self.assertEqual(self.cache.get(new),b'new')
         self.assertEqual(unknown.read_bytes(),b'unknown')
         self.assertEqual(self.canonical.read_bytes(),b'canonical bytes')
-        with sqlite3.connect(self.root/'packs.db') as db:
+        with closing(sqlite3.connect(self.root/'packs.db')) as db:
             self.assertEqual(db.execute('SELECT data FROM canonical').fetchall(),[('science',)])
 
     def test_invalid_key_and_link_refuse(self):

@@ -1,7 +1,7 @@
 name: ST-08 composed storage gate
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/st08-quota-admission]
     paths:
       - '.github/workflows/st08-storage-integration.yml'
       - 'spikes/sqlite-core/storage_dc03_bridge.py'
@@ -11,6 +11,8 @@ on:
       - 'spikes/sqlite-core/local_cas.py'
       - 'spikes/sqlite-core/exchange_spike.py'
       - 'spikes/sqlite-core/storage_admission.py'
+      - 'spikes/sqlite-core/derived_cache.py'
+      - 'spikes/sqlite-core/test_derived_cache.py'
       - 'spikes/tuf-offline/trusted_pack_session.py'
   workflow_dispatch:
 permissions:
@@ -60,7 +62,8 @@ jobs:
           inputs = [
               (root, None, ['local_cas.py', 'storage_quota.py', 'storage_inventory.py',
                             'storage_dc03_bridge.py', 'dc03_storage_integration_test.py',
-                            'storage_admission.py', 'exchange_spike.py', 'pack_lifecycle.py',
+                            'storage_admission.py', 'derived_cache.py', 'test_derived_cache.py',
+                            'exchange_spike.py', 'pack_lifecycle.py',
                             'pack_archive.py', 'content_format.py', 'glb_preflight.py',
                             'tholos_candidate.py', 'trusted_pack_session.py', 'archive_quarantine.py']),
               (root / '.st08-dc03-reference', '41f091b08e9a019d32575b1f368e6e42b6f8b2ae',
@@ -93,7 +96,7 @@ jobs:
                       raise RuntimeError('source blob mismatch: ' + name)
                   print('SOURCE', name, expected_blob, hashlib.sha256(dst.read_bytes()).hexdigest(), flush=True)
           env = dict(os.environ, PYTHONPATH=str(target), PYTHONUTF8='1')
-          subprocess.run([sys.executable, '-P', '-m', 'unittest', '-v', 'dc03_storage_integration_test'],
+          subprocess.run([sys.executable, '-P', '-m', 'unittest', '-v', 'dc03_storage_integration_test', 'test_derived_cache'],
                          cwd=target, env=env, check=True, timeout=180)
           PY
       - name: Real CAS ENOSPC on disposable bounded volume

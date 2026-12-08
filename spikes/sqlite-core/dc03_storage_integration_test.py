@@ -23,7 +23,8 @@ from dc03_owner import InstallationOwner, MARKER
 from dc03_runtime import RuntimeConnections
 from dc03_test_fixtures import prepare_private_fixture
 from local_cas import StorageError, LocalCAS
-from storage_dc03_bridge import submit_sql, migrate_owned, PackWriter
+from storage_dc03_bridge import submit_sql, migrate_owned, PackWriter, CacheWriter
+from derived_cache import CacheKey, HEADER
 from storage_admission import ZipQuota, PackWriteAdmission
 from pack_archive import ArchiveIdentity
 from trusted_pack_session import TrustedPacks
@@ -221,6 +222,43 @@ class PackIntegration(unittest.TestCase):
 
     def test_pack_wal(self): self.exercise_pack('wal')
     def test_pack_delete(self): self.exercise_pack('delete')
+
+
+class CacheIntegration(unittest.TestCase):
+    make=StorageIntegration.make
+
+    def exercise(self,journal):
+        installation=self.make(journal)
+        root=installation.root
+        with InstallationOwner(root):
+            (root/'cache'/'derived-v1').mkdir(parents=True)
+        pool=RuntimeConnections(ReferenceFactory(installation),**LIMITS)
+        key=CacheKey(hashlib.sha256(b'source').hexdigest(),'thumbnail','1',
+                     hashlib.sha256(b'parameters').hexdigest())
+        try:
+            writer=CacheWriter(pool,policy=POLICY)
+            self.assertIsNone(writer.get(key,size=256).result(10))
+            self.assertTrue(writer.put(key,b'pixels',size=256).result(10))
+            self.assertEqual(writer.get(key,size=256).result(10),b'pixels')
+            # The cache and business SQL share the same owner.
+            with self.assertRaises(Busy):
+                migrate_owned(installation,runner,'A',policy=POLICY,sql_growth=GROWTH,backup_growth=8*MIB,app_version='st09')
+            with self.assertRaises(StorageError):
+                CacheWriter(pool,policy=Quota(CAPS,1,4096)).put(
+                    CacheKey(key.source_digest,'thumbnail','2',key.parameters_digest),b'new',size=256).result(10)
+            self.assertEqual(writer.trim(0,size=256).result(10),1)
+            self.assertIsNone(writer.get(key,size=256).result(10))
+            self.assertTrue(writer.put(key,b'pixels',size=256).result(10))
+            self.assertTrue(writer.invalidate(key,size=256).result(10))
+            self.assertEqual(pool.read(lambda db:db.execute('SELECT v FROM quota_fixture').fetchall()),[('committed',)])
+        finally:
+            self.assertTrue(pool.close(10))
+        self.assertFalse(list((root/'cache'/'derived-v1').iterdir()))
+        with closing(sqlite3.connect(installation.path())) as db:
+            self.assertEqual(db.execute('PRAGMA integrity_check').fetchone(),('ok',))
+
+    def test_cache_wal(self): self.exercise('wal')
+    def test_cache_delete(self): self.exercise('delete')
 
 
 if __name__=='__main__': unittest.main()

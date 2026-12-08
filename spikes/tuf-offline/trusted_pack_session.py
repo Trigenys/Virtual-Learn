@@ -113,11 +113,17 @@ class TrustedPacks:
     Single trusted writer; no concurrent mutation of pack DB/CAS/cache. The
     underlying Packs remains available for legacy fixture tests only.
     """
-    def __init__(self, db, cas, platform, trust, *, glb_validator=None, storage_quota=None):
+    def __init__(self, db, cas, platform, trust, *, glb_validator=None, storage_quota=None,
+                 admitted_db_file=None, base_authorizer=None):
         self.db,self.cas,self.platform,self.trust=db,cas,platform,trust
         self.glb_validator=glb_validator
         require(storage_quota is None or type(storage_quota) is ZipQuota,'explicit pack quota required')
         self._storage_quota=storage_quota
+        require((admitted_db_file is None and base_authorizer is None) or
+                (admitted_db_file is not None and callable(base_authorizer) and storage_quota is not None),
+                'admitted lease requires base authorizer and quota')
+        self._admitted_db_file=Path(admitted_db_file).absolute() if admitted_db_file is not None else None
+        self._base_authorizer=base_authorizer
         self._owner=None
         self.cas.bind_mutation_guard(self._writing)
         self.db.set_authorizer(self._authorize_sql)
@@ -125,6 +131,9 @@ class TrustedPacks:
     def _writing(self): return self._owner==threading.get_ident()
 
     def _authorize_sql(self, action, table, column, database, source):
+        if self._base_authorizer is not None:
+            verdict=self._base_authorizer(action,table,column,database,source)
+            if verdict != sqlite3.SQLITE_OK: return verdict
         if action in (sqlite3.SQLITE_INSERT,sqlite3.SQLITE_UPDATE,sqlite3.SQLITE_DELETE) and table in {'content_releases','pack_manifests','installed_packs','asset_objects','pack_asset_references','pack_dependencies','installation_operations'} and not self._writing():
             return sqlite3.SQLITE_DENY
         return sqlite3.SQLITE_OK
@@ -132,7 +141,9 @@ class TrustedPacks:
     @contextmanager
     def _operation(self):
         require(self._owner is None,'nested or concurrent operation')
-        db_file=self.db.execute('PRAGMA database_list').fetchone()[2]
+        # An admitted DC-02 writer lease already binds one existing database
+        # and denies ATTACH/DETACH. Do not broaden its PRAGMA allowlist.
+        db_file=self._admitted_db_file or self.db.execute('PRAGMA database_list').fetchone()[2]
         require(bool(db_file),'persistent pack database required')
         resources={Path(p).resolve() for p in (db_file,self.cas.root,self.trust.cache)}
         # Same lock ordering for overlapping configurations; no wait, release acquired locks on conflict.
@@ -153,6 +164,7 @@ class TrustedPacks:
 
     def _quota_db_file(self):
         require(self._writing() and not self.db.in_transaction,'quota requires owned operation without outer transaction')
+        if self._admitted_db_file is not None: return self._admitted_db_file
         databases=self.db.execute('PRAGMA database_list').fetchall()
         require(all(row[1] in ('main','temp') for row in databases),'quota requires one pack database')
         path=next(row[2] for row in databases if row[1]=='main')

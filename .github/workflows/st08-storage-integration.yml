@@ -21,6 +21,7 @@ on:
       - 'spikes/sqlite-core/portable_bundle.py'
       - 'spikes/sqlite-core/test_derived_cache.py'
       - 'spikes/tuf-offline/trusted_pack_session.py'
+      - 'spikes/tuf-offline/test_bound_archive.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -106,6 +107,23 @@ jobs:
           subprocess.run([sys.executable, '-P', '-m', 'unittest', '-v', 'dc03_storage_integration_test', 'test_derived_cache'],
                          cwd=target, env=env, check=True, timeout=180)
           PY
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.23.0'
+          package-manager-cache: false
+      - name: ST07 signed fixture through composed DC03 writer
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e "const fs=require('node:fs'),c=require('node:crypto'); if(c.createHash('sha256').update(fs.readFileSync('spikes/tuf-offline/package-lock.json')).digest('hex')!=='299189730ec7187591c760745a8b2e2b5f49886c535486dbaf9c1c670137f3de') throw Error('unexpected qualified lockfile')"
+          npm ci --prefix spikes/tuf-offline --ignore-scripts --no-audit --no-fund
+          export TUF_MODULE="$(node -p "require('node:path').resolve('spikes/tuf-offline/node_modules/tuf-js')")"
+          export VL_ST07_COMPOSED_CORE="$(node -p "require('node:path').resolve('.st08-composed')")"
+          export PYTHON=python PYTHONUTF8=1
+          for journal in wal delete; do
+            export VL_ST07_COMPOSED_JOURNAL="$journal"
+            node --test --test-name-pattern='physical variant and manifest closure authorized together by both trust adapters' spikes/tuf-offline/test_trust_session.cjs
+          done
       - name: Real CAS ENOSPC on disposable bounded volume
         if: runner.os == 'Linux'
         shell: bash

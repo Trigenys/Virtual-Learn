@@ -9,6 +9,9 @@ on:
       - 'spikes/sqlite-core/storage_quota.py'
       - 'spikes/sqlite-core/storage_inventory.py'
       - 'spikes/sqlite-core/local_cas.py'
+      - 'spikes/sqlite-core/exchange_spike.py'
+      - 'spikes/sqlite-core/storage_admission.py'
+      - 'spikes/tuf-offline/trusted_pack_session.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -56,7 +59,10 @@ jobs:
           target.mkdir()
           inputs = [
               (root, None, ['local_cas.py', 'storage_quota.py', 'storage_inventory.py',
-                            'storage_dc03_bridge.py', 'dc03_storage_integration_test.py']),
+                            'storage_dc03_bridge.py', 'dc03_storage_integration_test.py',
+                            'storage_admission.py', 'exchange_spike.py', 'pack_lifecycle.py',
+                            'pack_archive.py', 'content_format.py', 'glb_preflight.py',
+                            'tholos_candidate.py', 'trusted_pack_session.py', 'archive_quarantine.py']),
               (root / '.st08-dc03-reference', '41f091b08e9a019d32575b1f368e6e42b6f8b2ae',
                ['dc02_connection_factory.py', 'dc03_connections.py', 'dc03_owner.py',
                 'dc03_runtime.py', 'dc03_wal.py', 'dc03_windows_security.py',
@@ -73,15 +79,16 @@ jobs:
               if checkout.name == '.st08-db06-reference':
                   names = names + sorted(p.name for p in core.glob('*.sql'))
               for name in names:
-                  src = core / name
+                  source_dir = 'tuf-offline' if checkout == root and name in ('trusted_pack_session.py','archive_quarantine.py') else 'sqlite-core'
+                  src = checkout / 'spikes' / source_dir / name
                   dst = target / name
                   if dst.exists():
                       raise RuntimeError('duplicate composed source: ' + name)
                   shutil.copyfile(src, dst)
                   expected_blob = subprocess.check_output(
-                      ['git', '-C', str(checkout), 'rev-parse', 'HEAD:spikes/sqlite-core/' + name], text=True).strip()
+                      ['git', '-C', str(checkout), 'rev-parse', 'HEAD:spikes/' + source_dir + '/' + name], text=True).strip()
                   observed_blob = subprocess.check_output(
-                      ['git', '-C', str(checkout), 'hash-object', '--path=spikes/sqlite-core/' + name, str(dst)], text=True).strip()
+                      ['git', '-C', str(checkout), 'hash-object', '--path=spikes/' + source_dir + '/' + name, str(dst)], text=True).strip()
                   if expected_blob != observed_blob:
                       raise RuntimeError('source blob mismatch: ' + name)
                   print('SOURCE', name, expected_blob, hashlib.sha256(dst.read_bytes()).hexdigest(), flush=True)

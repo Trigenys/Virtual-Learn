@@ -793,4 +793,83 @@ with patch('storage_gc_journal.os.replace',side_effect=boundary):
                         self.assertEqual('teacher-received-replay-provider-unqualified' in report['blockers'],profile=='T')
 
 
+class BackupIntegration(unittest.TestCase):
+    make=StorageIntegration.make
+
+    def destination(self):
+        t=tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        root=Path(t.name).resolve()
+        prepare_private_fixture(root)
+        marker=root/MARKER
+        marker.write_bytes(b'0')
+        marker.chmod(0o600)
+        return root
+
+    def exercise(self,journal):
+        import io
+        from pack_lifecycle import Packs
+        from storage_consistent_backup import create_backup,verify_backup
+        initial=self.make(journal)
+        result=migrate_owned(initial,runner,'A',policy=POLICY,sql_growth=GROWTH,
+                             backup_growth=8*MIB,app_version='st11')
+        installation=Installation(initial.root,initial.relative_db,initial.application_id,result['to'],journal)
+        data=b'authoritative asset'
+        digest=hashlib.sha256(data).hexdigest()
+        raw=json.dumps(dict(v=1,pack='lesson',version='1',platform='win-x64',sequence=1,
+            assets=[dict(sha256=digest,size=len(data),media_type='application/octet-stream',
+                         purpose='fixture')],dependencies=[]),separators=(',',':')).encode()
+        with InstallationOwner(installation.root):
+            cas=LocalCAS(installation.root/'cas')
+            cas.put(io.BytesIO(data),digest,len(data))
+            with closing(sqlite3.connect(installation.path(),autocommit=True)) as db:
+                db.execute('PRAGMA foreign_keys=ON')
+                db.execute('PRAGMA recursive_triggers=ON')
+                packs=Packs(db,cas,'win-x64',lambda _:True)
+                release=packs.stage(raw,1)
+                packs.activate(release,2)
+        dest=self.destination()
+        separate=installation.root.stat().st_dev!=dest.stat().st_dev
+        if not separate:
+            with self.assertRaisesRegex(StorageError,'distinct backup volume'):
+                create_backup(installation,dest)
+            self.assertEqual({p.name for p in dest.iterdir()},{MARKER})
+        pool=RuntimeConnections(ReferenceFactory(installation),**LIMITS)
+        try:
+            with self.assertRaises(Busy):
+                create_backup(installation,dest,require_distinct_volume=separate)
+        finally:
+            self.assertTrue(pool.close(10))
+        result=create_backup(installation,dest,require_distinct_volume=separate)
+        checked=verify_backup(dest)
+        self.assertEqual(checked['assets'],[[digest,len(data)]])
+        self.assertEqual(checked['manifests'],[[release.hex(),hashlib.sha256(raw).hexdigest()]])
+        self.assertEqual(checked['separate_volume'],separate)
+        self.assertTrue(checked['trust_requalification_required'])
+        self.assertEqual(result['database'],checked['database'])
+        with closing(sqlite3.connect(dest/checked['database']['name'])) as db:
+            self.assertEqual(db.execute('SELECT v FROM quota_fixture').fetchall(),[('committed',)])
+            self.assertEqual(db.execute('SELECT state FROM installed_packs').fetchall(),[('active',)])
+        with self.assertRaisesRegex(StorageError,'empty backup destination'):
+            create_backup(installation,dest,require_distinct_volume=separate)
+        broken=self.destination()
+        with patch('storage_consistent_backup._copy',side_effect=OSError('injected copy failure')):
+            with self.assertRaisesRegex(OSError,'injected copy failure'):
+                create_backup(installation,broken,require_distinct_volume=False)
+        self.assertFalse((broken/'completion.json').exists())
+        with self.assertRaises(StorageError): verify_backup(broken)
+        target=dest/'objects'/digest[:2]/digest
+        target.write_bytes(b'X'*len(data))
+        with self.assertRaisesRegex(StorageError,'backup object digest mismatch'):
+            verify_backup(dest)
+        self.assertEqual(cas.path(digest).read_bytes(),data)
+        if disposable_fault_volume() is not None:
+            self.assertTrue(separate)
+        print('VL_ST11_BACKUP_PASS',journal,'distinct_volume='+str(separate).lower(),
+              'integrity=ok','tamper=refused','partial=refused',flush=True)
+
+    def test_backup_wal(self): self.exercise('wal')
+    def test_backup_delete(self): self.exercise('delete')
+
+
 if __name__=='__main__': unittest.main()

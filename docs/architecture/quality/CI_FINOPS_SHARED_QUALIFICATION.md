@@ -17,3 +17,9 @@ Full ST-06 with nested SR-03: 6 -> 4 runner allocations (2 qualification, 1 watc
 
 ## Promotion blockers
 Inspect branch protection/rulesets for named nested host-drift checks and existing ST-06/DT-01 required status checks. If a separate host-drift check is mandatory, preserve equivalent required evidence before any promotion. Run full and reduced ST-06 matrix, standalone SR-03, forced drift mismatch, allowed and missing regression test cases, release qualification and report retention. Confirm all required packages on Linux, runner images, actual watcher count and non-regression. Compare matched billed windows and do not dispatch private hosted jobs while capacity is unavailable. No claim of CI execution or measured savings on this branch. Existing main workflows remain unchanged.
+
+## Shared DT-01 evidence contract (candidate)
+
+Both workflows now invoke the same strict-baseline report mode. The report retains individual test IDs/outcomes, skip reasons, platform, baseline SHA-256, strictness, and unchanged-baseline flag. The standalone content verifier recomputes the verdict against the actual baseline and refuses missing/duplicate tests, nonpassing outcomes, unauthorized skips, incompatible platforms and inconsistent aggregates. The historical baseline is not rewritten. Newly introduced tests remain permitted under the existing non-strict-new policy.
+
+Important: content validation is not trusted provenance. Before replacing a DT-01 execution, bind the report to the exact source SHA, workflow identity, GitHub run/attempt, successful job, runner/toolchain and artifact digest using the reviewed AppFactory proof approach, or use one workflow with a canonical owning job and preserved required checks. Do not treat arbitrary downloaded JSON as proof. Both suites still execute independently in this increment. Branch protection detail API returned 403; required-check migration cannot be certified. No private CI dispatch or production activation.

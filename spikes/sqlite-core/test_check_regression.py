@@ -118,6 +118,18 @@ class GateBehaviour(GateFixture):
         self.assertEqual((data['executed'], data['passed'], data['missing']), (2, 2, []))
         self.assertIn('sqlite', data)
 
+    def test_evidence_contains_outcomes_and_requires_baseline(self):
+        self.write('test_alpha.py', GREEN)
+        report = self.dir / 'report.json'
+        self.assertEqual(self.run_gate('--require-baseline','--evidence','--report',str(report)).returncode,2)
+        self.set_baseline([self.ONE,self.TWO])
+        self.assertEqual(self.run_gate('--require-baseline','--evidence','--report',str(report)).returncode,0)
+        data = json.loads(report.read_text(encoding='utf-8'))
+        self.assertEqual(data['evidence_version'],1)
+        self.assertTrue(data['baseline_unchanged'])
+        self.assertEqual([x['id'] for x in data['outcomes']],[self.ONE,self.TWO])
+        self.assertEqual(self.run_gate('--evidence','--report',str(report)).returncode,2)
+
     def test_unsupported_baseline_is_a_usage_error(self):
         self.write('test_alpha.py', GREEN)
         self.baseline.write_text('{"version": 99, "tests": []}', encoding='utf-8')

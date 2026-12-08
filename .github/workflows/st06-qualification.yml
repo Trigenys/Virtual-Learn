@@ -85,7 +85,7 @@ jobs:
         if: always() && !cancelled()
         run: |
           test -s spikes/sqlite-core/test_baseline.json
-          python spikes/sqlite-core/check_regression.py --report .st06-evidence/dt01-regression.json
+          python spikes/sqlite-core/check_regression.py --require-baseline --evidence --report .st06-evidence/dt01-regression.json
       - name: ST-07 reference validator and synthetic geometry qualification
         if: always() && !cancelled()
         run: |

@@ -11,6 +11,7 @@ Usage:
 Exit codes: 0 green, 1 regression, 2 usage or baseline error.
 """
 import argparse
+import hashlib
 import json
 import platform
 import sys
@@ -168,11 +169,18 @@ def main(argv=None):
     parser.add_argument('--report', default=None)
     parser.add_argument('--update', action='store_true')
     parser.add_argument('--strict-new', action='store_true')
+    parser.add_argument('--require-baseline', action='store_true', help='Require an existing nonempty baseline for CI')
+    parser.add_argument('--evidence', action='store_true', help='Record full test outcomes and baseline digest; requires --require-baseline and --report')
     args = parser.parse_args(argv)
+    if args.evidence and (not args.require_baseline or not args.report or args.update):
+        parser.error('--evidence requires --require-baseline and --report, without --update')
     start = Path(args.start).resolve()
     baseline_path = Path(args.baseline) if args.baseline else start / 'test_baseline.json'
     try:
         baseline = load_baseline(baseline_path)
+        if args.require_baseline and (not baseline_path.is_file() or not baseline['tests']):
+            raise BaselineError('CI requires a nonempty versioned baseline')
+        baseline_digest = hashlib.sha256(baseline_path.read_bytes()).hexdigest() if args.evidence else None
     except (BaselineError, json.JSONDecodeError) as exc:
         print(f'DT-01 baseline error: {exc}', file=sys.stderr)
         return 2
@@ -185,6 +193,20 @@ def main(argv=None):
     except ImportError:
         report['sqlite'] = None
     _print_report(report, sys.stdout)
+    if args.evidence:
+        # Keep test IDs and skip reasons; omit tracebacks and arbitrary test data
+        # from the reusable contract. A failed report is never reusable.
+        report['evidence_version'] = 1
+        report['baseline_sha256'] = baseline_digest
+        report['outcomes'] = [
+            {'id': test_id, 'outcome': outcome,
+             **({'reason': detail} if outcome == 'skipped' else {})}
+            for test_id, (outcome, detail) in sorted(outcomes.items())
+        ]
+        report['baseline_unchanged'] = hashlib.sha256(baseline_path.read_bytes()).hexdigest() == baseline_digest
+        report['strict_new'] = args.strict_new
+        if not report['baseline_unchanged']:
+            report['broken'].append({'test': 'baseline', 'outcome': 'changed', 'detail': 'baseline changed during run'})
     if args.report:
         Path(args.report).write_text(json.dumps(report, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
     code = verdict(report, args.strict_new)

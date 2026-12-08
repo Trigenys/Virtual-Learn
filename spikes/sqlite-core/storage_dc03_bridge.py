@@ -158,7 +158,8 @@ class CacheWriter:
     """Reference asynchronous cache commands on the existing DC-03 queue.
 
     Futures must not be awaited synchronously on the interactive thread.
-    Queue delay and head-of-line effects require separate qualification.
+    Admit at most one cache operation, only when the existing queue is idle.
+    No preemption of an operation already running; callbacks must be short.
     Same policy as PackWriter must be supplied by the trusted installation.
     """
     def __init__(self,runtime,*,policy):
@@ -186,7 +187,13 @@ class CacheWriter:
             if command=='invalidate': return cache.invalidate(*args)
             if command=='trim': return cache.trim(*args)
             raise StorageError('unknown cache command')
-        return self.runtime.submit(run,size=size)
+        from dc03_connections import Busy
+        # Same condition as Connections.submit (reentrant default lock).
+        # Atomic idle admission, no second queue and no waiting for capacity.
+        with self.runtime.cv:
+            if self.runtime.jobs:
+                raise Busy('cache deferred for interactive writer')
+            return self.runtime.submit(run,size=size)
 
     def get(self,key,*,size):
         return self._submit('get',(key,),size)
@@ -201,3 +208,39 @@ class CacheWriter:
 
     def trim(self,target_bytes,*,size):
         return self._submit('trim',(target_bytes,),size)
+
+
+    def resolve(self,key,build,*,size):
+        """Background-only cache-aside reconstruction, never on the writer.
+
+        build is a trusted deterministic transform of verified authoritative
+        inputs for key, returning bytes. No internal executor, retry or
+        single-flight. A refused cache publication does not discard the result.
+        Caller owns background capacity and must recheck the requested key
+        before displaying results. Never call from UI or a Future callback.
+        """
+        from threading import current_thread, main_thread
+        from dc03_connections import Busy
+        from derived_cache import CacheKey, MAX_ENTRY
+        if current_thread() in (self.runtime.worker,main_thread()):
+            raise StorageError('cache reconstruction requires background caller')
+        if type(key) is not CacheKey or not callable(build) or not amount(size):
+            raise StorageError('invalid cache reconstruction request')
+        try:
+            existing=self.get(key,size=size).result()
+        except Busy:
+            existing=None
+        if existing is not None:
+            return existing,'hit'
+        data=build()
+        if type(data) is not bytes or len(data)>MAX_ENTRY:
+            raise StorageError('invalid reconstructed cache bytes')
+        if len(data)>size:
+            return data,'uncached-payload-budget'
+        try:
+            self.put(key,data,size=size).result()
+        except Busy:
+            return data,'uncached-writer-busy'
+        except StorageError:
+            return data,'uncached-admission-or-conflict'
+        return data,'rebuilt'

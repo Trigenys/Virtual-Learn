@@ -165,7 +165,7 @@ mod tests {
         assert_eq!(b.wait(WAIT),Ok(Outcome::Conflict));
         let state=rt.read(|db|{
             let version=db.query_row("SELECT lock_version FROM lab_sessions WHERE session_id=?1",[&session[..]],|r|r.get::<_,i64>(0))?;
-            let count=db.query_row("SELECT count(*) FROM asset_objects WHERE digest IN (?1,?2)",params![&[0xc1u8;32][..],&[0xc2u8;32][..]],|r|r.get::<_,i64>(0))?;
+            let count=db.query_row("SELECT count(*) FROM asset_objects WHERE sha256 IN (?1,?2)",params![&[0xc1u8;32][..],&[0xc2u8;32][..]],|r|r.get::<_,i64>(0))?;
             Ok((version,count))
         }).unwrap();
         assert_eq!(state,(1,1));

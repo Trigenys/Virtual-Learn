@@ -1,0 +1,15 @@
+# ST-11 — Cohérence sauvegarde DB/CAS/manifestes (prototype, 2026-12-08)
+
+Issue #57, accord borné de démarrage ST11 reçu. Branche empilée sur #104 d3d37b74. Qualification composée et SQL précédentes SUCCESS, SR03 ACTION_REQUIRED #105 non résolu. Aucun changement de baseline, fusion, déploiement, purge ST10 ou décision D027.
+
+## RAIDER
+DB06 migration_runner._backup et migration_durability réutilisés : copie SQLite online, mode DELETE autonome, integrity_check/version, publication sans écrasement et synchronisation. ST06 authority_backup.py distinct : inventaire/backup/encryption/upload de l'autorité ; ne pas assimiler à une sauvegarde applicative. Réutilisation de DC03 maintenance/InstallationOwner, inventory ST08, parseur manifest, fingerprint et limites ST10. Pas de nouveau scheduler ni dépendance.
+
+## Contrat candidat
+- Source quiescente sous owner ; destination séparée, privée, préprovisionnée avec marker DC03, vide sinon, sous second owner. Volume distinct exigé par défaut via st_dev ; mode même volume explicite pour fixtures, ne démontre pas support distinct. Une différence de volume logique n'est pas une indépendance matérielle. Windows fixed-volume contract DC03, ACL racine/marker ; ACL de chaque descendant et support amovible non qualifiés.
+- Copie DB06, historique/identité profil/version et FK/integrity ; comparaison des registres, manifests exacts et SHA256, identité pack/version/sequence, arêtes dépendances et descripteurs/tailles CAS. Copie vérifiée de chaque asset enregistré, y compris non atteint ; aucun effacement des objets source. Pas de copie des orphelins non enregistrés, cache, trust, sauvegardes historiques, exports externes ou staging. Manifestes exacts conservés dans DB, pas de réauthentification de signatures ou de réactivation.
+- 128 Mio DB+assets, 4 Mio record, contrôle de réserve destination 4 Kio et préflight, valeurs de laboratoire non ratifiées, pas de réservation physique ou plafond dur intra-backup SQLite. Source inventory avant lecture. Publication completion.json uniquement après copie/contrôle ; pas d'écrasement, aucune promotion des destinations partielles. Les résidus restent pour diagnostic. Verify reouvre la DB autonome et recalcule hash DB/CAS et cohérence. Le record n'est ni signé ni une preuve d'origine contre modification coordonnée.
+- Plaintext de laboratoire uniquement, pas de backup utilisateur réel. GPG DB06 et authority à réutiliser lors du prochain incrément pour l'ensemble cohérent ; clés, rétention, stockage externe, restauration sur nouveau root, admission et réconciliation ST10, preuve de reprise, RPO/RTO et coupure électrique restent ouverts.
+
+## Qualification prévue
+Tests WAL/DELETE : vraie DB06 migrée, pack de fixture actif, CAS réel, copie vérifiée, registre et état métier, concurrence owner, refus destination non vide/même volume par défaut, copie interrompue sans completion et altération même taille refusée. Gate composée existante et tmpfs Linux existante pour preuve de volume logique distinct (source tmpfs, destination runner), pas de nouveau laboratoire. Résultats à relever dans #57. Pas de restauration dans cet incrément.

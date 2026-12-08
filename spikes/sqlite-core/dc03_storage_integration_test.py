@@ -931,11 +931,57 @@ class SealedBackupIntegration(unittest.TestCase):
     make=StorageIntegration.make
     destination=BackupIntegration.destination
 
+    def interrupt_publication(self,mode,source,destination,work,home,expected,extra):
+        # Actual process termination at a controlled publication boundary.
+        # All crypto / copy / reconciliation occurs before the child stops.
+        child_code="""
+import sys,os
+from pathlib import Path
+from threading import Event
+from unittest.mock import patch
+from storage_sealed_backup import seal_backup,restore_sealed
+from storage_quota import Bytes,Quota
+mode,source,dest,work,home,expected,extra=sys.argv[1:]
+caps=Bytes(**{n:64*1024**2 for n in vars(Bytes())})
+policy=Quota(caps,128*1024**2,4096)
+def boundary(partial,target,*args,**kwargs):
+    assert Path(target).name==('snapshot.gpg' if mode=='seal' else 'restored.json')
+    with Path(partial).open('r+b') as f: f.flush();os.fsync(f.fileno())
+    print('VL_ST11_BEFORE_PUBLICATION',flush=True)
+    Event().wait(45)
+    raise RuntimeError('fixture parent did not interrupt')
+with patch('migration_durability.publish_backup',side_effect=boundary):
+    if mode=='seal':
+        seal_backup(source,dest,work,expected_digest=expected,recipient=extra,
+                    gnupg_home=home,require_distinct_volume=False)
+    else:
+        restore_sealed(source,dest,work,expected_cipher_digest=extra,expected_backup_digest=expected,
+                       gnupg_home=home,policy=policy,require_distinct_volume=False)
+"""
+        log=self.destination()/'child.log'
+        with log.open('wb') as out:
+            child=subprocess.Popen([sys.executable,'-c',child_code,mode,str(source),str(destination),
+                         str(work),str(home),expected,extra],stdout=out,stderr=subprocess.STDOUT)
+            try:
+                deadline=monotonic()+25
+                while monotonic()<deadline and child.poll() is None:
+                    if b'VL_ST11_BEFORE_PUBLICATION' in log.read_bytes(): break
+                    sleep(.02)
+                self.assertIn(b'VL_ST11_BEFORE_PUBLICATION',log.read_bytes(),log.read_text(errors='replace'))
+                for root in (destination,work):
+                    with self.assertRaises(Busy):
+                        with InstallationOwner(root): self.fail('publication owner bypassed')
+                child.kill()
+                self.assertNotEqual(child.wait(timeout=10),0)
+            finally:
+                if child.poll() is None:
+                    child.kill();child.wait(timeout=10)
+
     def test_sealed_backup(self):
         import io
         import shutil
         from pack_lifecycle import Packs
-        from storage_consistent_backup import create_backup,verify_backup,_bytes
+        from storage_consistent_backup import create_backup,verify_backup,_bytes,inspect_interrupted
         from storage_sealed_backup import seal_backup,restore_sealed,_private
         if not shutil.which('gpg') or not shutil.which('gpgconf'):
             if os.name=='posix': self.fail('GnuPG required for Linux seal gate')
@@ -1001,6 +1047,22 @@ class SealedBackupIntegration(unittest.TestCase):
                             seal_backup(plain,sealed,work,expected_digest=expected,recipient=fpr,
                                         gnupg_home=pub,require_distinct_volume=False)
                     finally: prepare_private_fixture(work)
+                # Kill a publisher after real encryption, before final rename.
+                self.interrupt_publication('seal',plain,sealed,work,pub,expected,fpr)
+                before_seal=inspect_interrupted(sealed)
+                before_work=inspect_interrupted(work)
+                self.assertFalse(before_seal['receipt_present'])
+                self.assertTrue((sealed/'snapshot.partial').is_file())
+                self.assertTrue(any(x['path'].endswith('/snapshot.zip') for x in before_work['entries']))
+                self.assertFalse(before_work['delete_authorized'])
+                self.assertEqual(inspect_interrupted(work),before_work)
+                with self.assertRaises(StorageError):
+                    seal_backup(plain,sealed,work,expected_digest=expected,recipient=fpr,
+                                gnupg_home=pub,require_distinct_volume=False)
+                # Retain residues, retry in independent fresh roots.
+                old_sealed,old_work=sealed,work
+                sealed,work=self.destination(),self.destination()
+                retry_start=perf_counter_ns()
                 receipt=seal_backup(plain,sealed,work,expected_digest=expected,recipient=fpr,
                                     gnupg_home=pub,require_distinct_volume=False)
                 self.assertEqual({p.name for p in sealed.iterdir()},{MARKER,'snapshot.gpg'})
@@ -1011,6 +1073,9 @@ class SealedBackupIntegration(unittest.TestCase):
                 self.assertNotIn(data,saved)
                 self.assertNotIn(b'SQLite format 3',saved)
                 self.assertEqual(receipt['cipher']['sha256'],hashlib.sha256(saved).hexdigest())
+                seal_retry_ns=perf_counter_ns()-retry_start
+                self.assertEqual(inspect_interrupted(old_sealed),before_seal)
+                self.assertEqual(inspect_interrupted(old_work),before_work)
                 self.assertEqual(verify_backup(plain),checked)
                 recovery=self.destination()
                 kwargs=dict(expected_cipher_digest=receipt['cipher']['sha256'],
@@ -1019,6 +1084,24 @@ class SealedBackupIntegration(unittest.TestCase):
                     restore_sealed(sealed,recovery,work,gnupg_home=pub,**kwargs)
                 self.assertEqual({p.name for p in recovery.iterdir()},{MARKER})
                 self.assertEqual({p.name for p in work.iterdir()},{MARKER})
+                # One committed row after the snapshot: exercise snapshot
+                # loss count, not a time-based operational RPO.
+                with InstallationOwner(install.root):
+                    with closing(sqlite3.connect(install.path(),autocommit=True)) as db:
+                        db.execute("INSERT INTO quota_fixture VALUES ('after backup')")
+                self.interrupt_publication('restore',sealed,recovery,work,priv,expected,receipt['cipher']['sha256'])
+                before_restore=inspect_interrupted(recovery)
+                before_decrypt=inspect_interrupted(work)
+                self.assertFalse(before_restore['receipt_present'])
+                self.assertTrue((recovery/'restore.partial').is_file())
+                self.assertFalse((recovery/'candidate'/MARKER).exists())
+                self.assertTrue(any(x['path'].endswith('/snapshot.zip') for x in before_decrypt['entries']))
+                self.assertFalse(before_decrypt['quota_release_authorized'])
+                with self.assertRaises(StorageError):
+                    restore_sealed(sealed,recovery,work,gnupg_home=priv,**kwargs)
+                old_recovery,old_decrypt=recovery,work
+                recovery,work=self.destination(),self.destination()
+                retry_start=perf_counter_ns()
                 restored=restore_sealed(sealed,recovery,work,gnupg_home=priv,**kwargs)
                 self.assertFalse(restored['activation_authorized'])
                 self.assertEqual((recovery/'candidate'/'cas'/'objects'/digest[:2]/digest).read_bytes(),data)
@@ -1029,6 +1112,31 @@ class SealedBackupIntegration(unittest.TestCase):
                     self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(),[])
                 self.assertFalse((recovery/'candidate'/MARKER).exists())
                 self.assertEqual({p.name for p in work.iterdir()},{MARKER})
+                restore_retry_ns=perf_counter_ns()-retry_start
+                self.assertEqual(inspect_interrupted(old_recovery),before_restore)
+                self.assertEqual(inspect_interrupted(old_decrypt),before_decrypt)
+                self.assertTrue(inspect_interrupted(recovery)['receipt_present'])
+                with closing(sqlite3.connect(install.path())) as db:
+                    self.assertEqual(db.execute('SELECT v FROM quota_fixture ORDER BY rowid').fetchall(),
+                                     [('committed',),('after backup',)])
+                # Refuse a non-private descendant, not just a public root.
+                dbfile=recovery/'candidate'/'candidate.sqlite'
+                if os.name=='posix':
+                    dbfile.chmod(0o644)
+                    try:
+                        with self.assertRaises(StorageError): inspect_interrupted(recovery)
+                    finally: dbfile.chmod(0o600)
+                else:
+                    from dc03_windows_security import WindowsAclError
+                    subprocess.run(['icacls',str(dbfile),'/grant','*S-1-1-0:R'],check=True,capture_output=True)
+                    try:
+                        with self.assertRaises(WindowsAclError): inspect_interrupted(recovery)
+                    finally:
+                        subprocess.run(['icacls',str(dbfile),'/remove:g','*S-1-1-0'],check=True,capture_output=True)
+                print('VL_ST11_CRASH_RECOVERY_PASS',journal,'seal=interrupted','restore=interrupted',
+                      'residues=retained','descendant_acl=refused','activation=denied',
+                      'seal_retry_ns='+str(seal_retry_ns),'restore_retry_verify_ns='+str(restore_retry_ns),
+                      'post_snapshot_rows=1',flush=True)
                 damaged=bytearray(saved);damaged[-1]^=1;cipher.write_bytes(damaged)
                 empty=self.destination()
                 with self.assertRaisesRegex(StorageError,'ciphertext digest mismatch'):

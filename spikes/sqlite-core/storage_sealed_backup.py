@@ -21,7 +21,7 @@ from storage_quota import amount, Bytes, admit
 from storage_inventory import inventory
 from storage_consistent_backup import (
     _verify_owned, _target, _space, _bytes, restore_candidate,
-    require, MAX_BYTES, MAX_RECORD,
+    require, MAX_BYTES, MAX_RECORD, _private, _mkdir_private, _restrict, _open_private,
 )
 import migration_runner as runner
 import migration_durability as durability
@@ -29,25 +29,6 @@ import migration_durability as durability
 MAX_ASSETS=1024
 MAX_ARCHIVE=MAX_BYTES+MAX_RECORD+4*1024*1024
 MAX_CIPHER=MAX_ARCHIVE+4*1024*1024
-
-
-def _private(path,directory=False):
-    plain_path(path,directory=directory)
-    if os.name=='nt':
-        from dc03_windows_security import assert_private_acl
-        assert_private_acl(path)
-    else:
-        s=path.stat()
-        require(s.st_uid==os.getuid() and not s.st_mode&0o077,'private backup path required')
-
-
-def _mkdir_private(path,*,exist_ok=False):
-    # Python 3.13 special-cases mode 0700 on Windows and may introduce
-    # a different DACL. Use inheritance from the validated private parent,
-    # then check the actual child's DACL before any sensitive write.
-    _private(path.parent,True)
-    path.mkdir(mode=0o700 if os.name=='posix' else 0o777,exist_ok=exist_ok)
-    _private(path,True)
 
 
 @contextmanager
@@ -58,12 +39,6 @@ def _workspace(root,prefix):
         yield path
     finally:
         shutil.rmtree(path)
-
-
-def _restrict(path):
-    if os.name=='posix':
-        path.chmod(0o600)
-    _private(path)
 
 
 def _empty(root):
@@ -92,8 +67,7 @@ def _write_member(z,name,path,size,digest):
     require(info.compress_type==zipfile.ZIP_STORED and info.file_size==size and
             info.compress_size==size and not info.flag_bits&1,'sealed member bounds')
     h=hashlib.sha256();n=0
-    fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
-    with os.fdopen(fd,'wb') as out,z.open(info) as src:
+    with _open_private(path) as out,z.open(info) as src:
         while chunk:=src.read(CHUNK):
             n+=len(chunk)
             require(n<=size,'sealed member overflow')
@@ -140,8 +114,7 @@ def _unpack(archive,stage,expected_digest):
             _write_member(z,'assets/'+h,shard/h,n,h)
     # The stage is a new private backup root with no active DB runtime.
     marker=stage/MARKER
-    fd=os.open(marker,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
-    with os.fdopen(fd,'wb') as f: f.write(b'0')
+    with _open_private(marker) as f: f.write(b'0')
     _private(marker)
 
 
@@ -162,7 +135,7 @@ def seal_backup(backup,destination,workspace,*,expected_digest,recipient,gnupg_h
         _space(dest,MAX_CIPHER)
         with _workspace(work,'st11-seal-') as temp:
             archive=temp/'snapshot.zip'
-            with zipfile.ZipFile(archive,'x',compression=zipfile.ZIP_STORED,allowZip64=False) as z:
+            with _open_private(archive) as out,zipfile.ZipFile(out,'w',compression=zipfile.ZIP_STORED,allowZip64=False) as z:
                 z.write(src/'completion.json','completion.json')
                 z.write(src/record['database']['name'],'database.sqlite')
                 for h,_ in record['assets']:
@@ -205,8 +178,7 @@ def restore_sealed(backup,destination,workspace,*,expected_cipher_digest,expecte
         _space(work,MAX_ARCHIVE+MAX_BYTES+MAX_RECORD)
         with _workspace(work,'st11-open-') as temp:
             archive=temp/'snapshot.zip'
-            fd=os.open(archive,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
-            with os.fdopen(fd,'wb') as out,cipher.open('rb') as inp:
+            with _open_private(archive) as out,cipher.open('rb') as inp:
                 runner._gpg(home,'--max-output',str(MAX_ARCHIVE),'--decrypt',
                             stdin=inp,stdout=out,timeout=300)
                 out.flush();os.fsync(out.fileno())

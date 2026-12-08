@@ -24,3 +24,19 @@ Réutiliser fixtures Portable S/T : travail non remis, remise pending, reçu/ACK
 2. Export autorisé de fixture, minimisation, audit et conservation des preuves ; relecture du contrat P-01/P-02.
 3. Ledger de décisions de suppression/réapplication après restore ST11, simulation et réconciliation ST10 ; préserver pending/officiel et refus hors autorité. Ne pas modifier les triggers protecteurs ni activer la purge effective sans preuve et autorisation.
 4. Qualification résiduelle juridique, stack, sécurité #105, preuve et revue conjointes. ST12 n'est pas VALIDÉ.
+
+
+## R1 — Matrice d'autorité candidate (APL-VL-ST12-R1-001)
+
+Prévision prospective confirmée dans [#58](https://github.com/Trigenys/Virtual-Learn/issues/58#issuecomment-7515684582) avant édition : départ 2026-12-08T11:37:40Z, SHA 480b3faa, 4/8/16 min calendaires et 1/2/4 h-agent séparées. Périmètre strict : matrice et tests de décision. Aucun export, ledger, restauration ou purge.
+
+Version P-03/authority/candidate-1, représentation canonique et empreinte liée à la représentation de P-03/V3.2/candidate-1. Les 20 règles sont des **propositions de demandes de revue**, pas des droits d'exécution :
+
+- Élève : demande de revue d'export des propres travaux, remises et preuves dans son affectation ; aucune suppression ni droit sur les notes officielles par cette matrice.
+- Enseignant : demande de revue d'export pour les travaux et dossiers officiels de l'affectation autorisée ; pas de purge directe.
+- Responsable de rétention (rôle métier candidat à définir/ratifier, distinct de l'administrateur technique) : demande de revue de purge des catégories prévues, archivage officiel, compactage ledger de séance, rotation backup ; pas de purge de travaux non remis/non confirmés.
+- Opérateur : demande de revue de rotation des logs, restauration et GC sur l'installation autorisée ; aucun droit pédagogique implicite.
+- Scope exact (kind, installation-id, object-id), identifiants opaques BLOB16 ; installation, session et affectation ne s'héritent pas automatiquement. Le modèle compare des assertions synthétiques, ne prouve pas l'authentification, appartenance scolaire, affectation personnelle, ownership ou délégation. Un scope d'affectation partagé ne suffit pas à autoriser l'accès d'un élève aux données d'un autre. Le rôle admin générique n'a aucune règle implicite.
+- Une demande de revue destructrice est incompatible si travail non remis/pending, protection signalée ou hold. Un hold absent fourni par le caller n'est pas une preuve d'absence. Les preuves officielles restent protégées ; une revue de purge éventuelle exige politique adoptée, autorité compétente et justification/archivage/audit. L'âge, réception ACK, hash ou correspondance de scopes ne constituent jamais une autorisation.
+- Politique et matrice doivent correspondre aux empreintes attendues ; un statut RATIFIED/APPROVED déclaré par l'appelant est refusé. Pas de vérificateur de ratification ni de rôle/scopes réel ajouté. Toute exécution retourne DENY, même une demande de revue compatible. Aucun identifiant de scope ni payload dans la décision. Pas de migration, registre d'autorité parallèle, export ou mutation.
+- Tests ajoutés à la gate composée existante : règles explicites, refus par défaut, changement installation/objet/type de scope, identités invalides, politique/matrice périmées, fausse ratification, hold, protections, séparation de rôles et absence d'autorisation sur l'ensemble des règles. Résultats à relever dans #58, sans recalcul rétroactif de la prévision.

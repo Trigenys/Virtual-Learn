@@ -1,7 +1,7 @@
 name: ST-08 composed storage gate
 on:
   pull_request:
-    branches: [main, feat/st08-quota-admission, feat/st09-cache-management]
+    branches: [main, feat/st08-quota-admission, feat/st09-cache-management, feat/st10-pins-gc]
     paths:
       - '.github/workflows/st08-storage-integration.yml'
       - 'spikes/sqlite-core/storage_dc03_bridge.py'
@@ -13,6 +13,8 @@ on:
       - 'spikes/sqlite-core/storage_admission.py'
       - 'spikes/sqlite-core/derived_cache.py'
       - 'spikes/sqlite-core/storage_gc_audit.py'
+      - 'spikes/sqlite-core/storage_consistent_backup.py'
+      - 'spikes/sqlite-core/storage_sealed_backup.py'
       - 'spikes/sqlite-core/storage_gc_journal.py'
       - 'spikes/sqlite-core/storage_gc_authors.py'
       - 'spikes/sqlite-core/portable_bundle.py'
@@ -66,7 +68,7 @@ jobs:
           inputs = [
               (root, None, ['local_cas.py', 'storage_quota.py', 'storage_inventory.py',
                             'storage_dc03_bridge.py', 'dc03_storage_integration_test.py',
-                            'storage_admission.py', 'derived_cache.py', 'test_derived_cache.py', 'storage_gc_audit.py', 'storage_gc_journal.py', 'storage_gc_authors.py', 'portable_bundle.py',
+                            'storage_admission.py', 'derived_cache.py', 'test_derived_cache.py', 'storage_gc_audit.py', 'storage_consistent_backup.py', 'storage_sealed_backup.py', 'storage_gc_journal.py', 'storage_gc_authors.py', 'portable_bundle.py',
                             'exchange_spike.py', 'pack_lifecycle.py',
                             'pack_archive.py', 'content_format.py', 'glb_preflight.py',
                             'tholos_candidate.py', 'trusted_pack_session.py', 'archive_quarantine.py']),
@@ -116,4 +118,4 @@ jobs:
           export PYTHONPATH="$PWD/.st08-composed"
           export PYTHONUTF8=1
           cd .st08-composed
-          python -P -m unittest -v dc03_storage_integration_test.PackIntegration
+          python -P -m unittest -v dc03_storage_integration_test.PackIntegration dc03_storage_integration_test.BackupIntegration

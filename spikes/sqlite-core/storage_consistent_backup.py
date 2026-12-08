@@ -31,6 +31,66 @@ def require(ok,why):
     if not ok: raise StorageError(why)
 
 
+def _private(path,directory=False):
+    plain_path(path,directory=directory)
+    if os.name=='nt':
+        from dc03_windows_security import assert_private_acl
+        assert_private_acl(path)
+    else:
+        s=path.stat()
+        require(s.st_uid==os.getuid() and not s.st_mode&0o077,'private backup path required')
+
+
+def _mkdir_private(path,*,exist_ok=False):
+    _private(path.parent,True)
+    # Match the qualified R2 Windows inheritance policy.
+    path.mkdir(mode=0o700 if os.name=='posix' else 0o777,exist_ok=exist_ok)
+    _private(path,True)
+
+
+def _restrict(path):
+    if os.name=='posix':
+        path.chmod(0o600)
+    _private(path)
+
+
+def _open_private(path):
+    _private(path.parent,True)
+    fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+    out=os.fdopen(fd,'wb')
+    try:
+        _private(path)
+    except BaseException:
+        out.close()
+        raise
+    return out
+
+
+def inspect_interrupted(root):
+    """Owner-exclusive diagnostic only; keep all bytes and deny promotion.
+
+    A receipt's presence is not verification. No cleanup or secure-erasure
+    claim. Retry in a newly provisioned empty root, not in this residue.
+    """
+    root=Path(root).absolute()
+    with InstallationOwner(root):
+        _private(root,True)
+        state=inventory(root,db_name='candidate.sqlite')
+        entries=[]
+        for directory,dirs,files in os.walk(root,followlinks=False):
+            parent=Path(directory)
+            _private(parent,True)
+            for name in sorted(dirs+files):
+                p=parent/name
+                _private(p,name in dirs)
+                entries.append(dict(path=p.relative_to(root).as_posix(),
+                                    directory=name in dirs,bytes=0 if name in dirs else p.stat().st_size))
+                require(len(entries)<=100000,'residue entry bound')
+        return dict(entries=sorted(entries,key=lambda r:r['path']),logical_bytes=state.used.total(),
+                    receipt_present=any((root/n).is_file() for n in ('completion.json','snapshot.gpg','restored.json')),
+                    verified=False,activation_authorized=False,delete_authorized=False,
+                    quota_release_authorized=False)
+
 def _identity(db,profile,version):
     require(runner.inspect(db,profile)[1]==version and version>=8,'backup schema identity')
     runner._verify(db)
@@ -89,7 +149,7 @@ def _space(root,growth):
 def _copy(source,dest,size,digest):
     plain_path(source)
     h=hashlib.sha256(); n=0
-    with source.open('rb') as src,dest.open('xb') as out:
+    with source.open('rb') as src,_open_private(dest) as out:
         while chunk:=src.read(CHUNK):
             n+=len(chunk)
             require(n<=size,'backup asset growth')
@@ -121,12 +181,13 @@ def create_backup(installation,destination,*,require_distinct_volume=True):
             # DB06 already implements SQLite online backup, standalone DELETE,
             # verified publication and file durability. No rotation/encryption here.
             dbfile=runner._backup(source,dest,installation.version)
+            _restrict(dbfile)
             database=_fingerprint(dbfile,MAX_BYTES-total)
             identity=_read_identity(dbfile,profile,installation.version)
             require(_bytes(identity)==_bytes(expected),'backup snapshot mismatch')
-            objects=dest/'objects';objects.mkdir()
+            objects=dest/'objects';_mkdir_private(objects)
             for digest,n in expected['assets']:
-                folder=objects/digest[:2];folder.mkdir(exist_ok=True)
+                folder=objects/digest[:2];_mkdir_private(folder,exist_ok=True)
                 plain_path(folder,directory=True)
                 plain_path(root/'cas',directory=True)
                 plain_path(root/'cas'/'objects',directory=True)
@@ -146,7 +207,7 @@ def create_backup(installation,destination,*,require_distinct_volume=True):
             require(len(raw)<=MAX_RECORD,'backup record bound')
             _space(dest,len(raw))
             partial=dest/'completion.partial'
-            with partial.open('xb') as f: f.write(raw)
+            with _open_private(partial) as f: f.write(raw)
             durability.publish_backup(partial,dest/'completion.json')
             return record
 
@@ -224,11 +285,11 @@ def restore_candidate(backup,destination,*,expected_digest,policy,require_distin
             # Candidate has its own future layout; the parent is exclusively
             # owned. Apply the same category policy to planned candidate bytes.
             admit(policy,state.used,Bytes(),Bytes(db=n,cas=total,other=MAX_RECORD),free_bytes=state.free_bytes)
-            root.mkdir(mode=0o700)
+            _mkdir_private(root)
             dbfile=root/'candidate.sqlite'
             _copy(source/record['database']['name'],dbfile,n,record['database']['sha256'])
             cas=root/'cas'
-            cas.mkdir();objects=cas/'objects';objects.mkdir();(cas/'staging').mkdir()
+            _mkdir_private(cas);objects=cas/'objects';_mkdir_private(objects);_mkdir_private(cas/'staging')
             for digest,size in record['assets']:
                 folder=objects/digest[:2];folder.mkdir(exist_ok=True)
                 require(shutil.disk_usage(dest).free>=policy.reserve+size,'restore volume reserve')
@@ -254,7 +315,7 @@ def restore_candidate(backup,destination,*,expected_digest,policy,require_distin
                 for p in objects.iterdir(): durability.sync_directory(p)
                 for p in (objects,cas/'staging',cas,root): durability.sync_directory(p)
             partial=dest/'restore.partial'
-            with partial.open('xb') as f:
+            with _open_private(partial) as f:
                 require(f.write(raw)==len(raw),'short restore receipt')
             durability.publish_backup(partial,dest/'restored.json')
             return receipt

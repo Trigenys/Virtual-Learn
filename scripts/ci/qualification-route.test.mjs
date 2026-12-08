@@ -1,0 +1,230 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {matchesGlob} from 'node:path';
+import {routeQualification} from './qualification-route.mjs';
+const policy=JSON.parse(readFileSync(new URL('../../.github/qualification-route.json',import.meta.url),'utf8'));
+const cases=[
+  [
+    "doc",
+    [
+      "docs/a.md"
+    ],
+    [],
+    false,
+    "push",
+    "main",
+    [
+      false,
+      false,
+      false
+    ]
+  ],
+  [
+    "SQL PR",
+    [
+      "spikes/sqlite-core/other.py"
+    ],
+    [
+      "sql-tests"
+    ],
+    false,
+    "pull_request",
+    "main",
+    [
+      false,
+      true,
+      false
+    ]
+  ],
+  [
+    "pack PR",
+    [
+      "spikes/sqlite-core/pack_archive.py"
+    ],
+    [
+      "sql-tests"
+    ],
+    false,
+    "pull_request",
+    "main",
+    [
+      true,
+      true,
+      false
+    ]
+  ],
+  [
+    "SQL push",
+    [
+      "spikes/sqlite-core/other.py"
+    ],
+    [
+      "sql-tests"
+    ],
+    false,
+    "push",
+    "main",
+    [
+      true,
+      true,
+      false
+    ]
+  ],
+  [
+    "TUF push",
+    [
+      "spikes/tuf-offline/x.py"
+    ],
+    [],
+    false,
+    "push",
+    "main",
+    [
+      true,
+      false,
+      false
+    ]
+  ],
+  [
+    "unknown",
+    [
+      "new/file"
+    ],
+    [
+      "sql-tests"
+    ],
+    true,
+    "push",
+    "main",
+    [
+      true,
+      true,
+      false
+    ]
+  ],
+  [
+    "global",
+    [
+      ".github/appfactory-impact.json"
+    ],
+    [
+      "sql-tests"
+    ],
+    false,
+    "push",
+    "main",
+    [
+      true,
+      true,
+      false
+    ]
+  ],
+  [
+    "rename both",
+    [
+      "spikes/sqlite-core/pack_archive.py",
+      "docs/moved.md"
+    ],
+    [
+      "sql-tests"
+    ],
+    false,
+    "pull_request",
+    "main",
+    [
+      true,
+      true,
+      false
+    ]
+  ],
+  [
+    "no diff",
+    [],
+    [],
+    false,
+    "push",
+    "main",
+    [
+      true,
+      true,
+      false
+    ]
+  ],
+  [
+    "incomplete",
+    [
+      "docs/a.md"
+    ],
+    [],
+    false,
+    "push",
+    "main",
+    [
+      true,
+      true,
+      false
+    ],
+    false
+  ],
+  [
+    "reduced",
+    [
+      "spikes/tuf-offline/x.py"
+    ],
+    [],
+    false,
+    "push",
+    "feat/mpd-v3-2-persistence-core",
+    [
+      true,
+      false,
+      true
+    ],
+    true,
+    "tpm(st06): fixture"
+  ],
+  [
+    "manual",
+    [],
+    [],
+    false,
+    "workflow_dispatch",
+    null,
+    [
+      true,
+      true,
+      false
+    ]
+  ],
+  [
+    "invalid path",
+    [
+      "bad\npath"
+    ],
+    [],
+    false,
+    "push",
+    "main",
+    [
+      true,
+      true,
+      false
+    ]
+  ]
+];
+for(const [label,files,gates,fallbackApplied,name,branch,expected,complete=true,message=''] of cases)test(label,()=>{
+  const r=routeQualification({policy,event:{name,branch,message},files,analysis:{gates,fallbackApplied,changedFiles:files},complete,match:matchesGlob});
+  assert.deepEqual([r.st06,r.dt01,r.reduced_linux],expected);
+});
+test('manual release explicit and unknown event rejected',()=>{
+  const r=routeQualification({policy,event:{name:'workflow_dispatch',authority_release:true},match:matchesGlob});
+  assert.equal(r.authority_release,true);assert.equal(r.legacy_st06_scope,false);
+  assert.throws(()=>routeQualification({policy,event:{name:'schedule'},match:matchesGlob}));
+});
+test('legacy trigger policy matches candidate workflow paths exactly',()=>{
+  const s=readFileSync(new URL('../../.github/workflows/st06-qualification.yml',import.meta.url),'utf8');
+  for(const [key,regex] of [['legacyPushPaths',/  push:\n    branches: \[[^\n]+\]\n    paths: (\[[^\n]+\])/],['legacyPrPaths',/  pull_request:\n    branches: \[[^\n]+\]\n    paths: (\[[^\n]+\])/]]){
+    assert.deepEqual(policy[key],JSON.parse(s.match(regex)[1].replaceAll("'",'"')));
+  }
+});

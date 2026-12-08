@@ -34,7 +34,7 @@ class SharedQualificationContract(unittest.TestCase):
     def test_model_keeps_all_owner_checks_and_is_inactive(self):
         s=MODEL.read_text(encoding='utf-8')
         self.assertIn("inputs.dt01 && (!inputs.st06 || inputs.reduced_linux)",s)
-        self.assertIn("host_drift_in_qualification: \${{ !inputs.reduced_linux }}",s)
+        self.assertIn("host_drift_in_qualification: ${{ !inputs.reduced_linux }}",s)
         self.assertIn("needs: [security-evidence, qualification, sql-tests]",s)
         self.assertEqual(s.count('--require-baseline --evidence'),2)
         self.assertEqual(s.count('python spikes/sqlite-core/dt01_evidence.py'),2)

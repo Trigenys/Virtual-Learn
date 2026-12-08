@@ -1,0 +1,56 @@
+# INACTIVE: proposed caller; preserve ST-06 reconciliation identity before activation.
+name: Shared qualification router (candidate)
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, feat/mpd-v3-2-persistence-core]
+  workflow_dispatch:
+    inputs:
+      authority_release:
+        description: Qualify and package isolated authority image
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: shared-qualification-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  route:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      st06: ${{ steps.route.outputs.st06 }}
+      dt01: ${{ steps.route.outputs.dt01 }}
+      reduced_linux: ${{ steps.route.outputs.reduced_linux }}
+      authority_release: ${{ steps.route.outputs.authority_release }}
+      legacy_st06_scope: ${{ steps.route.outputs.legacy_st06_scope }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: EagleFox31/appfactory-project-automation
+          ref: db234f62338dc44a520e214b5e713573c012895a
+          path: .appfactory-impact
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.23.0'
+          package-manager-cache: false
+      - name: Route qualification obligations
+        id: route
+        run: node scripts/ci/qualification-route-cli.mjs
+  qualify:
+    needs: route
+    uses: ./.github/workflows/shared-qualification.yml
+    with:
+      st06: ${{ needs.route.outputs.st06 == 'true' }}
+      dt01: ${{ needs.route.outputs.dt01 == 'true' }}
+      reduced_linux: ${{ needs.route.outputs.reduced_linux == 'true' }}
+      authority_release: ${{ needs.route.outputs.authority_release == 'true' }}
+    secrets:
+      NVD_API_KEY: ${{ secrets.NVD_API_KEY }}

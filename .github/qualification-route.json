@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "legacyPushBranches": [
+    "main",
+    "feat/mpd-v3-2-persistence-core"
+  ],
+  "legacyPrBranches": [
+    "main"
+  ],
+  "legacyPushPaths": [
+    ".github/workflows/st06-qualification.yml",
+    "spikes/tuf-offline/**",
+    "spikes/sqlite-core/**",
+    "deploy/trust-authority/**",
+    "security/supply-chain/**",
+    ".appfactory/reconciliation/**",
+    ".github/issue-reconciliation-policy.json",
+    ".github/workflows/project-automation.yml"
+  ],
+  "legacyPrPaths": [
+    "spikes/sqlite-core/pack_archive.py",
+    "spikes/sqlite-core/test_pack_archive.py",
+    "spikes/sqlite-core/content_format.py",
+    "spikes/sqlite-core/test_content_format.py",
+    "spikes/sqlite-core/pack_catalogue.py",
+    "spikes/sqlite-core/glb_preflight.py",
+    "spikes/sqlite-core/test_glb_preflight.py",
+    "spikes/glb-reference/**",
+    "spikes/sqlite-core/test_pack_lifecycle.py",
+    "spikes/sqlite-core/pack_lifecycle.py",
+    "spikes/tuf-offline/trusted_pack_session.py",
+    "spikes/tuf-offline/integration_pack.py",
+    "spikes/tuf-offline/archive_crash_child.py",
+    "spikes/tuf-offline/archive_quarantine.py",
+    "spikes/tuf-offline/test_trust_session.cjs",
+    ".github/workflows/st06-qualification.yml"
+  ],
+  "globalPaths": [
+    ".github/appfactory-impact.json",
+    ".github/workflows/st06-qualification.yml",
+    ".github/workflows/dt01-sql-regression.yml",
+    ".github/workflows/sr03-cve-watch.yml",
+    ".github/workflows/shared-qualification.yml",
+    "scripts/ci/qualification-route.mjs",
+    "scripts/ci/qualification-route-cli.mjs",
+    ".github/qualification-route.json",
+    "docs/architecture/quality/examples/shared-qualification.yml",
+    "docs/architecture/quality/examples/qualification-router.yml"
+  ],
+  "maxPaths": 10000
+}

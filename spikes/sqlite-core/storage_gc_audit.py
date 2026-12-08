@@ -18,6 +18,8 @@ from storage_inventory import inventory
 from storage_quota import amount
 
 MAX_ROWS=100000
+MAX_BACKUPS=32
+MAX_BACKUP_BYTES=64*1024*1024
 KINDS=frozenset(('active','previous','work','backup','replay','verified'))
 HEX=re.compile(r'[0-9a-f]{64}')
 
@@ -45,7 +47,67 @@ def _hex(value,size):
     return value.hex()
 
 
-def audit(db,root,db_name,*,external_pins=()):
+def _backup_pins(root,db_name,profile):
+    """Read actual plain DB06 backups, never open encrypted/unknown artifacts.
+
+    Complete coverage is not claimed. A backup can contain references absent
+    from the current DB; retain its registered digests independently.
+    """
+    import migration_runner as runner
+    directory=root/'backups'
+    releases=set()
+    digests=set()
+    evidence=[]
+    blockers=set()
+    total=0
+    if not plain_path(directory,directory=True,missing=True):
+        return releases,digests,evidence,blockers
+    pattern=runner._backup_name(Path(db_name).stem)
+    with os.scandir(directory) as scan:
+        entries=[]
+        for i,entry in enumerate(scan,1):
+            if i>MAX_BACKUPS:
+                raise StorageError('GC backup scan bound')
+            entries.append(entry.name)
+    for name in sorted(entries):
+        p=directory/name
+        match=pattern.fullmatch(name)
+        if match is None or match[3] is not None:
+            blockers.add('backup-artifact-unqualified')
+            continue
+        plain_path(p)
+        n=amount(p.stat().st_size)
+        total+=n
+        if total>MAX_BACKUP_BYTES:
+            raise StorageError('GC backup byte bound')
+        if any(Path(str(p)+suffix).exists() for suffix in ('-wal','-shm','-journal')):
+            blockers.add('backup-not-self-contained')
+            continue
+        try:
+            with closing(sqlite3.connect(p.as_uri()+'?mode=ro&immutable=1',uri=True,autocommit=True)) as b:
+                b.execute('PRAGMA query_only=ON')
+                _,version=runner.inspect(b,profile)
+                if version!=int(match[1]) or not version:
+                    raise StorageError('backup version mismatch')
+                if b.execute('PRAGMA quick_check').fetchall()!=[('ok',)] or b.execute('PRAGMA foreign_key_check').fetchone():
+                    raise StorageError('backup integrity')
+                # Every content release and asset in a retained backup is a
+                # conservative root, not just its formerly active versions.
+                rs={_hex(r,16) for r, in _rows(b,'SELECT release_id FROM content_releases')}
+                ds=set()
+                if version>=7:
+                    ds={_hex(h,32) for h, in _rows(b,'SELECT sha256 FROM asset_objects')}
+                if b.execute('SELECT 1 FROM content_references WHERE release_id IS NULL LIMIT 1').fetchone():
+                    blockers.add('backup-unresolved-content-reference')
+                releases.update(rs);digests.update(ds)
+                evidence.append(dict(file=name,version=version,bytes=n,
+                                     releases=sorted(rs),assets=sorted(ds)))
+        except (sqlite3.Error,ValueError,RuntimeError,OSError):
+            blockers.add('backup-unreadable-or-unverified')
+    return releases,digests,evidence,blockers
+
+
+def audit(db,root,db_name,*,external_pins=(),profile=None):
     """Caller owns installation and read-only transaction; no mutations.
 
     Explicit external release pins are advisory inputs, not proof of complete
@@ -60,17 +122,31 @@ def audit(db,root,db_name,*,external_pins=()):
     manifests={_hex(r,16) for r, in _rows(db,'SELECT release_id FROM pack_manifests')}
     registered={_hex(h,32):amount(n) for h,n in _rows(db,'SELECT sha256,byte_size FROM asset_objects')}
     roots={k:set() for k in sorted(KINDS)}
-    for r,state in _rows(db,'SELECT release_id,state FROM installed_packs'):
+    provenance=[]
+    if profile not in ('A','S','T'):
+        raise StorageError('explicit GC database profile required')
+    for installation_id,r,state in _rows(db,'SELECT installation_pack_id,release_id,state FROM installed_packs'):
         kind={'active':'active','superseded':'previous','verified':'verified'}.get(state)
         if kind is None: raise StorageError('unknown pack state')
         roots[kind].add(_hex(r,16))
+        provenance.append((kind,'installed_packs',_hex(installation_id,16),_hex(r,16)))
     blockers={'external-pin-providers-unqualified','registered-assets-immutable'}
-    for release, in _rows(db,'SELECT release_id FROM content_references'):
+    for reference,release in _rows(db,'SELECT reference_id,release_id FROM content_references'):
         if release is None: blockers.add('unresolved-content-reference')
-        else: roots['work'].add(_hex(release,16))
-    for release, in _rows(db,'SELECT c.release_id FROM run_execution_manifests m JOIN content_references c ON c.reference_id=m.content_reference_id'):
-        if release is None: blockers.add('unresolved-replay-reference')
-        else: roots['replay'].add(_hex(release,16))
+        else:
+            roots['work'].add(_hex(release,16))
+            provenance.append(('work','content_references',_hex(reference,16),_hex(release,16)))
+    if profile in ('A','S'):
+        for reference,release in _rows(db,'SELECT m.manifest_id,c.release_id FROM run_execution_manifests m LEFT JOIN content_references c ON c.reference_id=m.content_reference_id'):
+            if release is None: blockers.add('unresolved-replay-reference')
+            else:
+                roots['replay'].add(_hex(release,16))
+                provenance.append(('replay','run_execution_manifests',_hex(reference,16),_hex(release,16)))
+    else:
+        blockers.add('teacher-received-replay-provider-unqualified')
+    backup_releases,backup_assets,backup_evidence,backup_blockers=_backup_pins(root,db_name,profile)
+    roots['backup'].update(backup_releases)
+    blockers.update(backup_blockers)
     for i,pin in enumerate(external_pins,1):
         if i>MAX_ROWS or type(pin) is not Pin: raise StorageError('invalid external pins')
         roots[pin.kind].add(pin.release.hex())
@@ -121,6 +197,7 @@ def audit(db,root,db_name,*,external_pins=()):
                     plain_path(p)
                     physical[entry.name]=amount(p.stat().st_size)
     missing=sorted(registered.keys()-physical.keys())
+    if backup_assets-physical.keys(): blockers.add('missing-backup-protected-object')
     mismatched=sorted(h for h,n in registered.items() if h in physical and physical[h]!=n)
     if missing: blockers.add('missing-registered-object')
     if mismatched: blockers.add('size-mismatch')
@@ -129,8 +206,12 @@ def audit(db,root,db_name,*,external_pins=()):
                 reachable_releases=sorted(reached),
                 reachable_assets=sorted(reachable),
                 registered_protected=sorted(registered),
+                backup_protected_assets=sorted(backup_assets),
+                backup_evidence=backup_evidence,
+                durable_pin_sources=sorted(provenance),
                 registered_not_reached=sorted(registered.keys()-reachable),
                 unregistered_observed=sorted(physical.keys()-registered.keys()),
+                protected_assets=sorted(set(registered)|backup_assets|reachable),
                 missing=missing,size_mismatch=mismatched,unknown_entries=unknown,
                 logical_cas_bytes=observed.used.cas,
                 blockers=sorted(blockers),complete=False,
@@ -149,10 +230,16 @@ def audit_offline(installation,*,external_pins=()):
         if path.parent!=root:
             raise StorageError('invalid GC installation layout')
         plain_path(path)
+        import migration_runner as runner
+        profile=next((k for k,v in runner.APPLICATION_ID.items() if v==installation.application_id),None)
+        if profile is None: raise StorageError('unknown installation profile')
         with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True,autocommit=True)) as db:
             db.execute('PRAGMA query_only=ON')
             db.execute('BEGIN')
             try:
-                return audit(db,root,path.name,external_pins=external_pins)
+                _,version=runner.inspect(db,profile)
+                if version!=installation.version or version<8:
+                    raise StorageError('GC requires current pack registry schema')
+                return audit(db,root,path.name,external_pins=external_pins,profile=profile)
             finally:
                 db.execute('ROLLBACK')

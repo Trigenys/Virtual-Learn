@@ -110,8 +110,10 @@ class DerivedCache:
                     raise StorageError('volume reserve')
                 if out.write(raw)!=len(raw):
                     raise StorageError('short cache write')
+                # Cache is disposable: flush userspace buffers, but do not
+                # force durable media writes on the interactive writer.
+                # On restart, incomplete/corrupt entries are cache misses.
                 out.flush()
-                os.fsync(out.fileno())
             self._admit(0)  # includes the temporary bytes
             os.replace(tmp,path)
             return True

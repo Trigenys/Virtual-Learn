@@ -16,6 +16,7 @@ import sqlite3
 from local_cas import StorageError, plain_path
 from storage_inventory import inventory
 from storage_quota import amount
+from storage_gc_authors import scan_authors
 
 MAX_ROWS=100000
 MAX_BACKUPS=32
@@ -99,9 +100,11 @@ def _backup_pins(root,db_name,profile):
                     ds={_hex(h,32) for h, in _rows(b,'SELECT sha256 FROM asset_objects')}
                 if b.execute('SELECT 1 FROM content_references WHERE release_id IS NULL LIMIT 1').fetchone():
                     blockers.add('backup-unresolved-content-reference')
+                author_report=scan_authors(b,profile,version=version)
+                blockers.update('backup-'+v for v in author_report['blockers'])
                 releases.update(rs);digests.update(ds)
                 evidence.append(dict(file=name,version=version,bytes=n,
-                                     releases=sorted(rs),assets=sorted(ds)))
+                                     releases=sorted(rs),assets=sorted(ds),authors=author_report))
         except (sqlite3.Error,ValueError,RuntimeError,OSError):
             blockers.add('backup-unreadable-or-unverified')
     return releases,digests,evidence,blockers
@@ -144,6 +147,9 @@ def audit(db,root,db_name,*,external_pins=(),profile=None):
                 provenance.append(('replay','run_execution_manifests',_hex(reference,16),_hex(release,16)))
     else:
         blockers.add('teacher-received-replay-provider-unqualified')
+    author_report=scan_authors(db,profile)
+    roots['work'].update(author_report['roots'])
+    blockers.update(author_report['blockers'])
     backup_releases,backup_assets,backup_evidence,backup_blockers=_backup_pins(root,db_name,profile)
     roots['backup'].update(backup_releases)
     blockers.update(backup_blockers)
@@ -209,6 +215,7 @@ def audit(db,root,db_name,*,external_pins=(),profile=None):
                 backup_protected_assets=sorted(backup_assets),
                 backup_evidence=backup_evidence,
                 durable_pin_sources=sorted(provenance),
+                reference_authors=author_report,
                 registered_not_reached=sorted(registered.keys()-reachable),
                 unregistered_observed=sorted(physical.keys()-registered.keys()),
                 protected_assets=sorted(set(registered)|backup_assets|reachable),

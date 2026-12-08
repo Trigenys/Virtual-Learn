@@ -668,6 +668,105 @@ class GCIntegration(unittest.TestCase):
             self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(),[])
         print('VL_ST10_DRY_RUN_PASS',journal,'delete_authorized=false','quota_release_authorized=false',flush=True)
 
+
+    def exercise_journal_crash(self,journal):
+        from storage_gc_journal import observe,reconcile,assess_purge
+        import io
+        initial=self.make(journal)
+        result=migrate_owned(initial,runner,'A',policy=POLICY,sql_growth=GROWTH,
+                             backup_growth=8*MIB,app_version='st10')
+        installation=Installation(initial.root,initial.relative_db,initial.application_id,result['to'],journal)
+        root=installation.root
+        directory=root/'gc-audit'
+        data=b'journal-crash-fixture'
+        digest=hashlib.sha256(data).hexdigest()
+        with InstallationOwner(root):
+            directory.mkdir()
+            cas=LocalCAS(root/'cas')
+            cas.put(io.BytesIO(data),digest,len(data))
+        published=observe(installation,policy=POLICY)
+        current=directory/'current.json'
+        previous=current.read_bytes()
+        unknown=directory/'operator-note'
+        unknown.write_bytes(b'preserve this evidence')
+        child_code="""
+import sys
+from pathlib import Path
+from unittest.mock import patch
+from threading import Event
+from dc02_connection_factory import Installation
+from storage_gc_journal import resume
+from storage_quota import Bytes,Quota
+root=Path(sys.argv[1])
+installation=Installation(root,Path('candidate.sqlite'),int(sys.argv[2]),int(sys.argv[3]),sys.argv[4])
+caps=Bytes(**{n:64*1024**2 for n in vars(Bytes())})
+policy=Quota(caps,128*1024**2,4096)
+def boundary(*args):
+    print('VL_GC_JOURNAL_BEFORE_REPLACE',flush=True)
+    Event().wait(45)
+    raise RuntimeError('fixture parent did not interrupt')
+with patch('storage_gc_journal.os.replace',side_effect=boundary):
+    resume(installation,policy=policy,plan_id=sys.argv[5])
+"""
+        log=root/'gc-crash.log'
+        with log.open('wb') as out:
+            child=subprocess.Popen([sys.executable,'-c',child_code,str(root),str(installation.application_id),
+                       str(installation.version),journal,published['plan_id']],
+                       stdout=out,stderr=subprocess.STDOUT)
+            try:
+                deadline=monotonic()+15
+                while monotonic()<deadline and child.poll() is None:
+                    if b'VL_GC_JOURNAL_BEFORE_REPLACE' in log.read_bytes():
+                        break
+                    sleep(.02)
+                self.assertIn(b'VL_GC_JOURNAL_BEFORE_REPLACE',log.read_bytes())
+                with self.assertRaises(Busy):
+                    with InstallationOwner(root): self.fail('child owner bypassed')
+                self.assertEqual(len(list(directory.glob('.observation-*'))),1)
+                child.kill()
+                self.assertNotEqual(child.wait(timeout=10),0)
+            finally:
+                if child.poll() is None:
+                    child.kill()
+                    child.wait(timeout=10)
+        self.assertEqual(current.read_bytes(),previous)
+        residue=next(directory.glob('.observation-*'))
+        residue_before=residue.read_bytes()
+        # Change only a reference after the interrupted publication.
+        with InstallationOwner(root):
+            with closing(sqlite3.connect(installation.path(),autocommit=True)) as db:
+                db.execute('INSERT INTO content_references VALUES(?,?,?,?,?,?,?,?,?,?)',
+                    (b'Z'*16,None,'unknown','1',b'P'*32,'experiment','1','variant','rubric',b'M'*32))
+        result=reconcile(installation,policy=POLICY,plan_id=published['plan_id'])
+        self.assertEqual(result['record']['state'],'stale')
+        self.assertFalse(result['delete_authorized'])
+        self.assertEqual(result['residues']['abandoned'],[dict(name=residue.name,bytes=len(residue_before),
+                                  sha256=hashlib.sha256(residue_before).hexdigest())])
+        self.assertEqual(result['residues']['unknown'],[unknown.name])
+        self.assertEqual(residue.read_bytes(),residue_before)
+        self.assertEqual(unknown.read_bytes(),b'preserve this evidence')
+        self.assertEqual(reconcile(installation,policy=POLICY,plan_id=published['plan_id']),result)
+        decision=assess_purge(installation,plan_id=published['plan_id'],digest=digest)
+        self.assertFalse(decision['delete_authorized'])
+        self.assertFalse(decision['quota_release_authorized'])
+        self.assertTrue({'stale-observation','purge-not-authorized','reference-coverage-incomplete',
+                         'unreconciled-journal-residues'}<=set(decision['blockers']))
+        self.assertEqual(cas.path(digest).read_bytes(),data)
+        # No promotion, even when the abandoned temporary is a valid record.
+        current.unlink()  # disposable fixture only
+        with self.assertRaises(StorageError):
+            reconcile(installation,policy=POLICY,plan_id=published['plan_id'])
+        self.assertFalse(current.exists())
+        self.assertEqual(residue.read_bytes(),residue_before)
+        with closing(sqlite3.connect(installation.path())) as db:
+            self.assertEqual(db.execute('SELECT v FROM quota_fixture').fetchall(),[('committed',)])
+            self.assertEqual(db.execute('PRAGMA integrity_check').fetchone(),('ok',))
+            self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(),[])
+        print('VL_ST10_JOURNAL_CRASH_PASS',journal,'residue=preserved','stale=refused','purge=denied',flush=True)
+
+    def test_journal_crash_wal(self): self.exercise_journal_crash('wal')
+    def test_journal_crash_delete(self): self.exercise_journal_crash('delete')
+
     def test_gc_wal(self): self.exercise('wal')
     def test_gc_delete(self): self.exercise('delete')
 

@@ -189,12 +189,17 @@ class CacheWriter:
             if command=='trim_step': return cache.trim_step(*args)
             if command=='recover_pending': return cache.recover_pending()
             raise StorageError('unknown cache command')
-        from dc03_connections import Busy
+        from dc03_connections import Busy, Connections
         # Same condition as Connections.submit (reentrant default lock).
         # Atomic idle admission, no second queue and no waiting for capacity.
         with self.runtime.cv:
             if self.runtime.jobs:
                 raise Busy('cache deferred for interactive writer')
+            if command in ('trim','trim_step','recover_pending','invalidate'):
+                # Like DC03 checkpoint maintenance: bounded release-only
+                # capability, no arbitrary callback or SQL operation exposed.
+                # Still uses existing owner, queue, payload cap and lease.
+                return Connections.submit(self.runtime,run,size=size)
             return self.runtime.submit(run,size=size)
 
     def get(self,key,*,size):
@@ -254,3 +259,21 @@ class CacheWriter:
         except OSError:
             return data,'uncached-io'
         return data,'rebuilt'
+
+
+def recover_cache_offline(installation, *, policy, target_bytes=None):
+    """Release-only maintenance when no runtime can open a writer lease.
+
+    Existing exclusive installation owner, no SQLite connection. One bounded
+    step per explicit call; never removes authoritative files.
+    """
+    from derived_cache import DerivedCache
+    with maintenance(installation) as path:
+        root=Path(installation.root).absolute()
+        path=Path(path).absolute()
+        if path.parent!=root:
+            raise StorageError('invalid cache installation layout')
+        cache=DerivedCache(root,path.name,policy)
+        if target_bytes is None:
+            return cache.recover_pending()
+        return cache.trim_step(target_bytes)

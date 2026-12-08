@@ -7,6 +7,9 @@ from contextlib import closing
 from pathlib import Path
 import sqlite3
 import hashlib
+import errno
+import os
+import subprocess
 import json
 import zipfile
 import tempfile
@@ -35,9 +38,27 @@ LIMITS=dict(reserve_bytes=4096,wal_notice_bytes=1,max_queue_age=5,
             checkpoint_interval=1,reader_budget=5,max_jobs=4,max_bytes=65536,max_readers=1)
 
 
+def disposable_fault_volume():
+    """Only the dedicated, disposable CI tmpfs may host real saturation."""
+    value=os.environ.get('VL_ST08_FAULT_VOLUME')
+    if value is None:
+        return None
+    if os.environ.get('GITHUB_ACTIONS')!='true' or os.name!='posix':
+        raise RuntimeError('fault volume requires dedicated Linux CI')
+    p=Path(value).resolve(strict=True)
+    base=Path(os.environ['RUNNER_TEMP']).resolve(strict=True)
+    if p.parent!=base or p.name!='vl-st08-fault' or not p.is_mount():
+        raise RuntimeError('invalid dedicated fault mount')
+    fs=subprocess.check_output(['findmnt','-n','-o','FSTYPE','--mountpoint',str(p)],text=True).strip()
+    st=os.statvfs(p)
+    if fs!='tmpfs' or not 0<st.f_blocks*st.f_frsize<=32*MIB or p.stat().st_uid!=os.getuid():
+        raise RuntimeError('fault mount not private and bounded')
+    return p
+
+
 class StorageIntegration(unittest.TestCase):
     def make(self,journal):
-        t=tempfile.TemporaryDirectory()
+        t=tempfile.TemporaryDirectory(dir=disposable_fault_volume())
         self.addCleanup(t.cleanup)
         root=Path(t.name).resolve()
         prepare_private_fixture(root)
@@ -155,6 +176,42 @@ class PackIntegration(unittest.TestCase):
             with self.assertRaises(Busy):
                 migrate_owned(installation,runner,'A',policy=POLICY,sql_growth=GROWTH,backup_growth=8*MIB,app_version='st08')
             self.assertFalse(list((root/'cas'/'staging').iterdir()))
+            volume=disposable_fault_volume()
+            if volume is not None:
+                # A competing allocation AFTER the real budget check simulates
+                # loss of free capacity, without replacing the OS write error.
+                payload=b'fault-recovery-fixture'*1024
+                h=hashlib.sha256(payload).hexdigest()
+                filler=volume/'bounded-filler'
+                original=PackWriteAdmission.free
+                calls=[]
+                def consume_after_check(admission,n=0,*,sql=False):
+                    original(admission,n,sql=sql)
+                    calls.append(n)
+                    if len(calls)==2:
+                        st=os.statvfs(volume)
+                        remaining=st.f_bavail*st.f_frsize
+                        self.assertGreater(remaining,0)
+                        self.assertLessEqual(remaining,32*MIB)
+                        with filler.open('xb') as fd:
+                            os.posix_fallocate(fd.fileno(),0,remaining)
+                            fd.flush()
+                            os.fsync(fd.fileno())
+                        self.assertEqual(os.statvfs(volume).f_bavail,0)
+                try:
+                    with patch.object(PackWriteAdmission,'free',consume_after_check):
+                        with self.assertRaises(OSError) as exc:
+                            writer.put_asset(payload,h,size=len(payload)).result(15)
+                        self.assertEqual(exc.exception.errno,errno.ENOSPC)
+                        self.assertEqual(len(calls),2)
+                finally:
+                    filler.unlink(missing_ok=True)
+                self.assertFalse(list((root/'cas'/'staging').iterdir()))
+                self.assertFalse((root/'cas'/'objects'/h[:2]/h).exists())
+                self.assertEqual(pool.read(lambda db:db.execute('SELECT state FROM installed_packs').fetchone()),('active',))
+                self.assertEqual((root/'cas'/'objects'/digest[:2]/digest).read_bytes(),data)
+                self.assertEqual(writer.put_asset(payload,h,size=len(payload)).result(15).read_bytes(),payload)
+                print('VL_ST08_REAL_ENOSPC_PASS',journal,'errno=28','cleanup=ok','recovery=ok',flush=True)
         finally:
             self.assertTrue(pool.close(15))
         with closing(sqlite3.connect(installation.path())) as db:

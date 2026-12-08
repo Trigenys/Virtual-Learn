@@ -87,6 +87,7 @@ def _backup_pins(root,db_name,profile):
         try:
             with closing(sqlite3.connect(p.as_uri()+'?mode=ro&immutable=1',uri=True,autocommit=True)) as b:
                 b.execute('PRAGMA query_only=ON')
+                b.execute('BEGIN')
                 _,version=runner.inspect(b,profile)
                 if version!=int(match[1]) or not version:
                     raise StorageError('backup version mismatch')

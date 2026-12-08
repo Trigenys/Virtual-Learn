@@ -87,3 +87,29 @@ def inspect_retention(db,profile):
                 disposition='retain-all',blockers=list(BLOCKERS),
                 complete=False,delete_authorized=False,export_authorized=False,
                 quota_release_authorized=False)
+
+
+def inspect_offline(installation):
+    """Reuse the DC03 owner and DB06 history check for a real installation."""
+    from contextlib import closing
+    from pathlib import Path
+    import sqlite3
+    import migration_runner as runner
+    from dc03_runtime import maintenance
+    with maintenance(installation) as dbpath:
+        path=Path(dbpath).absolute()
+        if path.parent!=Path(installation.root).absolute():
+            raise StorageError('retention installation layout')
+        profile=next((k for k,v in runner.APPLICATION_ID.items()
+                      if v==installation.application_id),None)
+        if profile is None:
+            raise StorageError('unknown retention profile')
+        with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True,autocommit=True)) as db:
+            db.execute('PRAGMA query_only=ON')
+            db.execute('BEGIN')
+            try:
+                if runner.inspect(db,profile)[1]!=installation.version or installation.version<9:
+                    raise StorageError('retention schema version mismatch')
+                return inspect_retention(db,profile)
+            finally:
+                db.execute('ROLLBACK')

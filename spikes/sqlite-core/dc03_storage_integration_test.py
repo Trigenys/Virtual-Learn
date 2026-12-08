@@ -1148,4 +1148,36 @@ with patch('migration_durability.publish_backup',side_effect=boundary):
                       'acl_refusal=ok','tamper=refused','activation=denied',flush=True)
 
 
+class RetentionIntegration(unittest.TestCase):
+    def test_retention_profiles(self):
+        from storage_retention_audit import inspect_offline
+        for profile in ('A','S','T'):
+            for journal in ('wal','delete'):
+                with self.subTest(profile=profile,journal=journal):
+                    with tempfile.TemporaryDirectory() as folder:
+                        root=Path(folder).resolve()
+                        prepare_private_fixture(root)
+                        marker=root/MARKER
+                        marker.write_bytes(b'0');marker.chmod(0o600)
+                        path=root/'candidate.sqlite'
+                        with InstallationOwner(root):
+                            result=runner.migrate(path,profile,app_version='st12',journal_mode=journal)
+                        install=Installation(root,Path(path.name),runner.APPLICATION_ID[profile],result['to'],journal)
+                        report=inspect_offline(install)
+                        self.assertEqual(report,inspect_offline(install))
+                        self.assertEqual(report['profile'],profile)
+                        self.assertEqual(report['disposition'],'retain-all')
+                        self.assertTrue(all(n==0 for n in report['counts'].values()))
+                        self.assertFalse(report['delete_authorized'])
+                        self.assertFalse(report['export_authorized'])
+                        self.assertFalse(report['quota_release_authorized'])
+                        with InstallationOwner(root):
+                            with self.assertRaises(Busy):
+                                inspect_offline(install)
+                        with closing(sqlite3.connect(path)) as db:
+                            self.assertEqual(db.execute('PRAGMA integrity_check').fetchone(),('ok',))
+                            self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(),[])
+                        print('VL_ST12_RETENTION_PROFILE_PASS',profile,journal,flush=True)
+
+
 if __name__=='__main__': unittest.main()

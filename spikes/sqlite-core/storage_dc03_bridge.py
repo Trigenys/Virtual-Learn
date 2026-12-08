@@ -84,3 +84,71 @@ def migrate_owned(installation, runner, profile, *, policy, sql_growth,
         _preflight(installation,policy,sql_growth.plus(Bytes(backups=backup_growth)))
         return runner.migrate(path,profile,app_version=app_version,
                               target=target,backup_dir=backup)
+
+
+class PackWriter:
+    """Opt-in trusted pack commands using the same DC-03 owner and queue.
+
+    ReferenceFactory only, not a native runtime or arbitrary SQL interface.
+    Caller supplies a trusted queue payload bound, including retained metadata.
+    Trust resource locks and orphan recovery remain with TrustedPacks.
+    """
+    def __init__(self, runtime, *, quota, trust, platform, glb_validator=None):
+        from dc02_connection_factory import ReferenceFactory
+        from storage_admission import ZipQuota
+        if not isinstance(runtime,RuntimeConnections) or type(runtime.factory) is not ReferenceFactory:
+            raise StorageError('exact DC-02 reference factory required')
+        if type(quota) is not ZipQuota:
+            raise StorageError('explicit pack quota required')
+        self.runtime=runtime
+        self.quota=replace(quota,policy=replace(quota.policy,reserve=max(
+            quota.policy.reserve,runtime.reserve_bytes)))
+        self.trust,self.platform,self.glb_validator=trust,platform,glb_validator
+
+    def _submit(self, command, args, size):
+        from dc02_connection_factory import authorize
+        from local_cas import LocalCAS, plain_path
+        from trusted_pack_session import TrustedPacks
+        if not amount(size):
+            raise StorageError('positive retained payload size required')
+        def run(db):
+            installation=self.runtime.installation
+            path=Path(installation.path()).absolute()
+            root=Path(installation.root).absolute()
+            if path.parent != root or db.in_transaction:
+                raise StorageError('invalid pack writer lease')
+            cas_root=root/'cas'
+            # Provisioning belongs to installation setup, never a quota bypass.
+            for p in (cas_root,cas_root/'objects',cas_root/'staging'):
+                plain_path(p,directory=True)
+            packs=TrustedPacks(db,LocalCAS(cas_root),self.platform,self.trust,
+                glb_validator=self.glb_validator,storage_quota=self.quota,
+                admitted_db_file=path,base_authorizer=authorize)
+            if command=='put':
+                import io
+                data,digest=args
+                return packs.put_asset(io.BytesIO(data),digest,len(data))
+            if command=='stage':
+                return packs.stage(*args)
+            if command=='activate':
+                return packs.activate(*args)
+            if command=='import':
+                archive,raw,metadata,now,identity=args
+                with archive.open('rb') as source:
+                    return packs.import_bound_archive(source,raw,metadata,now,identity)
+            raise StorageError('unknown pack command')
+        return self.runtime.submit(run,size=size)
+
+    def put_asset(self,data,digest,*,size):
+        if type(data) is not bytes or amount(size)<len(data):
+            raise StorageError('invalid retained asset payload bound')
+        return self._submit('put',(data,digest),size)
+
+    def stage(self,raw,metadata,now,*,size):
+        return self._submit('stage',(raw,metadata,now),size)
+
+    def activate(self,release_id,metadata,now,*,size):
+        return self._submit('activate',(release_id,metadata,now),size)
+
+    def import_bound_archive(self,archive,raw,metadata,now,identity,*,size):
+        return self._submit('import',(Path(archive),raw,metadata,now,identity),size)

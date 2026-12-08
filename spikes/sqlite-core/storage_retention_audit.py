@@ -361,7 +361,7 @@ def _read_fixture_ledger(root,*,snapshot,expected_anchor):
             expected=_fixture_event(snapshot,i,previous,row['subject'],row['action'])
         except (ValueError,TypeError,KeyError,RecursionError) as e:
             raise StorageError('fixture ledger record invalid') from e
-        require(row==expected,'fixture ledger chain mismatch')
+        require(_canonical(expected)==raw,'fixture ledger chain mismatch')
         previous=row['digest'];records.append(row)
     require((len(records),previous)==expected_anchor,'fixture ledger anchor mismatch')
     return records

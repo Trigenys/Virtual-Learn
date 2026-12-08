@@ -300,3 +300,176 @@ def export_fixture(*,actor,category,actor_scope,target_scope,fields,
                  field_count=len(projection),synthetic_only=True,export_authorized=False,
                  delete_authorized=False,quota_release_authorized=False)
     return dict(projection=projection,receipt=dict(receipt,receipt_digest=_digest(receipt)))
+
+
+# R3 is deliberately fixture-only: no real subject identifiers, payloads,
+# authorization tokens, DELETE statements or runtime activation capability.
+LEDGER_VERSION='P-03/suppression-fixture/1'
+MAX_DECISIONS=64
+MAX_DECISION_BYTES=4096
+_FIXTURE_RECORDS=((1,'confirmed_bundle',1),(2,'pending_submission',0),
+                  (3,'official_school_record',0),(4,'confirmed_bundle',0))
+_ACTIONS=('request-review','hold','cancel-review')
+GENESIS='0'*64
+
+
+def _fixture_event(snapshot,sequence,previous,subject,action):
+    from local_cas import hash_name
+    hash_name(snapshot);hash_name(previous)
+    if type(sequence) is not int or not 1<=sequence<=MAX_DECISIONS:
+        raise StorageError('fixture decision sequence')
+    if type(subject) is not int or subject not in (1,2,3,4) or type(action) is not str or action not in _ACTIONS:
+        raise StorageError('fixture decision contract')
+    matrix=authority_matrix()
+    record=dict(schema=LEDGER_VERSION,sequence=sequence,previous=previous,
+                snapshot=snapshot,subject=subject,action=action,
+                policy_digest=matrix['policy_digest'],matrix_digest=matrix['digest'],
+                synthetic_only=True,delete_authorized=False)
+    return dict(record,digest=_digest(record))
+
+
+def _read_fixture_ledger(root,*,snapshot,expected_anchor):
+    from dc03_owner import MARKER
+    from storage_consistent_backup import _private,require
+    from local_cas import hash_name
+    import os
+    hash_name(snapshot)
+    require(type(expected_anchor) is tuple and len(expected_anchor)==2 and
+            type(expected_anchor[0]) is int and 0<=expected_anchor[0]<=MAX_DECISIONS,
+            'fixture ledger anchor')
+    hash_name(expected_anchor[1])
+    _private(root,True)
+    names=[]
+    with os.scandir(root) as entries:
+        for entry in entries:
+            if entry.name==MARKER: continue
+            names.append(entry.name)
+            require(len(names)<=MAX_DECISIONS,'fixture ledger bound')
+    names.sort()
+    require(names==[f'decision-{i:06}.json' for i in range(1,len(names)+1)],
+            'fixture ledger layout or interrupted publication')
+    previous=GENESIS
+    records=[]
+    for i,name in enumerate(names,1):
+        path=root/name
+        _private(path)
+        with path.open('rb') as fd: raw=fd.read(MAX_DECISION_BYTES+1)
+        require(len(raw)<=MAX_DECISION_BYTES,'fixture ledger record bound')
+        try:
+            row=json.loads(raw)
+            require(type(row) is dict and _canonical(row)==raw,'fixture ledger encoding')
+            expected=_fixture_event(snapshot,i,previous,row['subject'],row['action'])
+        except (ValueError,TypeError,KeyError,RecursionError) as e:
+            raise StorageError('fixture ledger record invalid') from e
+        require(row==expected,'fixture ledger chain mismatch')
+        previous=row['digest'];records.append(row)
+    require((len(records),previous)==expected_anchor,'fixture ledger anchor mismatch')
+    return records
+
+
+def append_fixture_decision(directory,*,snapshot,expected_anchor,subject,action,policy):
+    """Persist a synthetic decision under a separately owned private root.
+
+    Caller must retain new anchor outside backup/ledger. An old anchor
+    cannot resume a newer ledger; interrupted files are never promoted.
+    """
+    from pathlib import Path
+    from dc03_owner import InstallationOwner
+    from storage_consistent_backup import _open_private,require
+    from storage_inventory import inventory
+    from storage_quota import Bytes,admit
+    import migration_durability as durability
+    root=Path(directory).absolute()
+    with InstallationOwner(root):
+        records=_read_fixture_ledger(root,snapshot=snapshot,expected_anchor=expected_anchor)
+        row=_fixture_event(snapshot,len(records)+1,expected_anchor[1],subject,action)
+        raw=_canonical(row)
+        require(len(raw)<=MAX_DECISION_BYTES,'fixture ledger record bound')
+        state=inventory(root,db_name='candidate.sqlite')
+        admit(policy,state.used,Bytes(),Bytes(other=len(raw)),free_bytes=state.free_bytes)
+        target=root/f'decision-{row["sequence"]:06}.json'
+        partial=root/'decision.partial'
+        with _open_private(partial) as fd:
+            require(fd.write(raw)==len(raw),'short fixture decision write')
+        # DB06 publication never overwrites an existing record.
+        durability.publish_backup(partial,target)
+        return (row['sequence'],row['digest'])
+
+
+def reconcile_fixture_restore(ledger,backup,recovery,*,expected_anchor,
+                              expected_backup_digest,expected_restore_digest):
+    """Verify exact ST11 fixture restoration and compute a simulated view.
+
+    Requires a separate current ledger and externally supplied expected
+    anchor/receipts. No real data is removed, hidden, exported or activated.
+    The fixed synthetic table exists only in integration fixtures.
+    """
+    from pathlib import Path
+    from contextlib import closing
+    import sqlite3
+    from dc03_owner import InstallationOwner,MARKER
+    from dc02_connection_factory import Installation
+    from storage_consistent_backup import _target,_private,_verify_owned,require,MAX_RECORD
+    from storage_gc_audit import _fingerprint,audit_owned
+    import migration_runner as runner
+    from local_cas import hash_name
+    log,src,dest=(Path(x).absolute() for x in (ledger,backup,recovery))
+    _target(log,src,False);_target(log,dest,False);_target(src,dest,False)
+    with InstallationOwner(log),InstallationOwner(src),InstallationOwner(dest):
+        records=_read_fixture_ledger(log,snapshot=expected_backup_digest,expected_anchor=expected_anchor)
+        backup_record=_verify_owned(src,expected_digest=expected_backup_digest)
+        receipt_path=dest/'restored.json'
+        _private(receipt_path)
+        with receipt_path.open('rb') as fd: raw=fd.read(MAX_RECORD+1)
+        require(len(raw)<=MAX_RECORD and hashlib.sha256(raw).hexdigest()==hash_name(expected_restore_digest),
+                'fixture restore receipt mismatch')
+        receipt=json.loads(raw)
+        require(type(receipt) is dict and _canonical(receipt)==raw and
+                receipt.get('schema')=='vl-restore-candidate/1' and
+                receipt.get('backup_digest')==expected_backup_digest and
+                receipt.get('profile')==backup_record['profile'] and
+                receipt.get('version')==backup_record['version'] and
+                receipt.get('journal')=='delete' and
+                receipt.get('activation_authorized') is False and
+                receipt.get('delete_authorized') is False and
+                receipt.get('quota_release_authorized') is False,
+                'fixture restore policy mismatch')
+        root=dest/'candidate';_private(root,True)
+        require(not (root/MARKER).exists(),'fixture candidate must remain inactive')
+        dbfile=root/'candidate.sqlite';_private(dbfile)
+        n=backup_record['database']['bytes']
+        require(_fingerprint(dbfile,n)==dict(bytes=n,sha256=backup_record['database']['sha256']),
+                'fixture restored database mismatch')
+        require(not any(Path(str(dbfile)+s).exists() for s in ('-wal','-shm','-journal')),
+                'fixture restored database sidecar')
+        install=Installation(root,Path(dbfile.name),runner.APPLICATION_ID[receipt['profile']],receipt['version'],'delete')
+        report=audit_owned(install,dbfile)
+        require(report['observation_digest']==receipt.get('reconciliation_digest') and
+                not(report['missing'] or report['size_mismatch'] or report['content_digest_mismatch'] or
+                    report['unknown_entries'] or report['unregistered_observed']),
+                'fixture restore reconciliation changed')
+        with closing(sqlite3.connect(dbfile.as_uri()+'?mode=ro&immutable=1',uri=True)) as db:
+            db.execute('PRAGMA query_only=ON')
+            rows=db.execute('SELECT subject,category,reconciled FROM st12_retention_fixture ORDER BY subject LIMIT 5').fetchall()
+        require(tuple(rows)==_FIXTURE_RECORDS,'fixture catalogue mismatch')
+        state={subject:dict(category=category,reconciled=bool(reconciled),requested=False,hold=False)
+               for subject,category,reconciled in rows}
+        for event in records:
+            item=state[event['subject']]
+            if event['action']=='hold': item['hold']=True
+            elif event['action']=='cancel-review': item['requested']=False
+            else: item['requested']=True
+        # A hold is sticky in this prototype; official and pending are
+        # always preserved. Even a reconciled confirmed row is only a
+        # candidate for simulated suppression, never an executed deletion.
+        simulated=[];preserved=[]
+        for subject,item in sorted(state.items()):
+            if (item['category']=='confirmed_bundle' and item['reconciled'] and
+                    item['requested'] and not item['hold']):
+                simulated.append(subject)
+            else: preserved.append(subject)
+        return dict(schema=LEDGER_VERSION,snapshot=expected_backup_digest,
+                    anchor=list(expected_anchor),simulated_suppression=simulated,
+                    preserved=preserved,synthetic_only=True,complete=False,
+                    activation_authorized=False,delete_authorized=False,
+                    export_authorized=False,quota_release_authorized=False)

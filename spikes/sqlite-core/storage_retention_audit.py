@@ -207,3 +207,96 @@ def assess_authority(*,category,request,role,actor_scope,target_scope,
                 decision='DENY',reasons=sorted(set(reasons)),blockers=sorted(blockers),
                 authorized=False,delete_authorized=False,export_authorized=False,
                 quota_release_authorized=False)
+
+
+# R2: closed synthetic catalogue, not a database or user-data export API.
+# Fixed local fixture identities are deliberately unrelated to real IDs.
+FIXTURE_EXPORT_VERSION='P-03/export-fixture/1'
+_FIXTURE_SCOPE=('assignment',b'F'*16,b'A'*16)
+_FIXTURE_ACTORS={'fixture-owner':'student','fixture-peer':'student','fixture-teacher':'teacher'}
+_FIXTURE_ROWS={
+    'unsubmitted_work':dict(state='draft',revision_count=1,evidence_count=2),
+    'pending_submission':dict(state='pending_delivery',revision_count=1,evidence_count=2),
+    'confirmed_bundle':dict(state='received',revision_count=1,evidence_count=2),
+    'official_school_record':dict(state='official',evaluation_count=1,revision_count=2),
+    'scientific_evidence':dict(state='captured',evidence_count=2),
+}
+# Deliberate synthetic sensitive fields exercise the projection boundary.
+_FIXTURE_PRIVATE=dict(student_name='SYNTHETIC_NAME_DO_NOT_EXPORT',
+                      external_id='SYNTHETIC_ID_DO_NOT_EXPORT',
+                      report_body='SYNTHETIC_BODY_DO_NOT_EXPORT',
+                      raw_evidence='SYNTHETIC_EVIDENCE_DO_NOT_EXPORT',
+                      score=17,secret='SYNTHETIC_SECRET_DO_NOT_EXPORT')
+_EXPORT_FIELDS={
+    'unsubmitted_work':('state','revision_count','evidence_count'),
+    'pending_submission':('state','revision_count','evidence_count'),
+    'confirmed_bundle':('state','revision_count','evidence_count'),
+    'official_school_record':('state','evaluation_count','revision_count'),
+    'scientific_evidence':('state','evidence_count'),
+}
+
+
+def _canonical(value):
+    return json.dumps(value,sort_keys=True,separators=(',',':'),ensure_ascii=True).encode('ascii')
+
+
+def _digest(value):
+    return hashlib.sha256(_canonical(value)).hexdigest()
+
+
+def export_fixture(*,actor,category,actor_scope,target_scope,fields,
+                   request_id,policy_digest,matrix_digest,claimed_status='PROPOSED'):
+    """Only predefined synthetic records. No DB, file, network or raw input.
+
+    Receipt is deterministic and diagnostic, not signed, durable, or an
+    operational approval. A compatible fixture can simulate a projection
+    while R1's actual export decision remains DENY.
+    """
+    matrix=authority_matrix()
+    reasons=[]
+    # No caller-supplied payload or arbitrary field mapping is accepted.
+    # Do not echo arbitrary identifiers, role claims or invalid field names.
+    valid=(type(actor) is str and actor in _FIXTURE_ACTORS and
+           type(category) is str and category in _FIXTURE_ROWS and
+           type(request_id) is int and 1<=request_id<=1000000)
+    if not valid:
+        reasons.append('unknown-fixture-request')
+    if not _scope_valid(actor_scope) or not _scope_valid(target_scope):
+        reasons.append('invalid-scope')
+    elif actor_scope!=_FIXTURE_SCOPE or target_scope!=_FIXTURE_SCOPE:
+        reasons.append('outside-fixture-scope')
+    if (type(fields) is not tuple or not 1<=len(fields)<=3 or
+            not all(type(v) is str and 0<len(v)<=32 for v in fields)):
+        reasons.append('invalid-field-selection')
+    elif len(set(fields))!=len(fields):
+        reasons.append('duplicate-field')
+    elif valid and not set(fields)<=set(_EXPORT_FIELDS[category]):
+        reasons.append('field-not-allowlisted')
+    if valid:
+        decision=assess_authority(category=category,request='export-review',
+                    role=_FIXTURE_ACTORS[actor],actor_scope=actor_scope,target_scope=target_scope,
+                    policy_digest=policy_digest,matrix_digest=matrix_digest,claimed_status=claimed_status)
+        reasons.extend(decision['reasons'])
+        # Same assignment does not imply individual ownership.
+        if actor=='fixture-peer':
+            reasons.append('fixture-subject-mismatch')
+    if reasons:
+        receipt=dict(schema=FIXTURE_EXPORT_VERSION,outcome='DENIED',
+                     policy_digest=matrix['policy_digest'],matrix_digest=matrix['digest'],
+                     reasons=sorted(set(reasons)),request_digest=None,payload_digest=None,
+                     field_count=0,synthetic_only=True,export_authorized=False,
+                     delete_authorized=False,quota_release_authorized=False)
+        return dict(projection=None,receipt=dict(receipt,receipt_digest=_digest(receipt)))
+    row={**_FIXTURE_ROWS[category],**_FIXTURE_PRIVATE}
+    projection={key:row[key] for key in sorted(fields)}
+    # Bind exact synthetic request, fixture scope and projection without
+    # recording personal identifiers or arbitrary user-controlled strings.
+    request=dict(schema=FIXTURE_EXPORT_VERSION,request_id=request_id,actor=actor,
+                 category=category,scope='fixture-assignment-A',fields=sorted(fields),
+                 policy_digest=matrix['policy_digest'],matrix_digest=matrix['digest'])
+    receipt=dict(schema=FIXTURE_EXPORT_VERSION,outcome='FIXTURE_PROJECTED',
+                 policy_digest=matrix['policy_digest'],matrix_digest=matrix['digest'],
+                 reasons=[],request_digest=_digest(request),payload_digest=_digest(projection),
+                 field_count=len(projection),synthetic_only=True,export_authorized=False,
+                 delete_authorized=False,quota_release_authorized=False)
+    return dict(projection=projection,receipt=dict(receipt,receipt_digest=_digest(receipt)))

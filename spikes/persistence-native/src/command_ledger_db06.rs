@@ -109,6 +109,40 @@ fn compare_known_receipt(known:ResultState,observed:ResultState)->Continuity{
         Continuity::HistoryDiverged
     }
 }
+// Test-only continuity fence. Completeness/authenticity of this witness is
+// assumed by the lab; equality of a subset is NOT production continuity proof.
+#[derive(Clone,Copy)]
+struct KnownReceipt{command:Command,result:ResultState}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+enum Fence{Unknown,Diverged}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+enum GuardedReply{Blocked(Fence),Result(ResultState)}
+fn guarded_submit(store:&SqliteSessionStore<'_>,c:Command,witness:Option<Vec<KnownReceipt>>)
+    ->Result<TransactionTicket<GuardedReply>,StoreError>{
+    store.check(c.intent.key.session)?;
+    if store.profile==Profile::Student{return Err(StoreError::UnsupportedOperation)}
+    if c.intent.at<0{return Err(StoreError::InvalidTime)}
+    c.intent.expected.next().ok_or(StoreError::VersionExhausted)?;
+    // No new connection/queue or time-of-check/time-of-use gap. The fence
+    // and effect/receipt are evaluated in the SAME DC04 writer transaction.
+    transaction::submit(store.runtime,512,move|tx|{
+        let Some(known)=witness else{return Ok(Decision::Commit(GuardedReply::Blocked(Fence::Unknown)))};
+        if known.is_empty() || known.iter().any(|w|
+            w.command.intent.key.session!=c.intent.key.session ||
+            !matches!(w.result,ResultState::Applied(_)|ResultState::Conflict)){
+            return Ok(Decision::Commit(GuardedReply::Blocked(Fence::Unknown)))
+        }
+        for w in known{
+            if compare_known_receipt(w.result,lookup(tx,w.command)?)!=Continuity::KnownReceiptPresent{
+                return Ok(Decision::Commit(GuardedReply::Blocked(Fence::Diverged)))
+            }
+        }
+        match apply(tx,c,false)?{
+            Decision::Commit(result)=>Ok(Decision::Commit(GuardedReply::Result(result))),
+            Decision::Conflict=>Ok(Decision::Conflict),
+        }
+    }).map_err(runtime_error)
+}
 fn restore_campaign(factory:&Factory,profile:Profile,journal:Journal,earlier:Command,competing:Command){
     let snapshot=factory.installation.root.join("ledger-snapshot.sqlite");
     assert!(!snapshot.exists());
@@ -137,8 +171,14 @@ fn restore_campaign(factory:&Factory,profile:Profile,journal:Journal,earlier:Com
             None
         }else{
             // Acknowledged command after the snapshot; witness stays outside it.
-            assert_eq!(submit(&store,later,false).unwrap().wait(WAIT),
-                Observation::Finished(Outcome::Committed(applied)));
+            let witness=vec![KnownReceipt{command:earlier,result:applied},
+                KnownReceipt{command:competing,result:ResultState::Conflict}];
+            assert_eq!(guarded_submit(&store,later,Some(witness.clone())).unwrap().wait(WAIT),
+                Observation::Finished(Outcome::Committed(GuardedReply::Result(applied))));
+            let mut complete=witness;
+            complete.push(KnownReceipt{command:later,result:applied});
+            assert_eq!(guarded_submit(&store,later,Some(complete)).unwrap().wait(WAIT),
+                Observation::Finished(Outcome::Committed(GuardedReply::Result(applied))));
             assert_eq!(observed(&store,later),Ok(applied));
             assert_eq!(store.reconcile_freeze(later.intent),Ok(FreezeEvidence::MatchingEffect));
             Some(applied)
@@ -172,6 +212,27 @@ fn restore_campaign(factory:&Factory,profile:Profile,journal:Journal,earlier:Com
             assert_eq!(compare_known_receipt(applied,observed(&store,earlier).unwrap()),Continuity::KnownReceiptPresent);
             assert_eq!(compare_known_receipt(ResultState::Conflict,observed(&store,competing).unwrap()),Continuity::KnownReceiptPresent);
             assert_eq!(store.reconcile_freeze(earlier.intent),Ok(FreezeEvidence::MatchingEffect));
+            // The test witness retains a result acknowledged after the snapshot.
+            // Neither a duplicate, a lost command, nor a new command may mutate.
+            let complete=vec![KnownReceipt{command:earlier,result:applied},
+                KnownReceipt{command:competing,result:ResultState::Conflict},
+                KnownReceipt{command:later,result:known}];
+            let fresh=Command{id:id(0x59),..later};
+            for command in [earlier,later,fresh]{
+                assert_eq!(guarded_submit(&store,command,Some(complete.clone())).unwrap().wait(WAIT),
+                    Observation::Finished(Outcome::Committed(GuardedReply::Blocked(Fence::Diverged))));
+            }
+            for witness in [None,Some(vec![]),Some(vec![KnownReceipt{command:earlier,result:ResultState::NotRecorded}])]{
+                assert_eq!(guarded_submit(&store,fresh,witness).unwrap().wait(WAIT),
+                    Observation::Finished(Outcome::Committed(GuardedReply::Blocked(Fence::Unknown))));
+            }
+            let wrong=KnownReceipt{command:earlier,result:ResultState::Conflict};
+            assert_eq!(guarded_submit(&store,fresh,Some(vec![wrong])).unwrap().wait(WAIT),
+                Observation::Finished(Outcome::Committed(GuardedReply::Blocked(Fence::Diverged))));
+            assert_eq!(observed(&store,later),Ok(ResultState::NotRecorded));
+            assert_eq!(observed(&store,fresh),Ok(ResultState::NotRecorded));
+            assert_eq!(store.reconcile_freeze(later.intent),Ok(FreezeEvidence::NotObserved));
+            assert_eq!(count(&rt),base_count);
             // No retention/garbage-collection bypass in this candidate.
             for sql in ["DELETE FROM poc_local_commands WHERE outcome=0",
                 "DELETE FROM poc_local_commands WHERE outcome=1"]{
@@ -183,8 +244,8 @@ fn restore_campaign(factory:&Factory,profile:Profile,journal:Journal,earlier:Com
             assert_eq!(observed(&store,competing),Ok(ResultState::NotRecorded));
             assert_eq!(store.reconcile_freeze(earlier.intent),Ok(FreezeEvidence::NotObserved));
         }
-        // No resubmission is performed: absence after restore is not a failure
-        // proof. A production recovery fence requires an independent witness.
+        // No effect is reapplied after restore. Guarded probes are blocked before
+        // mutation. A production recovery fence requires an independent witness.
     }
     assert!(rt.close(WAIT));
 }

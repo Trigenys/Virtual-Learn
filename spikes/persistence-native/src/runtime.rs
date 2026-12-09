@@ -388,3 +388,7 @@ with open(sys.argv[1],'r+b') as f:
         drop(Owner::acquire(&root).unwrap());
     }
 }
+
+#[cfg(test)]
+#[path="maintenance_interop.rs"]
+mod maintenance_interop;

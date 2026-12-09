@@ -4,13 +4,13 @@ use rusqlite::Connection;
 use std::{
     collections::VecDeque,
     panic::{catch_unwind, AssertUnwindSafe},
-    sync::{Arc, Mutex, Condvar, mpsc::{self, Receiver}},
+    sync::{Arc, Mutex, Condvar, atomic::{AtomicU8, Ordering}, mpsc::{self, Receiver}},
     thread::{self, JoinHandle},
     time::{Duration, Instant},
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum WriteError { Busy, Closed, InvalidSize, Expired, Admission, Sql, NativeSql(i32), DiskPressure, SpaceUnavailable, Unfinished, Panic, Disconnected, WaitTimeout }
+pub(crate) enum WriteError { Busy, Closed, InvalidSize, Expired, Cancelled, Admission, Sql, NativeSql(i32), DiskPressure, SpaceUnavailable, Unfinished, Panic, Disconnected, WaitTimeout }
 pub(crate) type Result<T> = std::result::Result<T, WriteError>;
 type Completion = Box<dyn FnOnce() + Send>;
 type Work = Box<dyn FnOnce(&Factory) -> Completion + Send>;
@@ -25,11 +25,26 @@ fn sql_error(error:rusqlite::Error)->WriteError {
     match error { rusqlite::Error::SqliteFailure(e,_)=>WriteError::NativeSql(e.extended_code), _=>WriteError::Sql }
 }
 struct Shared { state: Mutex<State>, cv: Condvar }
-pub(crate) struct Ticket<T>(Receiver<Result<T>>);
+const PENDING:u8=0;
+const STARTED:u8=1;
+const CANCELLED:u8=2;
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub(crate) enum CancelRequest { Accepted, AlreadyAccepted, TooLate }
+
+pub(crate) struct Ticket<T>{receiver:Receiver<Result<T>>,state:Arc<AtomicU8>}
 impl<T> Ticket<T> {
+    /// Only explicit cancellation before the worker claims the job prevents execution.
+    /// The cancelled entry retains its queue reservation until the worker dequeues it.
+    pub(crate) fn cancel_pending(&self)->CancelRequest {
+        match self.state.compare_exchange(PENDING,CANCELLED,Ordering::AcqRel,Ordering::Acquire){
+            Ok(_)=>CancelRequest::Accepted,
+            Err(CANCELLED)=>CancelRequest::AlreadyAccepted,
+            Err(_)=>CancelRequest::TooLate,
+        }
+    }
     /// Timeout is not cancellation; a submitted job may have committed.
     pub(crate) fn wait(&self, timeout: Duration) -> Result<T> {
-        self.0.recv_timeout(timeout).map_err(|e|match e {
+        self.receiver.recv_timeout(timeout).map_err(|e|match e {
             mpsc::RecvTimeoutError::Timeout=>WriteError::WaitTimeout,
             mpsc::RecvTimeoutError::Disconnected=>WriteError::Disconnected,
         })?
@@ -92,6 +107,8 @@ impl Writer {
         if idle_only && s.jobs!=0 { s.refused=s.refused.saturating_add(1);return Err(WriteError::Busy); }
         if s.jobs>=self.max_jobs || bytes>self.max_bytes.saturating_sub(s.bytes) { s.refused=s.refused.saturating_add(1);return Err(WriteError::Busy); }
         let (tx,rx)=mpsc::channel();
+        let state=Arc::new(AtomicU8::new(PENDING));
+        let worker_state=Arc::clone(&state);
         let accepted=Instant::now();
         let age=self.max_age;
         let metrics=Arc::clone(&self.shared);
@@ -99,6 +116,13 @@ impl Writer {
             let start=Instant::now();
             let (mut admission,mut operation,mut finish)=(Duration::ZERO,Duration::ZERO,Duration::ZERO);
             let result=catch_unwind(AssertUnwindSafe(|| {
+                // Linearization point: either cancellation wins or the worker
+                // claims admission. Never invoke guard, open or callback if cancelled.
+                match worker_state.compare_exchange(PENDING,STARTED,Ordering::AcqRel,Ordering::Acquire){
+                    Ok(_)=>{},
+                    Err(CANCELLED)=>return Err(WriteError::Cancelled),
+                    Err(_)=>return Err(WriteError::Panic),
+                }
                 if accepted.elapsed()>=age { return Err(WriteError::Expired); }
                 guard(factory)?;
                 let db=factory.open(Role::Writer).map_err(|e|match e {
@@ -133,7 +157,7 @@ impl Writer {
         });
         s.jobs+=1; s.bytes+=bytes; s.queue.push_back(Job{bytes,work});
         self.shared.cv.notify_one();
-        Ok(Ticket(rx))
+        Ok(Ticket{receiver:rx,state})
     }
     pub(crate) fn close(&mut self, timeout:Duration)->bool {
         let start=Instant::now();
@@ -190,6 +214,44 @@ mod tests {
         assert_eq!(b.wait(WAIT),Err(WriteError::Unfinished));
         let c=w.submit(1,|db|db.query_row("SELECT count(*) FROM items",[],|r|r.get::<_,i64>(0))).unwrap();
         assert_eq!(c.wait(WAIT),Ok(0));assert!(w.close(WAIT));
+    }
+    #[test] fn pending_cancel_reserves_capacity_and_never_admits(){
+        use std::sync::atomic::AtomicUsize;
+        let f=Fixture::new();let mut w=Writer::new(f.factory(Journal::Wal),2,8,WAIT).unwrap();
+        let (signal,started)=mpsc::channel();let (release,gate)=mpsc::channel();
+        let a=w.submit(4,move|_|{signal.send(()).unwrap();gate.recv().unwrap();Ok(())}).unwrap();
+        started.recv_timeout(WAIT).unwrap();
+        let calls=Arc::new(AtomicUsize::new(0));
+        let guard_calls=Arc::clone(&calls);let op_calls=Arc::clone(&calls);
+        let b=w.submit_guarded(4,move|_|{guard_calls.fetch_add(1,Ordering::SeqCst);Ok(())},
+            move|db|{op_calls.fetch_add(1,Ordering::SeqCst);db.execute("INSERT INTO items VALUES(1,X'01')",[])}).unwrap();
+        assert_eq!(b.wait(Duration::ZERO),Err(WriteError::WaitTimeout));
+        assert_eq!(b.cancel_pending(),CancelRequest::Accepted);
+        assert_eq!(b.cancel_pending(),CancelRequest::AlreadyAccepted);
+        assert_eq!(a.cancel_pending(),CancelRequest::TooLate);
+        assert_eq!(w.stats().pending,2);
+        assert_eq!(w.stats().bytes,8);
+        assert!(matches!(w.submit(1,|_|Ok(())),Err(WriteError::Busy)));
+        assert!(!w.close(Duration::ZERO));
+        release.send(()).unwrap();
+        assert_eq!(a.wait(WAIT),Ok(()));assert_eq!(b.wait(WAIT),Err(WriteError::Cancelled));
+        assert_eq!(calls.load(Ordering::SeqCst),0);
+        let s=w.stats();assert_eq!((s.pending,s.bytes),(0,0));
+        assert!(s.samples.iter().any(|x|x.outcome==Some(WriteError::Cancelled)));
+        assert!(w.close(WAIT));
+    }
+    #[test] fn timeout_and_drop_do_not_cancel(){
+        let f=Fixture::new();let mut w=Writer::new(f.factory(Journal::Delete),3,8,WAIT).unwrap();
+        let (signal,started)=mpsc::channel();let (release,gate)=mpsc::channel();
+        let a=w.submit(1,move|_|{signal.send(()).unwrap();gate.recv().unwrap();Ok(())}).unwrap();
+        started.recv_timeout(WAIT).unwrap();
+        let b=w.submit(1,|db|db.execute("INSERT INTO items VALUES(1,X'01')",[])).unwrap();
+        assert_eq!(b.wait(Duration::ZERO),Err(WriteError::WaitTimeout));
+        drop(b);
+        let c=w.submit(1,|db|db.query_row("SELECT count(*) FROM items",[],|r|r.get::<_,i64>(0))).unwrap();
+        release.send(()).unwrap();assert_eq!(a.wait(WAIT),Ok(()));assert_eq!(c.wait(WAIT),Ok(1));
+        assert_eq!(c.cancel_pending(),CancelRequest::TooLate);
+        assert!(w.close(WAIT));
     }
     #[test] fn expires_without_starting() {
         let f=Fixture::new();let mut w=Writer::new(f.factory(Journal::Wal),2,8,Duration::from_millis(500)).unwrap();

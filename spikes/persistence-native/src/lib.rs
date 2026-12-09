@@ -7,6 +7,8 @@ mod admission;
 mod scheduler;
 mod runtime;
 mod transaction;
+mod persistence_port;
+mod persistence_sqlite;
 mod pressure;
 #[cfg(test)] mod recovery_tests;
 #[cfg(all(test,target_os="linux"))] mod vm_lab;

@@ -8,11 +8,11 @@ use std::{fs,path::{Path,PathBuf},process::{Child,Command,Stdio},time::{Duration
 const WAIT:Duration=Duration::from_secs(12);
 fn runtime(factory:Factory)->Runtime{Runtime::new(factory,3,1024*1024,WAIT,1,WAIT).unwrap()}
 fn read_count(rt:&Runtime)->i64 {rt.read(|db|db.query_row("SELECT count(*) FROM items",[],|r|r.get(0))).unwrap()}
-fn check(db:&Connection) {
+pub(crate) fn check(db:&Connection) {
     assert_eq!(db.query_row("PRAGMA integrity_check",[],|r|r.get::<_,String>(0)).unwrap(),"ok");
     assert!(db.prepare("PRAGMA foreign_key_check").unwrap().query([]).unwrap().next().unwrap().is_none());
 }
-fn backup(source:&Connection,destination:&Connection)->Result<(),i32>{
+pub(crate) fn backup(source:&Connection,destination:&Connection)->Result<(),i32>{
     // SAFETY: two distinct locally owned connections, no concurrent accesses.
     // The destination is exclusively borrowed by this operation. Finish exactly once.
     unsafe{
@@ -63,8 +63,21 @@ fn guarded_restore_on_both_journals(){
         assert_eq!(fs::read(f.root.join(".virtual-learn-owner.lock")).unwrap(),b"0");
     }
 }
-struct ChildGuard(Child);
+pub(crate) struct ChildGuard(pub(crate) Child);
 impl Drop for ChildGuard{fn drop(&mut self){let _=self.0.kill();let _=self.0.wait();}}
+/// Test-only process recovery synchronization; caller supplies disposable fixture root.
+pub(crate) fn kill_after_marker(child:Child,root:&Path,marker:&str){
+    let mut child=ChildGuard(child);
+    let start=Instant::now();
+    while fs::read(root.join(marker)).ok().as_deref()!=Some(b"1"){
+        assert!(child.0.try_wait().unwrap().is_none(),"child exited before boundary");
+        assert!(start.elapsed()<WAIT,"child readiness timeout");
+        thread::sleep(Duration::from_millis(10));
+    }
+    assert!(matches!(Owner::acquire(root),Err(RuntimeError::Busy)));
+    child.0.kill().unwrap();
+    assert!(!child.0.wait().unwrap().success());
+}
 fn child_factory(root:&Path,journal:Journal)->Factory{
     let reference=Connection::open_with_flags(root.join("reference.sqlite"),OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
     let approved=Evidence::read(&reference).unwrap();drop(reference);
@@ -105,15 +118,7 @@ fn process_kill_recovery(){
                 .args(["--exact","recovery_tests::crash_child","--ignored","--nocapture"])
                 .env("VL_DC03_CRASH_ROOT",&f.root).env("VL_DC03_CRASH_JOURNAL",mode)
                 .env("VL_DC03_CRASH_PHASE",phase).stdout(Stdio::null()).stderr(Stdio::inherit()).spawn().unwrap();
-            let mut child=ChildGuard(child);
-            let start=Instant::now();
-            while fs::read(f.root.join("ready")).ok().as_deref()!=Some(b"1"){
-                assert!(child.0.try_wait().unwrap().is_none(),"child exited before boundary");
-                assert!(start.elapsed()<WAIT,"child readiness timeout");
-                thread::sleep(Duration::from_millis(10));
-            }
-            assert!(matches!(Owner::acquire(&f.root),Err(RuntimeError::Busy)));
-            child.0.kill().unwrap();assert!(!child.0.wait().unwrap().success());
+            kill_after_marker(child,&f.root,"ready");
             // Reopen for recovery under the stable marker; let SQLite recover its own journals.
             // A hot rollback journal may require RW access before readers.
             let mut rt=runtime(factory.clone());
@@ -274,3 +279,7 @@ fn actual_enospc_on_bounded_volume(){
         println!("actual kernel ENOSPC and SQLite recovery PASS: {journal:?}");
     }
 }
+
+// Isolated DC05 ledger qualification; reuse this test-only recovery harness.
+#[path="command_ledger_poc.rs"]
+mod command_ledger_poc;

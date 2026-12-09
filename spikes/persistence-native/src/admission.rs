@@ -237,11 +237,64 @@ mod db06_integration {
         let wait=Duration::from_secs(10);
         let mut runtime=Runtime::new(factory.clone(),2,65536,wait,1,wait).unwrap();
         assert!(matches!(Owner::acquire(&factory.installation.root),Err(RuntimeError::Busy)));
-        let settings:String=runtime.read(|db|db.query_row("SELECT settings FROM policy_versions",[],|r|r.get(0))).unwrap();
-        assert_eq!(settings,"{}");
-        let ticket=runtime.submit(32,|db|db.execute("INSERT INTO asset_objects VALUES(?1,12,1)",[&[0xabu8;32][..]])).unwrap();
+        // Port the existing DC02 Python oracle to the native driver, not a second schema.
+        // View identifiers originate solely from independently generated approved evidence.
+        let views:Vec<String>=factory.approved.schema.iter()
+            .filter(|(kind,_,_,_)|kind=="view").map(|(_,name,_,_)|name.clone()).collect();
+        assert!(!views.is_empty(),"expected actual DB06 views");
+        let settings:String=runtime.read(|db|db.query_row(
+            "SELECT settings FROM policy_versions WHERE policy_id=?1 AND version=1",
+            [&[b'p';16][..]],|r|r.get(0))).unwrap();
+        assert_eq!(settings,"{}","v1 data preserved through migration");
+        fn expect_constraint(result:rusqlite::Result<usize>,expected:i32){
+            match result {
+                Err(rusqlite::Error::SqliteFailure(code,_))=>assert_eq!(code.extended_code,expected),
+                other=>panic!("expected extended SQLite constraint {expected}, got {other:?}"),
+            }
+        }
+        let ticket=runtime.submit(256,|db|{
+            use rusqlite::params;
+            let tx=rusqlite::Transaction::new_unchecked(db,rusqlite::TransactionBehavior::Immediate)?;
+            let policy=[b'q';16];
+            let asset=[0xabu8;32];
+            assert_eq!(tx.execute("INSERT INTO policy_versions VALUES (?1,1,'fixture',?2,?3,?4,1)",
+                params![&policy[..],&[b's';16][..],r#"{"value":1}"#,&[b'd';32][..]])?,1);
+            assert_eq!(tx.execute("INSERT INTO asset_objects VALUES(?1,12,1)",[&asset[..]])?,1);
+            expect_constraint(tx.execute("INSERT INTO policy_versions VALUES (?1,1,'fixture',?2,?3,?4,1)",
+                params![&[b'z';16][..],&[b's';16][..],"invalid JSON",&[b'd';32][..]]),
+                sys::SQLITE_CONSTRAINT_CHECK);
+            expect_constraint(tx.execute("UPDATE asset_objects SET byte_size=13 WHERE sha256=?1",[&asset[..]]),
+                sys::SQLITE_CONSTRAINT_TRIGGER);
+            expect_constraint(tx.execute("UPDATE policy_versions SET settings='{}' WHERE policy_id=?1 AND version=1",[&policy[..]]),
+                sys::SQLITE_CONSTRAINT_TRIGGER);
+            expect_constraint(tx.execute("DELETE FROM policy_versions WHERE policy_id=?1 AND version=1",[&policy[..]]),
+                sys::SQLITE_CONSTRAINT_TRIGGER);
+            expect_constraint(tx.execute("INSERT INTO pack_asset_references VALUES (?1,?2,'fixture')",
+                params![&[b'r';16][..],&asset[..]]),sys::SQLITE_CONSTRAINT_FOREIGNKEY);
+            tx.commit()?;
+            Ok(1)
+        }).unwrap();
         assert_eq!(ticket.wait(wait),Ok(1));
-        assert_eq!(runtime.read(|db|db.query_row("SELECT byte_size FROM asset_objects",[],|r|r.get::<_,i64>(0))).unwrap(),12);
+        runtime.read(|db|{
+            assert_eq!(db.query_row("SELECT settings FROM policy_versions WHERE policy_id=?1 AND version=1",
+                [&[b'q';16][..]],|r|r.get::<_,String>(0))?,r#"{"value":1}"#);
+            assert_eq!(db.query_row("SELECT byte_size FROM asset_objects WHERE sha256=?1",
+                [&[0xabu8;32][..]],|r|r.get::<_,i64>(0))?,12);
+            assert_eq!(db.query_row("SELECT count(*) FROM policy_versions WHERE policy_id=?1",
+                [&[b'z';16][..]],|r|r.get::<_,i64>(0))?,0);
+            let denied=db.execute("DELETE FROM asset_objects WHERE sha256=?1",[&[0xabu8;32][..]]);
+            assert!(matches!(denied,Err(rusqlite::Error::SqliteFailure(code,_))
+                if code.code==rusqlite::ErrorCode::ReadOnly));
+            for name in &views {
+                let quoted=name.replace('"',"\"\"");
+                let mut stmt=db.prepare(&format!("SELECT * FROM \"{quoted}\" LIMIT 1"))
+                    .unwrap_or_else(|e|panic!("approved view {name} prepare: {e}"));
+                let mut rows=stmt.query([])?;
+                while rows.next()?.is_some(){}
+            }
+            eprintln!("DC02 approved views executed: {}",views.len());
+            Ok(())
+        }).unwrap();
         runtime.checkpoint().unwrap().wait(wait).unwrap();
         assert!(runtime.close(wait));
         let _maintenance=Owner::acquire(&factory.installation.root).unwrap();

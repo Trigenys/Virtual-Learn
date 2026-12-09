@@ -274,3 +274,7 @@ fn actual_enospc_on_bounded_volume(){
         println!("actual kernel ENOSPC and SQLite recovery PASS: {journal:?}");
     }
 }
+
+// Isolated DC05 ledger qualification; reuse this test-only recovery harness.
+#[path="command_ledger_poc.rs"]
+mod command_ledger_poc;

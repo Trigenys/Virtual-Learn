@@ -59,7 +59,7 @@ Référence de preuve actuelle : #37 fusionnée (`cd3e802`, CI 47176715970), pui
 
 | ID | Critère | État au 2026-12-01 | Condition de sortie / preuve |
 |---|---|---|---|
-| DC-01 | Driver natif et version SQLite sécurisée | À FAIRE | Choix stack/driver après POC, version native maintenue et corrigée (WAL-reset), source ID/options/CVE vérifiés. |
+| DC-01 | Driver natif et version SQLite sécurisée | PROTO | Choix stack/driver après POC, version native maintenue et corrigée (WAL-reset), source ID/options/CVE vérifiés. [Matrice et sonde C](DC01_DRIVER_QUALIFICATION.md) ; preuve native candidate #92/#108/#109, qualification cible et ratification toujours ouvertes. |
 | DC-02 | Connection Factory | À FAIRE | Connexions configurées/contrôlées par profil, FK, journal, sync, busy, droits et tests. |
 | DC-03 | Gestion des connexions | À FAIRE | Writer borné, lecteurs, contention, cycle de vie, WAL/checkpoint et fermeture. |
 | DC-04 | Transaction Manager | PARTIEL | Helpers expérimentaux ; contrat native driver, rollback, lock_version, retry borné et tests de concurrence. |

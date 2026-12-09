@@ -4,6 +4,9 @@ on:
   push:
     branches: [main, feat/mpd-v3-2-persistence-core]
     paths: ['.github/workflows/st06-qualification.yml', 'spikes/tuf-offline/**', 'spikes/sqlite-core/**', 'deploy/trust-authority/**', 'security/supply-chain/**', '.appfactory/reconciliation/**', '.github/issue-reconciliation-policy.json', '.github/workflows/project-automation.yml']
+  pull_request:
+    branches: [main]
+    paths: ['spikes/sqlite-core/pack_archive.py', 'spikes/sqlite-core/test_pack_archive.py', 'spikes/sqlite-core/content_format.py', 'spikes/sqlite-core/test_content_format.py', 'spikes/sqlite-core/pack_catalogue.py', 'spikes/sqlite-core/glb_preflight.py', 'spikes/sqlite-core/test_glb_preflight.py', 'spikes/glb-reference/**', 'spikes/sqlite-core/test_pack_lifecycle.py', 'spikes/sqlite-core/pack_lifecycle.py', 'spikes/tuf-offline/trusted_pack_session.py', 'spikes/tuf-offline/integration_pack.py', 'spikes/tuf-offline/archive_crash_child.py', 'spikes/tuf-offline/archive_quarantine.py', 'spikes/tuf-offline/test_trust_session.cjs', '.github/workflows/st06-qualification.yml']
   workflow_dispatch:
     inputs:
       authority_release:
@@ -77,6 +80,12 @@ jobs:
       - name: Full SQLite regression
         if: always() && !cancelled()
         run: python -m unittest discover -s spikes/sqlite-core -p 'test_*.py' -v
+      - name: ST-07 reference validator and synthetic geometry qualification
+        if: always() && !cancelled()
+        run: |
+          npm ci --prefix spikes/glb-reference --ignore-scripts --no-audit --no-fund
+          node .component-watch-engine/security-assurance/component-watch.mjs verify security/supply-chain/components.json "gltf-validator-lab=$(node -p "require('./spikes/glb-reference/node_modules/gltf-validator/package.json').version")"
+          python spikes/glb-reference/qualify.py .st06-evidence/st07-glb-reference.json
       - name: TUF cryptographic and integrated tests
         if: always() && !cancelled()
         run: |

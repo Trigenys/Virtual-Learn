@@ -8,6 +8,8 @@ from pathlib import Path
 from local_cas import LocalCAS,StorageError
 import test_core as core
 
+SYMLINK_PRIVILEGE_SKIP='symlink privilege absent (WinError 1314)'
+
 class CAS(unittest.TestCase):
  def setUp(self):
   self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
@@ -36,7 +38,11 @@ class CAS(unittest.TestCase):
   for h in ('../escape','A'*64,'0'*63):
    with self.assertRaises(StorageError):self.cas.path(h)
  def test_symlink(self):
-  p=self.cas.path(self.h);p.symlink_to(Path(self.tmp.name)/'outside')
+  p=self.cas.path(self.h)
+  try:p.symlink_to(Path(self.tmp.name)/'outside')
+  except OSError as e:
+   if getattr(e,'winerror',None)==1314:self.skipTest(SYMLINK_PRIVILEGE_SKIP)
+   raise
   with self.assertRaises(StorageError):self.put()
  def test_hardlink(self):
   p=self.put();other=Path(self.tmp.name)/'alias';os.link(p,other)

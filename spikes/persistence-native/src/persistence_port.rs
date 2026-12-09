@@ -48,11 +48,16 @@ pub(crate) enum WriteState {
     Committed(Version),
     Conflict, // absent, out-of-scope or stale: deliberately indistinguishable
     NotStarted,
+    Cancelled, // explicit cancellation won before admission
     RolledBack,
     Unknown, // reconcile; never replay based on this alone
 }
 
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub(crate) enum CancelRequest { Accepted, AlreadyAccepted, TooLate }
+
 pub(crate) trait VersionReceipt {
+    fn cancel_pending(&self)->CancelRequest;
     fn observe(&mut self, timeout:Duration)->WriteState;
 }
 pub(crate) trait SessionStore {
@@ -120,6 +125,7 @@ mod tests{
     struct Memory(Version);
     struct Receipt(WriteState);
     impl VersionReceipt for Receipt {
+        fn cancel_pending(&self)->CancelRequest{CancelRequest::TooLate}
         fn observe(&mut self,_:Duration)->WriteState{self.0}
     }
     impl SessionStore for Memory {

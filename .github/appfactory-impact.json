@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "fallback": "all",
+  "ignorePaths": [
+    "*.md",
+    "docs/**"
+  ],
+  "surfaces": {
+    "sqlite-core": {
+      "paths": [
+        "spikes/sqlite-core/**",
+        ".github/workflows/dt01-sql-regression.yml",
+        ".github/appfactory-impact.json"
+      ],
+      "gates": [
+        "sql-tests"
+      ]
+    },
+    "tuf-offline": {
+      "paths": [
+        "spikes/tuf-offline/**"
+      ],
+      "gates": []
+    },
+    "trust-authority": {
+      "paths": [
+        "deploy/**"
+      ],
+      "gates": []
+    },
+    "supply-chain": {
+      "paths": [
+        "security/**",
+        ".appfactory/**"
+      ],
+      "gates": []
+    },
+    "repository-automation": {
+      "paths": [
+        ".github/project-config.json",
+        ".github/issue-reconciliation-policy.json",
+        ".github/workflows/project-automation.yml",
+        ".github/workflows/sr03-cve-watch.yml",
+        ".github/workflows/st06-qualification.yml"
+      ],
+      "gates": []
+    }
+  }
+}

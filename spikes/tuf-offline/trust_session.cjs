@@ -154,14 +154,26 @@ async function refreshSnapshot(entry,cache,files) {
   await u.refresh();
   return u;
 }
-async function authorizeTargets(u,targets) {
+async function authorizeTargets(u,targets,artifact) {
+  // A variant descriptor is a separate exact TUF target, not a manifest.
+  // Canonical bytes and path are constructed here from a bounded typed request.
+  if(artifact!==undefined){
+    check(plain(artifact)&&Object.keys(artifact).sort().join(',')==='format,manifest,sha256,size','artifact schema');
+    const {manifest,format,sha256,size}=artifact;
+    const hex=x=>typeof x==='string'&&/^[0-9a-f]{64}$/.test(x);
+    check(hex(manifest)&&targets.has(manifest)&&hex(sha256)&&
+      ['zip32','tholos-v1'].includes(format)&&Number.isSafeInteger(size)&&size>0&&size<=16*1024*1024,'artifact identity');
+    const target=await u.getTargetInfo('variants/'+manifest+'/'+format+'.json');
+    check(target,'artifact variant not authorized');
+    await target.verify(Readable.from([Buffer.from(JSON.stringify({v:1,manifest,format,sha256,size}))]));
+  }
   for (const [h,b] of targets) {
     const info=await u.getTargetInfo('manifests/'+h+'.json');check(info,'manifest not authorized in current snapshot');
     await info.verify(Readable.from([b]));
   }
   return [...targets.keys()].sort();
 }
-async function verifyBatch({entry,cache,anchorPath,identity,metadata,manifests}) {
+async function verifyBatch({entry,cache,anchorPath,identity,metadata,manifests,artifact}) {
   check(path.isAbsolute(entry)&&path.isAbsolute(cache),'trusted absolute paths required');
   const {files,targets}=parseBatch(metadata,manifests);
   const d=fs.lstatSync(cache);check(d.isDirectory()&&!d.isSymbolicLink(),'private cache required');
@@ -179,14 +191,14 @@ async function verifyBatch({entry,cache,anchorPath,identity,metadata,manifests})
     // Persist the accepted repository state even when the requested target is later rejected.
     // Never re-seal a partially failed refresh or reconstruct a missing receipt automatically.
     sealReceipt(cache,started,anchor);
-    return await authorizeTargets(u,targets);
+    return await authorizeTargets(u,targets,artifact);
   } finally {try{if(anchor)anchor.close();}finally{release();}}
 }
 module.exports={verifyBatch,restoreAccepted,recoverVerifierLock,parseBatch,refreshSnapshot,authorizeTargets};
 if(require.main===module) {
   (async()=>{
     let chunks=[],n=0;for await(const b of process.stdin){n+=b.length;check(n<=12*1024*1024,'request limit');chunks.push(b);}
-    const r=JSON.parse(Buffer.concat(chunks).toString('utf8'));check(plain(r)&&Object.keys(r).sort().join(',')==='manifests,metadata','request schema');
+    const r=JSON.parse(Buffer.concat(chunks).toString('utf8'));check(plain(r)&&['manifests,metadata','artifact,manifests,metadata'].includes(Object.keys(r).sort().join(',')),'request schema');
     const verified=await verifyBatch({entry:process.argv[2],cache:process.argv[3],anchorPath:process.argv[4],identity:process.argv[5],...r});process.stdout.write(JSON.stringify({verified}));
   })().catch(()=>{process.stderr.write('TUF verification failed\n');process.exitCode=1;});
 }

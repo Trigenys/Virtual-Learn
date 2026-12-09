@@ -7,7 +7,7 @@ const roles=['root','timestamp','snapshot','targets'];
 const check=(ok,msg)=>{if(!ok)throw Error(msg);};
 async function candidate(entry,request){
  check(path.isAbsolute(entry),'trusted TUF entry required');
- check(request&&Object.keys(request).sort().join(',')==='active,manifests,metadata','candidate request schema');
+ check(request&&['active,manifests,metadata','active,artifact,manifests,metadata'].includes(Object.keys(request).sort().join(',')),'candidate request schema');
  check(request.active&&Object.keys(request.active).sort().join(',')==='root,snapshot,targets,timestamp','exact active snapshot required');
  const {files,targets}=parseBatch(request.metadata,request.manifests);
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'vl-continuity-'));
@@ -22,7 +22,7 @@ async function candidate(entry,request){
   const u=await refreshSnapshot(entry,dir,files);
   let verified=null;
   // A rejected target cannot erase newer verified repository metadata.
-  try{verified=await authorizeTargets(u,targets);}catch(e){verified=null;}
+  try{verified=await authorizeTargets(u,targets,request.artifact);}catch(e){verified=null;}
   const metadata={};
   for(const role of roles){
    const name=path.join(dir,role+'.json'),st=fs.lstatSync(name);

@@ -144,7 +144,7 @@ fn restore_campaign(factory:&Factory,profile:Profile,journal:Journal,earlier:Com
             Some(applied)
         }
     };
-    assert_eq!(count(&rt),base_count+i64::from(known_later.is_some()));
+    assert_eq!(count(&rt),base_count+if known_later.is_some(){1}else{0});
     assert!(matches!(Owner::acquire(&factory.installation.root),Err(RuntimeError::Busy)));
     assert!(rt.close(WAIT));
     // Restore only the disposable candidate under exclusive maintenance.
@@ -172,6 +172,12 @@ fn restore_campaign(factory:&Factory,profile:Profile,journal:Journal,earlier:Com
             assert_eq!(compare_known_receipt(applied,observed(&store,earlier).unwrap()),Continuity::KnownReceiptPresent);
             assert_eq!(compare_known_receipt(ResultState::Conflict,observed(&store,competing).unwrap()),Continuity::KnownReceiptPresent);
             assert_eq!(store.reconcile_freeze(earlier.intent),Ok(FreezeEvidence::MatchingEffect));
+            // No retention/garbage-collection bypass in this candidate.
+            for sql in ["DELETE FROM poc_local_commands WHERE outcome=0",
+                "DELETE FROM poc_local_commands WHERE outcome=1"]{
+                assert!(rt.submit(1,move|db|db.execute(sql,[])).unwrap().wait(WAIT).is_err());
+            }
+            assert_eq!(count(&rt),base_count);
         }else{
             assert_eq!(observed(&store,earlier),Ok(ResultState::NotRecorded));
             assert_eq!(observed(&store,competing),Ok(ResultState::NotRecorded));

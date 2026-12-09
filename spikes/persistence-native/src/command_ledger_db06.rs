@@ -441,6 +441,10 @@ fn crash_exercise(profile:Profile,journal:Journal,letter:u8,name:&str){
         let db=Connection::open_with_flags(factory.installation.path().unwrap(),OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
         check(&db);
         assert_eq!(Evidence::read(&db).unwrap(),factory.approved);
+        // Windows locks the marker byte exclusively. Release the database and
+        // owner after maintenance checks, before inspecting marker contents.
+        drop(db);
+        drop(_owner);
         assert_eq!(std::fs::read(factory.installation.root.join(".virtual-learn-owner.lock")).unwrap(),b"0");
     }
 }

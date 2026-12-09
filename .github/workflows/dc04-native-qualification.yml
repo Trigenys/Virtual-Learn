@@ -6,6 +6,8 @@ on:
       - 'spikes/persistence-native/src/transaction.rs'
       - 'spikes/persistence-native/src/lib.rs'
       - 'spikes/persistence-native/src/persistence_port.rs'
+      - 'spikes/persistence-native/src/recovery_tests.rs'
+      - 'spikes/persistence-native/src/command_ledger_poc.rs'
       - 'spikes/persistence-native/src/persistence_sqlite.rs'
       - 'spikes/persistence-native/prepare_dc05_group_fixtures.py'
       - 'spikes/persistence-native/prepare_dc04_school_fixtures.py'

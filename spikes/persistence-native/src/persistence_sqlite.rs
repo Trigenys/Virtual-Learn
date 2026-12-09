@@ -155,8 +155,11 @@ mod tests{
         let invalid_group=id(std::fs::read(factory.installation.root.join("dc05-invalid-group.bin")).unwrap());
         let group_key=GroupKey{session:key,group};
         let invalid_key=GroupKey{session:key,group:invalid_group};
+        let lost_key=GroupKey{session:key,group:id(std::fs::read(factory.installation.root.join("dc05-lost-receipt-group.bin")).unwrap())};
         let zero=Version::new(0).unwrap();
         let one=Version::new(1).unwrap();
+        let intent=FreezeIntent{key:group_key,expected:zero,at:20};
+        let lost_intent=FreezeIntent{key:lost_key,expected:zero,at:30};
         {
             let other=if profile==Profile::Autonomous{Profile::Student}else{Profile::Autonomous};
             assert!(matches!(SqliteSessionStore::new(&rt,other),Err(StoreError::WrongProfile)));
@@ -192,6 +195,8 @@ mod tests{
             assert_eq!(store.read_version(key),Ok(Some(SessionVersion{key,version:one})));
             let before=GroupSnapshot{key:group_key,membership_version:zero,member_count:2,frozen_at:None};
             assert_eq!(store.read_group(group_key),Ok(Some(before)));
+            assert_eq!(store.reconcile_freeze(intent),Ok(FreezeEvidence::NotObserved));
+            assert_eq!(store.reconcile_freeze(FreezeIntent{key:GroupKey{session:missing,group},..intent}),Ok(FreezeEvidence::NotVisible));
             assert_eq!(store.read_group(GroupKey{session:missing,group}),Ok(None));
             assert_eq!(store.read_group(GroupKey{session:key,group:Id::new([0x99;16]).unwrap()}),Ok(None));
             if let Scope::Classroom{role,school,classroom,year,teacher}=scope{
@@ -204,6 +209,7 @@ mod tests{
                 ] {
                     let bad=GroupKey{session:SessionKey{session,scope:bad_scope},group};
                     assert_eq!(store.read_group(bad),Ok(None));
+                    assert_eq!(store.reconcile_freeze(FreezeIntent{key:bad,..intent}),Ok(FreezeEvidence::NotVisible));
                     if profile==Profile::Teacher{
                         assert_eq!(store.freeze_group(bad,zero,20).unwrap().observe(WAIT),WriteState::Conflict);
                     }
@@ -227,9 +233,30 @@ mod tests{
                 assert_eq!(second.observe(WAIT),WriteState::Conflict);
                 assert_eq!(store.freeze_group(group_key,one,22).unwrap().observe(WAIT),WriteState::Conflict);
                 assert_eq!(store.read_group(group_key),Ok(Some(GroupSnapshot{key:group_key,membership_version:one,member_count:2,frozen_at:Some(20)})));
+                assert_eq!(store.reconcile_freeze(intent),Ok(FreezeEvidence::MatchingEffect));
+                assert_eq!(store.reconcile_freeze(FreezeIntent{at:21,..intent}),Ok(FreezeEvidence::DifferentState));
+                assert_eq!(store.reconcile_freeze(lost_intent),Ok(FreezeEvidence::NotObserved));
+                // No receipt observation by the first caller. A competing
+                // identical command sees conflict, yet its effect also matches.
+                drop(store.freeze_group(lost_key,zero,30).unwrap());
+                let mut competitor=store.freeze_group(lost_key,zero,30).unwrap();
+                assert_eq!(competitor.observe(WAIT),WriteState::Conflict);
+                assert_eq!(store.reconcile_freeze(lost_intent),Ok(FreezeEvidence::MatchingEffect));
             }
         }
         assert!(rt.close(WAIT));
+        // New owner/runtime, no live ticket or cached receipt retained.
+        {
+            let mut reopened=Runtime::new(factory.clone(),4,65536,WAIT,1,WAIT).unwrap();
+            {
+                let store=SqliteSessionStore::new(&reopened,profile).unwrap();
+                let expected=if profile==Profile::Student{FreezeEvidence::NotObserved}else{FreezeEvidence::MatchingEffect};
+                assert_eq!(store.reconcile_freeze(intent),Ok(expected));
+                assert_eq!(store.reconcile_freeze(lost_intent),Ok(expected));
+                assert_eq!(store.reconcile_freeze(FreezeIntent{at:31,..lost_intent}),Ok(if profile==Profile::Student{FreezeEvidence::NotObserved}else{FreezeEvidence::DifferentState}));
+            }
+            assert!(reopened.close(WAIT));
+        }
         let _owner=crate::runtime::Owner::acquire(&factory.installation.root).unwrap();
         let db=Connection::open_with_flags(factory.installation.path().unwrap(),OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
         assert_eq!(db.query_row("SELECT lock_version FROM lab_sessions WHERE session_id=?1",[&session.bytes()[..]],|r|r.get::<_,i64>(0)).unwrap(),1);

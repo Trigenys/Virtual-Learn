@@ -29,6 +29,11 @@ jobs:
           ref: eaa99520162519eb92bcafe7c7f468c4934ce5e7
           path: .db06-reference
           persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: cfe395cf4a34ae787b4439972fa1ac114666b326
+          path: .dc03-reference
+          persist-credentials: false
       - name: Require complete composed DC05 sources
         run: |
           # This revision of the workflow belongs to the complete DC05 stack.
@@ -37,7 +42,8 @@ jobs:
             "src/admission.rs", "src/runtime.rs", "src/scheduler.rs",
             "src/transaction.rs", "src/persistence_port.rs", "src/persistence_sqlite.rs",
             "src/command_ledger_poc.rs", "src/command_ledger_db06.rs", "src/recovery_tests.rs",
-            "prepare_db06_fixtures.py", "prepare_dc04_school_fixtures.py", "prepare_dc05_group_fixtures.py"
+            "prepare_db06_fixtures.py", "prepare_dc04_school_fixtures.py", "prepare_dc05_group_fixtures.py",
+            "src/maintenance_interop.rs", "maintenance_interop.py"
           )
           foreach ($file in $required) {
             if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Incomplete composed sources: $file" }
@@ -46,6 +52,7 @@ jobs:
         run: |
           git rev-parse HEAD
           git -C "$env:GITHUB_WORKSPACE/.db06-reference" rev-parse HEAD
+          git -C "$env:GITHUB_WORKSPACE/.dc03-reference" rev-parse HEAD
           rustup toolchain install 1.96.1 --profile minimal
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           rustc +1.96.1 -vV
@@ -121,3 +128,18 @@ jobs:
           cargo +1.96.1 test --release --locked --lib persistence_sqlite::command_ledger_db06::dc05_ledger_crash_real -- --ignored --test-threads=1 | Tee-Object -Variable testOutput
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (($testOutput -join "`n") -notmatch 'test result: ok\. 4 passed; 0 failed; 0 ignored;') { throw "Expected 4 executed and passing cases for persistence_sqlite::command_ledger_db06::dc05_ledger_crash_real" }
+      - name: Prepare independent deferred-upgrade DB06 maintenance fixtures
+        run: |
+          $env:PYTHONPATH = Join-Path $env:GITHUB_WORKSPACE ".db06-reference/spikes/sqlite-core"
+          $env:VL_DB06_FIXTURES = Join-Path $env:RUNNER_TEMP "vl-dc03-maintenance-db06"
+          python -B -P prepare_db06_fixtures.py --defer-upgrade
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "VL_MAINTENANCE_FIXTURES=$env:VL_DB06_FIXTURES" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: DC03 actual Python maintenance wrapper and native runtime interoperability
+        run: |
+          $env:VL_DB06_SOURCE = Join-Path $env:GITHUB_WORKSPACE ".db06-reference/spikes/sqlite-core"
+          $env:VL_DC03_SOURCE = Join-Path $env:GITHUB_WORKSPACE ".dc03-reference/spikes/sqlite-core"
+          $env:PYTHONPATH = @($env:VL_DB06_SOURCE, $env:VL_DC03_SOURCE) -join [IO.Path]::PathSeparator
+          cargo +1.96.1 test --release --locked --lib runtime::maintenance_interop::dc03_maintenance_real -- --ignored --test-threads=1 | Tee-Object -Variable testOutput
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (($testOutput -join "`n") -notmatch 'test result: ok\. 6 passed; 0 failed; 0 ignored;') { throw "Expected six actual maintenance cases" }

@@ -2,10 +2,10 @@
 //! The disposable fixture extension is not a migration or public API.
 use super::*;
 use crate::admission::{Evidence,Factory,Installation,Journal,Role};
-use crate::recovery_tests::{backup,check};
+use crate::recovery_tests::{backup,check,kill_after_marker};
 use crate::runtime::Owner;
 use rusqlite::{Connection,OpenFlags,Transaction};
-use std::path::PathBuf;
+use std::{path::{Path,PathBuf},io::Write,process::{Command as ProcessCommand,Stdio},thread};
 const WAIT:Duration=Duration::from_secs(12);
 const EXTENSION:&str=r#"
 CREATE TABLE poc_local_commands(
@@ -250,9 +250,7 @@ fn restore_campaign(factory:&Factory,profile:Profile,journal:Journal,earlier:Com
     assert!(rt.close(WAIT));
 }
 fn count(rt:&Runtime)->i64{rt.read(|db|db.query_row("SELECT count(*) FROM poc_local_commands",[],|r|r.get(0))).unwrap()}
-fn exercise(profile:Profile,journal:Journal,letter:u8,name:&str){
-    let root=PathBuf::from(std::env::var_os("VL_DC05_LEDGER_FIXTURES").expect("independent fixtures"))
-        .join(format!("{}-{name}",char::from(letter)));
+fn extend_fixture(root:PathBuf,profile:Profile,journal:Journal)->Factory{
     let ref_path=root.join("reference.sqlite");
     let original=Evidence::read(&Connection::open_with_flags(&ref_path,OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap()).unwrap();
     let mut factory=Factory{installation:Installation{root,relative:"candidate.sqlite".into(),application_id:profile_id(profile),version:9,journal},approved:original};
@@ -267,7 +265,9 @@ fn exercise(profile:Profile,journal:Journal,letter:u8,name:&str){
     }
     assert!(matches!(Runtime::new(factory.clone(),4,65536,WAIT,1,WAIT),Err(RuntimeError::Admission)));
     factory.approved=Evidence::read(&Connection::open_with_flags(ref_path,OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap()).unwrap();
-    let mut rt=Runtime::new(factory.clone(),4,65536,WAIT,1,WAIT).unwrap();
+    factory
+}
+fn group_key(rt:&Runtime,factory:&Factory,profile:Profile,marker:&str)->GroupKey{
     let session=if profile==Profile::Autonomous{id(0x71)}else{read_id(factory.installation.root.join("dc04-session.bin"))};
     let scope=if profile==Profile::Autonomous{Scope::Autonomous}else{
         let (school,classroom,year,teacher)=rt.read(|db|db.query_row("SELECT school_id,classroom_id,year_id,teacher_membership_id FROM lab_sessions WHERE session_id=?1",
@@ -275,7 +275,16 @@ fn exercise(profile:Profile,journal:Journal,letter:u8,name:&str){
         let parse=|v:Vec<u8>|Id::new(v.try_into().unwrap()).unwrap();
         Scope::Classroom{role:if profile==Profile::Student{SchoolRole::Student}else{SchoolRole::Teacher},school:parse(school),classroom:parse(classroom),year:parse(year),teacher:parse(teacher)}
     };
-    let key=GroupKey{session:SessionKey{session,scope},group:read_id(factory.installation.root.join("dc05-group.bin"))};
+    GroupKey{session:SessionKey{session,scope},group:read_id(factory.installation.root.join(marker))}
+}
+fn exercise(profile:Profile,journal:Journal,letter:u8,name:&str){
+    let root=PathBuf::from(std::env::var_os("VL_DC05_LEDGER_FIXTURES").expect("independent fixtures"))
+        .join(format!("{}-{name}",char::from(letter)));
+    let factory=extend_fixture(root,profile,journal);
+    let mut rt=Runtime::new(factory.clone(),4,65536,WAIT,1,WAIT).unwrap();
+    let key=group_key(&rt,&factory,profile,"dc05-group.bin");
+    let session=key.session.session;
+    let scope=key.session.scope;
     let zero=Version::new(0).unwrap();
     let one=Version::new(1).unwrap();
     // Subject is a synthetic authorized context fixture, never a caller-controlled production token.
@@ -347,3 +356,95 @@ fn exercise(profile:Profile,journal:Journal,letter:u8,name:&str){
 #[test] #[ignore="requires independent extended DB06 fixtures"] fn dc05_ledger_real_s_delete(){exercise(Profile::Student,Journal::Delete,b'S',"delete")}
 #[test] #[ignore="requires independent extended DB06 fixtures"] fn dc05_ledger_real_t_wal(){exercise(Profile::Teacher,Journal::Wal,b'T',"wal")}
 #[test] #[ignore="requires independent extended DB06 fixtures"] fn dc05_ledger_real_t_delete(){exercise(Profile::Teacher,Journal::Delete,b'T',"delete")}
+
+fn crash_factory(root:PathBuf,profile:Profile,journal:Journal)->Factory{
+    let approved=Evidence::read(&Connection::open_with_flags(root.join("reference.sqlite"),OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap()).unwrap();
+    Factory{installation:Installation{root,relative:"candidate.sqlite".into(),application_id:profile_id(profile),version:9,journal},approved}
+}
+fn signal_boundary(root:&Path,marker:&str){
+    let mut ready=std::fs::OpenOptions::new().create_new(true).write(true).open(root.join(marker)).unwrap();
+    ready.write_all(b"1").unwrap();
+    ready.sync_all().unwrap();
+}
+fn crash_command(rt:&Runtime,factory:&Factory,profile:Profile,committed:bool)->Command{
+    let key=group_key(rt,factory,profile,if committed{"dc05-lost-receipt-group.bin"}else{"dc05-group.bin"});
+    Command{intent:FreezeIntent{key,expected:Version::new(0).unwrap(),at:20},
+        subject:id(0x61),id:id(if committed{0x63}else{0x62})}
+}
+#[test]
+#[ignore="child only: disposable extended DB06 process recovery"]
+fn ledger_db06_crash_child(){
+    let root=PathBuf::from(std::env::var_os("VL_DC05_REAL_CRASH_ROOT").expect("fixture root"));
+    let profile=match std::env::var("VL_DC05_REAL_CRASH_PROFILE").unwrap().as_str(){
+        "A"=>Profile::Autonomous,"T"=>Profile::Teacher,_=>panic!("invalid profile")};
+    let journal=match std::env::var("VL_DC05_REAL_CRASH_JOURNAL").unwrap().as_str(){
+        "wal"=>Journal::Wal,"delete"=>Journal::Delete,_=>panic!("invalid journal")};
+    let committed=match std::env::var("VL_DC05_REAL_CRASH_PHASE").unwrap().as_str(){
+        "before"=>false,"after"=>true,_=>panic!("invalid phase")};
+    let factory=crash_factory(root.clone(),profile,journal);
+    let rt=Runtime::new(factory.clone(),4,65536,WAIT,1,WAIT).unwrap();
+    let c=crash_command(&rt,&factory,profile,committed);
+    let store=SqliteSessionStore::new(&rt,profile).unwrap();
+    let expected=ResultState::Applied(Version::new(1).unwrap());
+    assert_eq!(observed(&store,c),Ok(ResultState::NotRecorded));
+    if committed{
+        let ticket=submit(&store,c,false).unwrap();
+        assert_eq!(ticket.wait(WAIT),Observation::Finished(Outcome::Committed(expected)));
+        // No domain reply reaches the parent; marker is synchronization only.
+        signal_boundary(&root,"ledger-after-ready");
+    }else{
+        let ticket=transaction::submit(&rt,256,move|tx|{
+            let decision=apply(tx,c,false)?;
+            assert!(matches!(decision,Decision::Commit(v) if v==expected));
+            // Both writes executed, but DC04 cannot commit while callback waits.
+            signal_boundary(&root,"ledger-before-ready");
+            loop{thread::sleep(Duration::from_secs(1))}
+            #[allow(unreachable_code)]
+            Ok(Decision::Commit(expected))
+        }).unwrap();
+        let _=ticket.wait(Duration::from_secs(120));
+        panic!("parent did not terminate fixture child");
+    }
+    loop{thread::sleep(Duration::from_secs(1))}
+}
+fn crash_exercise(profile:Profile,journal:Journal,letter:u8,name:&str){
+    let root=PathBuf::from(std::env::var_os("VL_DC05_CRASH_FIXTURES").expect("independent crash fixtures"))
+        .join(format!("{}-{name}",char::from(letter)));
+    let factory=extend_fixture(root,profile,journal);
+    for committed in [false,true]{
+        let phase=if committed{"after"}else{"before"};
+        let marker=if committed{"ledger-after-ready"}else{"ledger-before-ready"};
+        assert!(!factory.installation.root.join(marker).exists());
+        let child=ProcessCommand::new(std::env::current_exe().unwrap())
+            .args(["--exact","persistence_sqlite::command_ledger_db06::ledger_db06_crash_child","--ignored","--nocapture"])
+            .env("VL_DC05_REAL_CRASH_ROOT",&factory.installation.root)
+            .env("VL_DC05_REAL_CRASH_PROFILE",char::from(letter).to_string())
+            .env("VL_DC05_REAL_CRASH_JOURNAL",name)
+            .env("VL_DC05_REAL_CRASH_PHASE",phase)
+            .stdout(Stdio::null()).stderr(Stdio::inherit()).spawn().unwrap();
+        kill_after_marker(child,&factory.installation.root,marker);
+        let mut rt=Runtime::new(factory.clone(),4,65536,WAIT,1,WAIT).unwrap();
+        {
+            let store=SqliteSessionStore::new(&rt,profile).unwrap();
+            let c=crash_command(&rt,&factory,profile,committed);
+            let one=Version::new(1).unwrap();
+            assert_eq!(observed(&store,c),Ok(if committed{ResultState::Applied(one)}else{ResultState::NotRecorded}));
+            assert_eq!(store.reconcile_freeze(c.intent),Ok(if committed{FreezeEvidence::MatchingEffect}else{FreezeEvidence::NotObserved}));
+            assert_eq!(count(&rt),if committed{1}else{0});
+            let uncommitted=crash_command(&rt,&factory,profile,false);
+            assert_eq!(observed(&store,uncommitted),Ok(ResultState::NotRecorded));
+            assert_eq!(store.reconcile_freeze(uncommitted.intent),Ok(FreezeEvidence::NotObserved));
+            // Observation only: no resubmission of either interrupted command.
+        }
+        assert!(rt.close(WAIT));
+        let _owner=Owner::acquire(&factory.installation.root).unwrap();
+        let db=Connection::open_with_flags(factory.installation.path().unwrap(),OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+        check(&db);
+        assert_eq!(Evidence::read(&db).unwrap(),factory.approved);
+        assert_eq!(std::fs::read(factory.installation.root.join(".virtual-learn-owner.lock")).unwrap(),b"0");
+    }
+}
+#[test] #[ignore="requires independent extended DB06 crash fixtures"] fn dc05_ledger_crash_real_a_wal(){crash_exercise(Profile::Autonomous,Journal::Wal,b'A',"wal")}
+#[test] #[ignore="requires independent extended DB06 crash fixtures"] fn dc05_ledger_crash_real_a_delete(){crash_exercise(Profile::Autonomous,Journal::Delete,b'A',"delete")}
+#[test] #[ignore="requires independent extended DB06 crash fixtures"] fn dc05_ledger_crash_real_t_wal(){crash_exercise(Profile::Teacher,Journal::Wal,b'T',"wal")}
+#[test] #[ignore="requires independent extended DB06 crash fixtures"] fn dc05_ledger_crash_real_t_delete(){crash_exercise(Profile::Teacher,Journal::Delete,b'T',"delete")}

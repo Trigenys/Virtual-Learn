@@ -1,0 +1,175 @@
+//! DC05 SQLite adapter; all SQL and native types stay on this side of the port.
+use crate::{persistence_port::*,runtime::{Runtime,RuntimeError},scheduler::WriteError,
+    transaction::{self,Decision,Observation,Outcome,TransactionTicket}};
+use rusqlite::{params,OptionalExtension};
+use std::time::Duration;
+
+pub(crate) struct SqliteSessionStore<'a>{runtime:&'a Runtime,profile:Profile}
+
+fn profile_id(profile:Profile)->i32{
+    i32::from_be_bytes([b'V',b'L',0,match profile{
+        Profile::Autonomous=>b'A',Profile::Student=>b'S',Profile::Teacher=>b'T',
+    }])
+}
+fn runtime_error(error:RuntimeError)->StoreError{
+    match error{
+        RuntimeError::Busy|RuntimeError::Write(WriteError::Busy)=>StoreError::Busy,
+        RuntimeError::Closed|RuntimeError::Write(WriteError::Closed)=>StoreError::Closed,
+        RuntimeError::Deadline=>StoreError::Deadline,
+        _=>StoreError::Unavailable,
+    }
+}
+type ScopeBindings=(&'static str,Option<[u8;16]>,Option<[u8;16]>,Option<[u8;16]>,Option<[u8;16]>);
+fn bindings(scope:Scope)->ScopeBindings{
+    match scope{
+        Scope::Autonomous=>("autonomous",None,None,None,None),
+        Scope::Classroom{school,classroom,year,teacher,..}=>
+            ("classroom",Some(school.bytes()),Some(classroom.bytes()),Some(year.bytes()),Some(teacher.bytes())),
+    }
+}
+
+pub(crate) struct SqliteReceipt {
+    ticket:TransactionTicket<Version>,
+    terminal:Option<WriteState>,
+}
+impl VersionReceipt for SqliteReceipt{
+    fn observe(&mut self,timeout:Duration)->WriteState{
+        if let Some(state)=self.terminal{return state}
+        let state=match self.ticket.wait(timeout){
+            Observation::Pending=>WriteState::Pending,
+            Observation::NotStarted(_)|Observation::Finished(Outcome::Rejected{..})=>WriteState::NotStarted,
+            Observation::Finished(Outcome::Committed(version))=>WriteState::Committed(version),
+            Observation::Finished(Outcome::Conflict)=>WriteState::Conflict,
+            Observation::Finished(Outcome::RolledBack{..})=>WriteState::RolledBack,
+            Observation::Unknown(_)|Observation::Finished(Outcome::Uncertain{..})=>WriteState::Unknown,
+        };
+        if state!=WriteState::Pending{self.terminal=Some(state)}
+        state
+    }
+}
+impl<'a> SqliteSessionStore<'a>{
+    pub(crate) fn new(runtime:&'a Runtime,profile:Profile)->Result<Self,StoreError>{
+        let id=runtime.read(|db|db.pragma_query_value(None,"application_id",|r|r.get::<_,i32>(0)))
+            .map_err(runtime_error)?;
+        if id!=profile_id(profile){return Err(StoreError::WrongProfile)}
+        Ok(Self{runtime,profile})
+    }
+    fn check(&self,key:SessionKey)->Result<(),StoreError>{
+        if key.scope.profile()!=self.profile{Err(StoreError::WrongProfile)}else{Ok(())}
+    }
+}
+impl SessionStore for SqliteSessionStore<'_>{
+    type Receipt=SqliteReceipt;
+    fn read_version(&self,key:SessionKey)->Result<Option<SessionVersion>,StoreError>{
+        self.check(key)?;
+        let (mode,school,classroom,year,teacher)=bindings(key.scope);
+        let value=self.runtime.read(|db|{
+            db.query_row("SELECT lock_version FROM lab_sessions WHERE session_id=?1 AND mode=?2 AND school_id IS ?3 AND classroom_id IS ?4 AND year_id IS ?5 AND teacher_membership_id IS ?6",
+                params![&key.session.bytes()[..],mode,school.as_ref().map(|x|&x[..]),classroom.as_ref().map(|x|&x[..]),year.as_ref().map(|x|&x[..]),teacher.as_ref().map(|x|&x[..])],|r|r.get::<_,i64>(0)).optional()
+        }).map_err(runtime_error)?;
+        match value{
+            None=>Ok(None),
+            Some(v)=>Ok(Some(SessionVersion{key,version:Version::new(v).ok_or(StoreError::Unavailable)?})),
+        }
+    }
+    fn advance_version(&self,key:SessionKey,expected:Version)->Result<SqliteReceipt,StoreError>{
+        self.check(key)?;
+        let next=expected.next().ok_or(StoreError::VersionExhausted)?;
+        let (mode,school,classroom,year,teacher)=bindings(key.scope);
+        let ticket=transaction::submit(self.runtime,128,move|tx|{
+            let count=tx.execute("UPDATE lab_sessions SET lock_version=?7 WHERE session_id=?1 AND mode=?2 AND school_id IS ?3 AND classroom_id IS ?4 AND year_id IS ?5 AND teacher_membership_id IS ?6 AND lock_version=?8",
+                params![&key.session.bytes()[..],mode,school.as_ref().map(|x|&x[..]),classroom.as_ref().map(|x|&x[..]),year.as_ref().map(|x|&x[..]),teacher.as_ref().map(|x|&x[..]),next.value(),expected.value()])?;
+            match count{
+                0=>Ok(Decision::Conflict),
+                1=>Ok(Decision::Commit(next)),
+                _=>Err(rusqlite::Error::InvalidQuery),
+            }
+        }).map_err(runtime_error)?;
+        Ok(SqliteReceipt{ticket,terminal:None})
+    }
+}
+
+#[cfg(test)]
+mod tests{
+    use super::*;
+    use crate::admission::{Evidence,Factory,Installation,Journal};
+    use rusqlite::{Connection,OpenFlags};
+    const WAIT:Duration=Duration::from_secs(12);
+    fn id(bytes:Vec<u8>)->Id{Id::new(bytes.try_into().unwrap()).unwrap()}
+    fn exercise(profile:Profile,journal:Journal,letter:u8,name:&str){
+        // Independent generated DB06 root, never the DC04 mutated database.
+        let root=std::path::PathBuf::from(std::env::var_os("VL_DC05_FIXTURES").expect("explicit DC05 fixtures"))
+            .join(format!("{}-{name}",char::from(letter)));
+        let reference=Connection::open_with_flags(root.join("reference.sqlite"),OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+        let approved=Evidence::read(&reference).unwrap();
+        drop(reference);
+        let factory=Factory{installation:Installation{root,relative:"candidate.sqlite".into(),application_id:profile_id(profile),version:9,journal},approved};
+        let session=if profile==Profile::Autonomous{Id::new([0x71;16]).unwrap()}else{
+            id(std::fs::read(factory.installation.root.join("dc04-session.bin")).unwrap())
+        };
+        let mut rt=Runtime::new(factory.clone(),4,65536,WAIT,1,WAIT).unwrap();
+        if profile==Profile::Autonomous{
+            let ticket=transaction::submit(&rt,128,move|tx|{
+                tx.execute("INSERT INTO lab_sessions(session_id,mode,status,policy_id,policy_version) VALUES(?1,'autonomous','draft',?2,1)",
+                    params![&session.bytes()[..],&[b'p';16][..]])?;
+                Ok(Decision::Commit(()))
+            }).unwrap();
+            assert_eq!(ticket.wait(WAIT),Observation::Finished(Outcome::Committed(())));
+        }
+        let scope=if profile==Profile::Autonomous{Scope::Autonomous}else{
+            let (school,classroom,year,teacher)=rt.read(|db|db.query_row("SELECT school_id,classroom_id,year_id,teacher_membership_id FROM lab_sessions WHERE session_id=?1",
+                [&session.bytes()[..]],|r|Ok((r.get::<_,Vec<u8>>(0)?,r.get::<_,Vec<u8>>(1)?,r.get::<_,Vec<u8>>(2)?,r.get::<_,Vec<u8>>(3)?)))).unwrap();
+            Scope::Classroom{role:if profile==Profile::Student{SchoolRole::Student}else{SchoolRole::Teacher},
+                school:id(school),classroom:id(classroom),year:id(year),teacher:id(teacher)}
+        };
+        let key=SessionKey{session,scope};
+        let zero=Version::new(0).unwrap();
+        let one=Version::new(1).unwrap();
+        {
+            let other=if profile==Profile::Autonomous{Profile::Student}else{Profile::Autonomous};
+            assert!(matches!(SqliteSessionStore::new(&rt,other),Err(StoreError::WrongProfile)));
+            let store=SqliteSessionStore::new(&rt,profile).unwrap();
+            assert_eq!(store.read_version(key),Ok(Some(SessionVersion{key,version:zero})));
+            let missing=SessionKey{session:Id::new([0x99;16]).unwrap(),scope};
+            assert_eq!(store.read_version(missing),Ok(None));
+            assert_eq!(store.advance_version(missing,zero).unwrap().observe(WAIT),WriteState::Conflict);
+            assert!(matches!(store.advance_version(key,Version::new(i64::MAX).unwrap()),Err(StoreError::VersionExhausted)));
+            if let Scope::Classroom{role,school,classroom,year,teacher}=scope{
+                let wrong=Id::new([0x98;16]).unwrap();
+                for bad in [
+                    Scope::Classroom{role,school:wrong,classroom,year,teacher},
+                    Scope::Classroom{role,school,classroom:wrong,year,teacher},
+                    Scope::Classroom{role,school,classroom,year:wrong,teacher},
+                    Scope::Classroom{role,school,classroom,year,teacher:wrong},
+                ]{
+                    let bad=SessionKey{session,scope:bad};
+                    assert_eq!(store.read_version(bad),Ok(None));
+                    assert_eq!(store.advance_version(bad,zero).unwrap().observe(WAIT),WriteState::Conflict);
+                }
+                let wrong_role=if role==SchoolRole::Student{SchoolRole::Teacher}else{SchoolRole::Student};
+                let bad=SessionKey{session,scope:Scope::Classroom{role:wrong_role,school,classroom,year,teacher}};
+                assert_eq!(store.read_version(bad),Err(StoreError::WrongProfile));
+                assert!(matches!(store.advance_version(bad,zero),Err(StoreError::WrongProfile)));
+            }
+            let mut first=store.advance_version(key,zero).unwrap();
+            let mut stale=store.advance_version(key,zero).unwrap();
+            assert_eq!(first.observe(WAIT),WriteState::Committed(one));
+            assert_eq!(first.observe(Duration::ZERO),WriteState::Committed(one));
+            assert_eq!(stale.observe(WAIT),WriteState::Conflict);
+            assert_eq!(stale.observe(Duration::ZERO),WriteState::Conflict);
+            assert_eq!(store.read_version(key),Ok(Some(SessionVersion{key,version:one})));
+        }
+        assert!(rt.close(WAIT));
+        let _owner=crate::runtime::Owner::acquire(&factory.installation.root).unwrap();
+        let db=Connection::open_with_flags(factory.installation.path().unwrap(),OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+        assert_eq!(db.query_row("SELECT lock_version FROM lab_sessions WHERE session_id=?1",[&session.bytes()[..]],|r|r.get::<_,i64>(0)).unwrap(),1);
+        assert_eq!(db.query_row("PRAGMA integrity_check",[],|r|r.get::<_,String>(0)).unwrap(),"ok");
+        assert!(db.prepare("PRAGMA foreign_key_check").unwrap().query([]).unwrap().next().unwrap().is_none());
+    }
+    #[test] #[ignore="requires generated DB06 adapter fixtures"] fn dc05_real_a_wal(){exercise(Profile::Autonomous,Journal::Wal,b'A',"wal")}
+    #[test] #[ignore="requires generated DB06 adapter fixtures"] fn dc05_real_a_delete(){exercise(Profile::Autonomous,Journal::Delete,b'A',"delete")}
+    #[test] #[ignore="requires generated DB06 adapter fixtures"] fn dc05_real_s_wal(){exercise(Profile::Student,Journal::Wal,b'S',"wal")}
+    #[test] #[ignore="requires generated DB06 adapter fixtures"] fn dc05_real_s_delete(){exercise(Profile::Student,Journal::Delete,b'S',"delete")}
+    #[test] #[ignore="requires generated DB06 adapter fixtures"] fn dc05_real_t_wal(){exercise(Profile::Teacher,Journal::Wal,b'T',"wal")}
+    #[test] #[ignore="requires generated DB06 adapter fixtures"] fn dc05_real_t_delete(){exercise(Profile::Teacher,Journal::Delete,b'T',"delete")}
+}

@@ -12,7 +12,9 @@ from contextlib import contextmanager, ExitStack
 from pathlib import Path
 from local_cas import StorageError
 from pack_lifecycle import Packs, manifest
-from pack_archive import Limits, staged_archive
+from pack_archive import Limits, ArchiveIdentity
+from content_format import PackFormat, stage_pack, supported_formats
+from tholos_candidate import TholosLabBridge, stage_tholos_candidate
 from glb_preflight import preflight as glb_preflight
 import archive_quarantine
 
@@ -45,12 +47,14 @@ class TrustSession:
             except (OSError,subprocess.SubprocessError) as e:
                 raise StorageError('verifier recovery refused') from e
 
-    def authorize(self, metadata, raws):
+    def authorize(self, metadata, raws, *, artifact=None):
         require(type(metadata) is dict and len(metadata) <= 64 and 1 <= len(raws) <= 257, 'batch bounds')
         values = list(metadata.values()) + list(raws)
         require(all(type(b) is bytes and 0 < len(b) <= LIMIT for b in values) and sum(map(len, values)) <= BUDGET, 'batch size')
         enc = lambda b: base64.b64encode(b).decode('ascii')
-        request = json.dumps(dict(metadata={k:enc(v) for k,v in metadata.items()},manifests=[enc(b) for b in raws])).encode()
+        request = dict(metadata={k:enc(v) for k,v in metadata.items()},manifests=[enc(b) for b in raws])
+        if artifact is not None: request['artifact']=artifact
+        request = json.dumps(request).encode()
         try:
             result = subprocess.run(self.command, input=request, capture_output=True, timeout=30, check=True)
             require(len(result.stdout) <= 20000, 'invalid verifier response')
@@ -148,7 +152,7 @@ class TrustedPacks:
         with self._operation():
             return self.cas.put(source,digest,size)
 
-    def _verified(self, raw, metadata):
+    def _verified(self, raw, metadata, *, artifact=None):
         require(not self.db.in_transaction, 'outer transaction not allowed')
         pending = list(manifest(raw,self.platform)['dependencies'])
         found = {digest(raw):raw}; size=len(raw)
@@ -160,7 +164,10 @@ class TrustedPacks:
             require(row is not None and digest(row[0])==h,'missing or corrupt dependency')
             dep=manifest(row[0],self.platform);size+=len(row[0]);require(size<=BUDGET,'manifest closure size')
             found[h]=row[0];pending.extend(dep['dependencies'])
-        verified=self.trust.authorize(metadata,list(found.values()))
+        if artifact is None:
+            verified=self.trust.authorize(metadata,list(found.values()))
+        else:
+            verified=self.trust.authorize(metadata,list(found.values()),artifact=artifact)
         require(verified==frozenset(found),'incomplete closure authorization')
         # Existing lifecycle rechecks dependency conflicts and hashes, CAS, SQL and activation.
         # The snapshot authorization is scoped to this call; never persisted as a bypass.
@@ -209,11 +216,52 @@ class TrustedPacks:
         with self._operation():
             return self._verified(raw,metadata).stage(raw,now,fail=lambda:self._before_commit(fail))
 
-    def import_archive(self, source, raw, metadata, now, limits=Limits(), fail=lambda:None):
-        """Guarded lab ingestion, never activation. Verified orphans may remain after failure."""
+    def import_archive(self, source, raw, metadata, now, limits=Limits(), fail=lambda:None, *, archive_format=PackFormat.ZIP32):
+        """Legacy lab ingestion without physical variant authorization."""
+        return self._import_archive(source,raw,metadata,now,limits,fail,archive_format,None)
+
+    def import_bound_archive(self, source, raw, metadata, now, identity, limits=Limits(),
+                             fail=lambda:None, *, archive_format=PackFormat.ZIP32):
+        """Strict candidate: no missing identity, legacy fallback or unsigned digest."""
+        require(type(identity) is ArchiveIdentity,'physical archive identity required')
+        return self._import_archive(source,raw,metadata,now,limits,fail,archive_format,identity)
+
+    def import_tholos_lab(self, source, raw, metadata, now, identity, bridge,
+                          limits=Limits(), fail=lambda:None):
+        """Explicit laboratory path; does not enable Tholos in the ordinary port."""
+        require(type(identity) is ArchiveIdentity, 'physical archive identity required')
+        require(type(bridge) is TholosLabBridge, 'explicit lab bridge required')
+        return self._import_archive(source,raw,metadata,now,limits,fail,
+                                    PackFormat.THOLOS_V1,identity,bridge=bridge)
+
+    def _import_archive(self, source, raw, metadata, now, limits, fail, archive_format, identity, *, bridge=None):
         with self._operation():
-            with staged_archive(source, raw, self.platform, self.cas.staging, limits) as staged:
-                packs = self._verified(raw, metadata)
+            # Refuse unqualified formats before trust-state changes or source reads.
+            require(type(archive_format) is PackFormat, 'explicit pack format required')
+            require(archive_format in supported_formats() or
+                    (archive_format is PackFormat.THOLOS_V1 and
+                     type(bridge) is TholosLabBridge and type(identity) is ArchiveIdentity),
+                    'pack format not qualified')
+            limits.validate()
+            # Authenticate the exact manifest closure before reading/decompressing
+            # the untrusted transport. TUF state may advance even if the archive
+            # is subsequently rejected; this is intentional anti-rollback behavior.
+            artifact=None
+            if identity is not None:
+                identity.validate(limits)
+                # The caller's candidate identity becomes usable only if the
+                # same TUF snapshot authorizes this exact variant and closure.
+                manifest(raw,self.platform)
+                artifact=dict(manifest=digest(raw),format=archive_format.value,
+                              sha256=identity.sha256,size=identity.size)
+            packs = self._verified(raw, metadata, artifact=artifact)
+            if bridge is None:
+                staging = stage_pack(source, raw, self.platform, self.cas.staging, limits,
+                                     archive_format=archive_format, expected_archive=identity)
+            else:
+                staging = stage_tholos_candidate(source, raw, self.platform, self.cas.staging, limits,
+                                                 expected_archive=identity, bridge=bridge)
+            with staging as staged:
                 parsed = manifest(raw, self.platform)
                 # Resolve authorized dependency closure and verify dependency assets
                 # before publishing any candidate objects.
@@ -224,10 +272,10 @@ class TrustedPacks:
                 for descriptor in parsed['assets']:
                     self._validate_media(descriptor,staged[descriptor['sha256']])
                 sizes = {asset['sha256']: asset['size'] for asset in parsed['assets']}
-                for digest, path in sorted(staged.items()):
+                for asset_digest, path in sorted(staged.items()):
                     self._before_commit(lambda: None)
                     with path.open('rb') as asset:
-                        self.cas.put(asset, digest, sizes[digest])
+                        self.cas.put(asset, asset_digest, sizes[asset_digest])
                 # CAS files have already been checked; SQL only records verified state.
                 return packs.stage(raw, now, fail=lambda: self._before_commit(fail))
 

@@ -92,7 +92,7 @@
     {
       "id": "debian-openssl",
       "name": "openssl",
-      "version": "3.5.9-1~deb13u1",
+      "version": "3.5.10-1~deb13u1",
       "kind": "os-package",
       "osv": {
         "ecosystem": "Debian:13",
@@ -196,6 +196,15 @@
       "pin": "bccd7a3a89e00133bdee60a983b99e8f5763c4f6",
       "noAdvisorySource": "internal reusable workflow, pinned by reviewed SHA; covered by its own repository review, not by public advisory databases",
       "source": ".github/workflows/project-automation.yml"
+    },
+    {
+      "id": "impact-analysis-workflow",
+      "name": "EagleFox31/appfactory-project-automation",
+      "version": "db234f62338dc44a520e214b5e713573c012895a",
+      "kind": "action",
+      "pin": "db234f62338dc44a520e214b5e713573c012895a",
+      "noAdvisorySource": "internal reusable workflow (reusable-impact-analysis.yml), pinned by reviewed SHA; covered by its own repository review, not by public advisory databases",
+      "source": ".github/workflows/dt01-sql-regression.yml"
     },
     {
       "id": "project-reconciliation-merge",

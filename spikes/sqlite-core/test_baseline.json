@@ -60,6 +60,9 @@
     "test_core.Core.test_reopen",
     "test_core.Core.test_rollback",
     "test_core.Core.test_schema",
+    "test_dc03_final_guard.MaintenanceGuardTests.test_windows_acl_rejects_broad_allow",
+    "test_dc03_final_guard.MaintenanceGuardTests.test_windows_fixed_local_volume",
+    "test_dc03_owner.OwnershipTests.test_unsafe_marker_and_root_refused",
     "test_evaluation.Evaluation.test_admission_cross_school",
     "test_evaluation.Evaluation.test_admission_incomplete",
     "test_evaluation.Evaluation.test_admission_requires_history",
@@ -271,6 +274,24 @@
     "test_read_models.ReadModels.test_window_is_scoped_and_preserves_invalid"
   ],
   "allowed_skips": {
+    "test_dc03_final_guard.MaintenanceGuardTests.test_windows_acl_rejects_broad_allow": {
+      "reason": "Windows native DACL API",
+      "platforms": [
+        "linux"
+      ]
+    },
+    "test_dc03_final_guard.MaintenanceGuardTests.test_windows_fixed_local_volume": {
+      "reason": "Windows native volume API",
+      "platforms": [
+        "linux"
+      ]
+    },
+    "test_dc03_owner.OwnershipTests.test_unsafe_marker_and_root_refused": {
+      "reason": "POSIX permissions and links",
+      "platforms": [
+        "win32"
+      ]
+    },
     "test_local_cas.CAS.test_symlink": {
       "reason": "symlink privilege absent (WinError 1314)",
       "platforms": [

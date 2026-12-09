@@ -324,4 +324,91 @@ mod tests {
         a.execute_batch("ROLLBACK").unwrap();
         assert_eq!(b.query_row("SELECT count(*) FROM t",[],|r|r.get::<_,i64>(0)).unwrap(),1);
     }
+
+    #[test] fn dc04_rollback_refused_is_uncertain() {
+        use std::{ffi::{c_char,c_void,CStr},ptr};
+        use libsqlite3_sys as sys;
+        unsafe extern "C" fn deny_rollback(
+            _: *mut c_void, action:i32, first:*const c_char,
+            _: *const c_char, _: *const c_char, _: *const c_char
+        )->i32 {
+            // Test-only authorizer: SQLite supplies a NUL-terminated operation name.
+            if action==sys::SQLITE_TRANSACTION && !first.is_null()
+                && unsafe { CStr::from_ptr(first) }.to_bytes()==b"ROLLBACK" {
+                sys::SQLITE_DENY
+            } else { sys::SQLITE_OK }
+        }
+        let db=Connection::open_in_memory().unwrap();
+        db.execute_batch("CREATE TABLE t(id INTEGER PRIMARY KEY); INSERT INTO t VALUES(1);").unwrap();
+        for conflict in [true,false] {
+            // SAFETY: this disposable connection outlives the static callback.
+            assert_eq!(unsafe { sys::sqlite3_set_authorizer(db.handle(),Some(deny_rollback),ptr::null_mut()) },sys::SQLITE_OK);
+            let result=run::<(),_>(&db,|tx|{
+                tx.execute("INSERT INTO t VALUES(2)",[])?;
+                if conflict { return Ok(Decision::Conflict); }
+                tx.execute("INSERT INTO t VALUES(1)",[])?;
+                Ok(Decision::Commit(()))
+            });
+            assert_eq!(result,Outcome::Uncertain{
+                phase:if conflict {Phase::Conflict} else {Phase::Callback},
+                error:if conflict {None} else {Some(SqlFailure::Native(sys::SQLITE_CONSTRAINT_PRIMARYKEY))},
+                rollback_error:Some(SqlFailure::Native(sys::SQLITE_AUTH)),
+            });
+            assert!(!db.is_autocommit());
+            // Only the test harness removes its injected fault and cleans up.
+            assert_eq!(unsafe { sys::sqlite3_set_authorizer(db.handle(),None,ptr::null_mut()) },sys::SQLITE_OK);
+            db.execute_batch("ROLLBACK").unwrap();
+            assert!(db.is_autocommit());
+            assert_eq!(db.query_row("SELECT count(*) FROM t",[],|r|r.get::<_,i64>(0)).unwrap(),1);
+        }
+    }
+
+    #[test] fn dc04_consumed_ticket_does_not_replay() {
+        let f=Fixture::new();
+        let factory=f.factory(Journal::Wal);
+        provision(&f);
+        let mut rt=Runtime::new(factory,2,4096,WAIT,1,WAIT).unwrap();
+        let calls=Arc::new(AtomicUsize::new(0));
+        let observed=Arc::clone(&calls);
+        let ticket=submit(&rt,1,move|tx|{
+            observed.fetch_add(1,Ordering::SeqCst);
+            tx.execute("INSERT INTO items VALUES(1,X'01')",[])?;
+            Ok(Decision::Commit(()))
+        }).unwrap();
+        assert_eq!(ticket.wait(WAIT),Observation::Finished(Outcome::Committed(())));
+        assert_eq!(ticket.wait(WAIT),Observation::Unknown(WriteError::Disconnected));
+        assert_eq!(calls.load(Ordering::SeqCst),1);
+        assert_eq!(rt.read(|db|db.query_row("SELECT count(*) FROM items",[],|r|r.get::<_,i64>(0))).unwrap(),1);
+        assert!(rt.close(WAIT));
+    }
+
+    #[test] fn dc04_expired_before_callback() {
+        let f=Fixture::new();
+        let factory=f.factory(Journal::Wal);
+        provision(&f);
+        let mut rt=Runtime::new(factory,2,4096,Duration::from_secs(2),1,WAIT).unwrap();
+        let (signal,started)=mpsc::channel();
+        let (release,gate)=mpsc::channel();
+        let first=submit(&rt,1,move|tx|{
+            signal.send(()).unwrap();
+            gate.recv_timeout(WAIT).unwrap();
+            tx.execute("INSERT INTO items VALUES(1,X'01')",[])?;
+            Ok(Decision::Commit(()))
+        }).unwrap();
+        started.recv_timeout(WAIT).unwrap();
+        let calls=Arc::new(AtomicUsize::new(0));
+        let observed=Arc::clone(&calls);
+        let second=submit(&rt,1,move|tx|{
+            observed.fetch_add(1,Ordering::SeqCst);
+            tx.execute("INSERT INTO items VALUES(2,X'02')",[])?;
+            Ok(Decision::Commit(()))
+        }).unwrap();
+        std::thread::sleep(Duration::from_millis(2100));
+        release.send(()).unwrap();
+        assert_eq!(first.wait(WAIT),Observation::Finished(Outcome::Committed(())));
+        assert_eq!(second.wait(WAIT),Observation::NotStarted(WriteError::Expired));
+        assert_eq!(calls.load(Ordering::SeqCst),0);
+        assert_eq!(rt.read(|db|db.query_row("SELECT count(*) FROM items",[],|r|r.get::<_,i64>(0))).unwrap(),1);
+        assert!(rt.close(WAIT));
+    }
 }

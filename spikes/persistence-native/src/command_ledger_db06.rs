@@ -1,0 +1,195 @@
+//! Test-only integration of local command identity with real DB06 group schema.
+//! The disposable fixture extension is not a migration or public API.
+use super::*;
+use crate::admission::{Evidence,Factory,Installation,Journal};
+use rusqlite::{Connection,OpenFlags,Transaction};
+use std::path::PathBuf;
+const WAIT:Duration=Duration::from_secs(12);
+const EXTENSION:&str=r#"
+CREATE TABLE poc_local_commands(
+ scope BLOB NOT NULL CHECK(length(scope)=81),
+ subject BLOB NOT NULL CHECK(length(subject)=16 AND subject<>zeroblob(16)),
+ command_id BLOB NOT NULL CHECK(length(command_id)=16 AND command_id<>zeroblob(16)),
+ session_id BLOB NOT NULL,
+ group_id BLOB NOT NULL,
+ op INTEGER NOT NULL CHECK(op=1),
+ expected INTEGER NOT NULL CHECK(expected>=0 AND expected<9223372036854775807),
+ requested_at INTEGER NOT NULL CHECK(requested_at>=0),
+ outcome INTEGER NOT NULL CHECK(outcome IN(0,1)),
+ resulting_version INTEGER,
+ CHECK((outcome=0 AND resulting_version IS NULL) OR
+       (outcome=1 AND resulting_version IS NOT NULL AND resulting_version=expected+1)),
+ PRIMARY KEY(scope,subject,command_id),
+ FOREIGN KEY(session_id,group_id) REFERENCES session_groups(session_id,group_id)
+) STRICT;
+CREATE TRIGGER poc_local_no_update BEFORE UPDATE ON poc_local_commands
+ BEGIN SELECT RAISE(ABORT,'immutable result'); END;
+CREATE TRIGGER poc_local_no_delete BEFORE DELETE ON poc_local_commands
+ BEGIN SELECT RAISE(ABORT,'retain result'); END;
+"#;
+#[derive(Clone,Copy)]
+struct Command{intent:FreezeIntent,subject:Id,id:Id}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+enum ResultState{Applied(Version),Conflict,PayloadMismatch,NotVisible,NotRecorded}
+fn id(n:u8)->Id{Id::new([n;16]).unwrap()}
+fn read_id(path:PathBuf)->Id{Id::new(std::fs::read(path).unwrap().try_into().unwrap()).unwrap()}
+fn namespace(key:SessionKey)->[u8;81]{
+    let mut out=[0;81];
+    out[0]=match key.scope.profile(){Profile::Autonomous=>b'A',Profile::Student=>b'S',Profile::Teacher=>b'T'};
+    out[1..17].copy_from_slice(&key.session.bytes());
+    if let Scope::Classroom{school,classroom,year,teacher,..}=key.scope{
+        for (i,v) in [school,classroom,year,teacher].into_iter().enumerate(){
+            out[17+i*16..33+i*16].copy_from_slice(&v.bytes());
+        }
+    }
+    out
+}
+fn visible(db:&Connection,key:GroupKey)->rusqlite::Result<bool>{
+    let (mode,school,classroom,year,teacher)=bindings(key.session.scope);
+    Ok(db.query_row("SELECT 1 FROM session_groups g JOIN lab_sessions s ON s.session_id=g.session_id WHERE s.session_id=?1 AND s.mode=?2 AND s.school_id IS ?3 AND s.classroom_id IS ?4 AND s.year_id IS ?5 AND s.teacher_membership_id IS ?6 AND g.group_id=?7",
+        params![&key.session.session.bytes()[..],mode,school.as_ref().map(|x|&x[..]),classroom.as_ref().map(|x|&x[..]),year.as_ref().map(|x|&x[..]),teacher.as_ref().map(|x|&x[..]),&key.group.bytes()[..]],|r|r.get::<_,i64>(0)).optional()?.is_some())
+}
+fn lookup(db:&Connection,c:Command)->rusqlite::Result<ResultState>{
+    let k=c.intent.key;
+    // Visibility precedes receipt disclosure; absence and scope mismatch coalesce.
+    if !visible(db,k)?{return Ok(ResultState::NotVisible)}
+    let row=db.query_row("SELECT session_id,group_id,op,expected,requested_at,outcome,resulting_version FROM poc_local_commands WHERE scope=?1 AND subject=?2 AND command_id=?3",
+        params![&namespace(k.session)[..],&c.subject.bytes()[..],&c.id.bytes()[..]],
+        |r|Ok((r.get::<_,Vec<u8>>(0)?,r.get::<_,Vec<u8>>(1)?,r.get::<_,i64>(2)?,r.get::<_,i64>(3)?,r.get::<_,i64>(4)?,r.get::<_,i64>(5)?,r.get::<_,Option<i64>>(6)?))).optional()?;
+    let Some((session,group,op,expected,at,outcome,version))=row else{return Ok(ResultState::NotRecorded)};
+    if session.as_slice()!=&k.session.session.bytes()[..]||group.as_slice()!=&k.group.bytes()[..]||op!=1||expected!=c.intent.expected.value()||at!=c.intent.at{
+        return Ok(ResultState::PayloadMismatch)
+    }
+    match (outcome,version){
+        (0,None)=>Ok(ResultState::Conflict),
+        (1,Some(v)) if c.intent.expected.next().is_some_and(|n|n.value()==v)=>Ok(ResultState::Applied(Version::new(v).ok_or(rusqlite::Error::InvalidQuery)?)),
+        _=>Err(rusqlite::Error::InvalidQuery),
+    }
+}
+fn apply(tx:&Transaction<'_>,c:Command,fail:bool)->rusqlite::Result<Decision<ResultState>>{
+    let k=c.intent.key;
+    let next=c.intent.expected.next().ok_or(rusqlite::Error::InvalidQuery)?;
+    if c.intent.at<0{return Err(rusqlite::Error::InvalidQuery)}
+    match lookup(tx,c)?{
+        ResultState::NotRecorded=>{},
+        other=>return Ok(Decision::Commit(other)),
+    }
+    let affected=freeze_scoped(tx,k,c.intent.expected,next,c.intent.at)?;
+    let (result,code,version)=match affected{
+        0=>(ResultState::Conflict,0,None),
+        1=>(ResultState::Applied(next),1,Some(next.value())),
+        _=>return Err(rusqlite::Error::InvalidQuery),
+    };
+    tx.execute("INSERT INTO poc_local_commands VALUES(?1,?2,?3,?4,?5,1,?6,?7,?8,?9)",
+        params![&namespace(k.session)[..],&c.subject.bytes()[..],&c.id.bytes()[..],&k.session.session.bytes()[..],&k.group.bytes()[..],c.intent.expected.value(),c.intent.at,code,version])?;
+    if fail{return Err(rusqlite::Error::InvalidQuery)}
+    Ok(Decision::Commit(result))
+}
+fn submit(store:&SqliteSessionStore<'_>,c:Command,fail:bool)->Result<TransactionTicket<ResultState>,StoreError>{
+    store.check(c.intent.key.session)?;
+    if store.profile==Profile::Student{return Err(StoreError::UnsupportedOperation)}
+    if c.intent.at<0{return Err(StoreError::InvalidTime)}
+    c.intent.expected.next().ok_or(StoreError::VersionExhausted)?;
+    transaction::submit(store.runtime,256,move|tx|apply(tx,c,fail)).map_err(runtime_error)
+}
+fn observed(store:&SqliteSessionStore<'_>,c:Command)->Result<ResultState,StoreError>{
+    store.check(c.intent.key.session)?;
+    store.runtime.read(|db|lookup(db,c)).map_err(runtime_error)
+}
+fn count(rt:&Runtime)->i64{rt.read(|db|db.query_row("SELECT count(*) FROM poc_local_commands",[],|r|r.get(0))).unwrap()}
+fn exercise(profile:Profile,journal:Journal,letter:u8,name:&str){
+    let root=PathBuf::from(std::env::var_os("VL_DC05_LEDGER_FIXTURES").expect("independent fixtures"))
+        .join(format!("{}-{name}",char::from(letter)));
+    let ref_path=root.join("reference.sqlite");
+    let original=Evidence::read(&Connection::open_with_flags(&ref_path,OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap()).unwrap();
+    let mut factory=Factory{installation:Installation{root,relative:"candidate.sqlite".into(),application_id:profile_id(profile),version:9,journal},approved:original};
+    // Extend independent reference and candidate only before runtime admission.
+    // The unextended canonical factory must reject the new schema.
+    for path in [ref_path.clone(),factory.installation.path().unwrap()]{
+        let db=Connection::open(path).unwrap();
+        db.execute_batch("PRAGMA foreign_keys=ON; PRAGMA recursive_triggers=ON;").unwrap();
+        assert_eq!(db.pragma_query_value(None,"user_version",|r|r.get::<_,i64>(0)).unwrap(),9);
+        db.execute_batch(EXTENSION).unwrap();
+        assert_eq!(db.pragma_query_value(None,"user_version",|r|r.get::<_,i64>(0)).unwrap(),9);
+    }
+    assert!(matches!(Runtime::new(factory.clone(),4,65536,WAIT,1,WAIT),Err(RuntimeError::Admission)));
+    factory.approved=Evidence::read(&Connection::open_with_flags(ref_path,OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap()).unwrap();
+    let mut rt=Runtime::new(factory.clone(),4,65536,WAIT,1,WAIT).unwrap();
+    let session=if profile==Profile::Autonomous{id(0x71)}else{read_id(factory.installation.root.join("dc04-session.bin"))};
+    let scope=if profile==Profile::Autonomous{Scope::Autonomous}else{
+        let (school,classroom,year,teacher)=rt.read(|db|db.query_row("SELECT school_id,classroom_id,year_id,teacher_membership_id FROM lab_sessions WHERE session_id=?1",
+            [&session.bytes()[..]],|r|Ok((r.get::<_,Vec<u8>>(0)?,r.get::<_,Vec<u8>>(1)?,r.get::<_,Vec<u8>>(2)?,r.get::<_,Vec<u8>>(3)?)))).unwrap();
+        let parse=|v:Vec<u8>|Id::new(v.try_into().unwrap()).unwrap();
+        Scope::Classroom{role:if profile==Profile::Student{SchoolRole::Student}else{SchoolRole::Teacher},school:parse(school),classroom:parse(classroom),year:parse(year),teacher:parse(teacher)}
+    };
+    let key=GroupKey{session:SessionKey{session,scope},group:read_id(factory.installation.root.join("dc05-group.bin"))};
+    let zero=Version::new(0).unwrap();
+    let one=Version::new(1).unwrap();
+    // Subject is a synthetic authorized context fixture, never a caller-controlled production token.
+    let c=Command{intent:FreezeIntent{key,expected:zero,at:20},subject:id(0x51),id:id(0x52)};
+    let competing=Command{id:id(0x53),..c};
+    {
+        let store=SqliteSessionStore::new(&rt,profile).unwrap();
+        assert_eq!(observed(&store,c),Ok(ResultState::NotRecorded));
+        if profile==Profile::Student{
+            assert!(matches!(submit(&store,c,false),Err(StoreError::UnsupportedOperation)));
+        }else{
+            assert!(matches!(submit(&store,c,true).unwrap().wait(WAIT),Observation::Finished(Outcome::RolledBack{..})));
+            assert_eq!(count(&rt),0);
+            assert_eq!(store.reconcile_freeze(c.intent),Ok(FreezeEvidence::NotObserved));
+            let a=submit(&store,c,false).unwrap();
+            let b=submit(&store,c,false).unwrap();
+            let d=submit(&store,competing,false).unwrap();
+            assert_eq!(a.wait(WAIT),Observation::Finished(Outcome::Committed(ResultState::Applied(one))));
+            assert_eq!(b.wait(WAIT),Observation::Finished(Outcome::Committed(ResultState::Applied(one))));
+            assert_eq!(d.wait(WAIT),Observation::Finished(Outcome::Committed(ResultState::Conflict)));
+            assert_eq!(count(&rt),2);
+            let changed=Command{intent:FreezeIntent{at:21,..c.intent},..c};
+            assert_eq!(observed(&store,changed),Ok(ResultState::PayloadMismatch));
+            assert_eq!(submit(&store,changed,false).unwrap().wait(WAIT),Observation::Finished(Outcome::Committed(ResultState::PayloadMismatch)));
+            let other_subject=Command{subject:id(0x54),..c};
+            assert_eq!(observed(&store,other_subject),Ok(ResultState::NotRecorded));
+            let missing=Command{intent:FreezeIntent{key:GroupKey{group:id(0x55),..key},..c.intent},..c};
+            assert_eq!(observed(&store,missing),Ok(ResultState::NotVisible));
+            assert_eq!(submit(&store,missing,false).unwrap().wait(WAIT),Observation::Finished(Outcome::Committed(ResultState::NotVisible)));
+            if let Scope::Classroom{role,school,classroom,year,teacher}=scope{
+                for bad in [Scope::Classroom{role,school:id(0x56),classroom,year,teacher},
+                    Scope::Classroom{role,school,classroom:id(0x56),year,teacher},
+                    Scope::Classroom{role,school,classroom,year:id(0x56),teacher},
+                    Scope::Classroom{role,school,classroom,year,teacher:id(0x56)}]{
+                    let outside=Command{intent:FreezeIntent{key:GroupKey{session:SessionKey{session,scope:bad},..key},..c.intent},..c};
+                    assert_eq!(observed(&store,outside),Ok(ResultState::NotVisible));
+                    assert_eq!(submit(&store,outside,false).unwrap().wait(WAIT),Observation::Finished(Outcome::Committed(ResultState::NotVisible)));
+                }
+                let empty=Command{intent:FreezeIntent{key:GroupKey{group:read_id(factory.installation.root.join("dc05-invalid-group.bin")),..key},..c.intent},id:id(0x57),..c};
+                assert!(matches!(submit(&store,empty,false).unwrap().wait(WAIT),Observation::Finished(Outcome::RolledBack{..})));
+                assert_eq!(observed(&store,empty),Ok(ResultState::NotRecorded));
+            }
+            assert_eq!(store.reconcile_freeze(c.intent),Ok(FreezeEvidence::MatchingEffect));
+            assert_eq!(count(&rt),2);
+            for sql in ["UPDATE poc_local_commands SET requested_at=21","DELETE FROM poc_local_commands","INSERT OR REPLACE INTO poc_local_commands SELECT * FROM poc_local_commands"]{
+                assert!(rt.submit(1,move|db|db.execute(sql,[])).unwrap().wait(WAIT).is_err());
+            }
+        }
+    }
+    assert!(rt.close(WAIT));
+    let mut reopened=Runtime::new(factory.clone(),4,65536,WAIT,1,WAIT).unwrap();
+    {
+        let store=SqliteSessionStore::new(&reopened,profile).unwrap();
+        assert_eq!(observed(&store,c),Ok(if profile==Profile::Student{ResultState::NotRecorded}else{ResultState::Applied(one)}));
+        assert_eq!(observed(&store,competing),Ok(if profile==Profile::Student{ResultState::NotRecorded}else{ResultState::Conflict}));
+        assert_eq!(count(&reopened),if profile==Profile::Student{0}else{2});
+        assert_eq!(store.reconcile_freeze(c.intent),Ok(if profile==Profile::Student{FreezeEvidence::NotObserved}else{FreezeEvidence::MatchingEffect}));
+    }
+    assert!(reopened.close(WAIT));
+    let _owner=crate::runtime::Owner::acquire(&factory.installation.root).unwrap();
+    let db=Connection::open_with_flags(factory.installation.path().unwrap(),OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+    assert_eq!(db.query_row("PRAGMA integrity_check",[],|r|r.get::<_,String>(0)).unwrap(),"ok");
+    assert!(db.prepare("PRAGMA foreign_key_check").unwrap().query([]).unwrap().next().unwrap().is_none());
+}
+#[test] #[ignore="requires independent extended DB06 fixtures"] fn dc05_ledger_real_a_wal(){exercise(Profile::Autonomous,Journal::Wal,b'A',"wal")}
+#[test] #[ignore="requires independent extended DB06 fixtures"] fn dc05_ledger_real_a_delete(){exercise(Profile::Autonomous,Journal::Delete,b'A',"delete")}
+#[test] #[ignore="requires independent extended DB06 fixtures"] fn dc05_ledger_real_s_wal(){exercise(Profile::Student,Journal::Wal,b'S',"wal")}
+#[test] #[ignore="requires independent extended DB06 fixtures"] fn dc05_ledger_real_s_delete(){exercise(Profile::Student,Journal::Delete,b'S',"delete")}
+#[test] #[ignore="requires independent extended DB06 fixtures"] fn dc05_ledger_real_t_wal(){exercise(Profile::Teacher,Journal::Wal,b'T',"wal")}
+#[test] #[ignore="requires independent extended DB06 fixtures"] fn dc05_ledger_real_t_delete(){exercise(Profile::Teacher,Journal::Delete,b'T',"delete")}

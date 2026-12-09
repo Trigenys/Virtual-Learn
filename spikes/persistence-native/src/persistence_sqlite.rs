@@ -33,10 +33,18 @@ pub(crate) struct SqliteReceipt {
     terminal:Option<WriteState>,
 }
 impl VersionReceipt for SqliteReceipt{
+    fn cancel_pending(&self)->CancelRequest{
+        match self.ticket.cancel_pending(){
+            crate::scheduler::CancelRequest::Accepted=>CancelRequest::Accepted,
+            crate::scheduler::CancelRequest::AlreadyAccepted=>CancelRequest::AlreadyAccepted,
+            crate::scheduler::CancelRequest::TooLate=>CancelRequest::TooLate,
+        }
+    }
     fn observe(&mut self,timeout:Duration)->WriteState{
         if let Some(state)=self.terminal{return state}
         let state=match self.ticket.wait(timeout){
             Observation::Pending=>WriteState::Pending,
+            Observation::NotStarted(WriteError::Cancelled)=>WriteState::Cancelled,
             Observation::NotStarted(_)|Observation::Finished(Outcome::Rejected{..})=>WriteState::NotStarted,
             Observation::Finished(Outcome::Committed(version))=>WriteState::Committed(version),
             Observation::Finished(Outcome::Conflict)=>WriteState::Conflict,
@@ -190,9 +198,26 @@ mod tests{
                 assert_eq!(store.read_version(bad),Err(StoreError::WrongProfile));
                 assert!(matches!(store.advance_version(bad,zero),Err(StoreError::WrongProfile)));
             }
+            // Gate a real writer, cancel a queued CAS through the driver-free port.
+            let (signal,started)=std::sync::mpsc::channel();
+            let (release,gate)=std::sync::mpsc::channel();
+            let blocker=rt.submit(1,move|_|{
+                signal.send(()).unwrap();gate.recv().unwrap();Ok(())
+            }).unwrap();
+            started.recv_timeout(WAIT).unwrap();
+            let mut cancelled=store.advance_version(key,zero).unwrap();
+            assert_eq!(cancelled.observe(Duration::ZERO),WriteState::Pending);
+            assert_eq!(cancelled.cancel_pending(),CancelRequest::Accepted);
+            assert_eq!(cancelled.cancel_pending(),CancelRequest::AlreadyAccepted);
+            release.send(()).unwrap();
+            assert_eq!(blocker.wait(WAIT),Ok(()));
+            assert_eq!(cancelled.observe(WAIT),WriteState::Cancelled);
+            assert_eq!(cancelled.observe(Duration::ZERO),WriteState::Cancelled);
+            assert_eq!(store.read_version(key),Ok(Some(SessionVersion{key,version:zero})));
             let mut first=store.advance_version(key,zero).unwrap();
             let mut stale=store.advance_version(key,zero).unwrap();
             assert_eq!(first.observe(WAIT),WriteState::Committed(one));
+            assert_eq!(first.cancel_pending(),CancelRequest::TooLate);
             assert_eq!(first.observe(Duration::ZERO),WriteState::Committed(one));
             assert_eq!(stale.observe(WAIT),WriteState::Conflict);
             assert_eq!(stale.observe(Duration::ZERO),WriteState::Conflict);

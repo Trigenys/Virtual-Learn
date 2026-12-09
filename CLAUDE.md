@@ -33,3 +33,7 @@ Phase actuelle : cadrage produit et prototypes Database & Storage dans #37 (aucu
 - Avant DDL ou contrats, lire `docs/architecture/data/DATA_DICTIONARY.md` et `docs/architecture/data/SCIENTIFIC_AND_EXCHANGE_CONTRACTS.md` (PROPOSÉ). Utiliser conventions UUID réseau, scopes, champs immuables, rétention et classification, Entitlement Ed25519 v1, pas de FK artificielle vers poste distant ni de secret dans SQLite. Les types et enums candidats nécessitent schémas exécutables et tests négatifs ; ne pas inventer de valeurs scientifiques non validées. Vérifier TSES/SEC applicables et ne pas déclarer validation OWASP sur contrôle documentaire.
 
 - Database engineering: apply proposed TDES (https://github.com/Trigenys/trigenys-engineering-os/pull/14), query catalogue, scoped read views, CTE/window functions as justified, plans, negative tests and restore evidence. No SQL per frame, no automatic materialization/index or unbounded query; no CVE/OWASP pass claim without evidence. See PHYSICAL_DATA_MODEL.md.
+
+## Pilotage projet
+
+Appliquer également la section « Pilotage projet et livraison (TEOS APL) » d'[AGENTS.md](AGENTS.md) lors de toute reprise de jalon ou de version. Ce point d'entrée ne remplace ni D-027 ni les gates et critères canoniques existants.

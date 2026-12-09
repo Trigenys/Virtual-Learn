@@ -7,13 +7,23 @@ import os
 import sqlite3
 import threading
 import stat
+import time
 from contextlib import contextmanager, ExitStack
 from pathlib import Path
 from local_cas import StorageError
 from pack_lifecycle import Packs, manifest
+from pack_archive import Limits, ArchiveIdentity
+from content_format import PackFormat, stage_pack, supported_formats
+from tholos_candidate import TholosLabBridge, stage_tholos_candidate
+from glb_preflight import preflight as glb_preflight
+import archive_quarantine
 
 LIMIT = 262144
 BUDGET = 8 * 1024 * 1024
+# Candidate per-operation GLB validation ceilings, not global storage quotas.
+GLB_MAX_CHECKS = 32
+GLB_MAX_BYTES = 128 * 1024 * 1024
+GLB_MAX_SECONDS = 60
 
 def digest(raw): return hashlib.sha256(raw).hexdigest()
 
@@ -37,12 +47,14 @@ class TrustSession:
             except (OSError,subprocess.SubprocessError) as e:
                 raise StorageError('verifier recovery refused') from e
 
-    def authorize(self, metadata, raws):
+    def authorize(self, metadata, raws, *, artifact=None):
         require(type(metadata) is dict and len(metadata) <= 64 and 1 <= len(raws) <= 257, 'batch bounds')
         values = list(metadata.values()) + list(raws)
         require(all(type(b) is bytes and 0 < len(b) <= LIMIT for b in values) and sum(map(len, values)) <= BUDGET, 'batch size')
         enc = lambda b: base64.b64encode(b).decode('ascii')
-        request = json.dumps(dict(metadata={k:enc(v) for k,v in metadata.items()},manifests=[enc(b) for b in raws])).encode()
+        request = dict(metadata={k:enc(v) for k,v in metadata.items()},manifests=[enc(b) for b in raws])
+        if artifact is not None: request['artifact']=artifact
+        request = json.dumps(request).encode()
         try:
             result = subprocess.run(self.command, input=request, capture_output=True, timeout=30, check=True)
             require(len(result.stdout) <= 20000, 'invalid verifier response')
@@ -100,8 +112,9 @@ class TrustedPacks:
     Single trusted writer; no concurrent mutation of pack DB/CAS/cache. The
     underlying Packs remains available for legacy fixture tests only.
     """
-    def __init__(self, db, cas, platform, trust):
+    def __init__(self, db, cas, platform, trust, *, glb_validator=None):
         self.db,self.cas,self.platform,self.trust=db,cas,platform,trust
+        self.glb_validator=glb_validator
         self._owner=None
         self.cas.bind_mutation_guard(self._writing)
         self.db.set_authorizer(self._authorize_sql)
@@ -124,17 +137,22 @@ class TrustedPacks:
             for resource in sorted(resources,key=lambda p:os.path.normcase(str(p))):
                 stack.enter_context(operation_lock(resource))
             self._owner=threading.get_ident()
+            self._media_checks=0
+            self._media_bytes=0
+            self._media_deadline=time.monotonic()+GLB_MAX_SECONDS
+            self._media_validated=set()
             self.db.set_authorizer(self._authorize_sql) # invalidate prepared authorizations on boundary
             try: yield
             finally:
                 self._owner=None
+                self._media_validated.clear()
                 self.db.set_authorizer(self._authorize_sql)
 
     def put_asset(self, source, digest, size):
         with self._operation():
             return self.cas.put(source,digest,size)
 
-    def _verified(self, raw, metadata):
+    def _verified(self, raw, metadata, *, artifact=None):
         require(not self.db.in_transaction, 'outer transaction not allowed')
         pending = list(manifest(raw,self.platform)['dependencies'])
         found = {digest(raw):raw}; size=len(raw)
@@ -146,11 +164,15 @@ class TrustedPacks:
             require(row is not None and digest(row[0])==h,'missing or corrupt dependency')
             dep=manifest(row[0],self.platform);size+=len(row[0]);require(size<=BUDGET,'manifest closure size')
             found[h]=row[0];pending.extend(dep['dependencies'])
-        verified=self.trust.authorize(metadata,list(found.values()))
+        if artifact is None:
+            verified=self.trust.authorize(metadata,list(found.values()))
+        else:
+            verified=self.trust.authorize(metadata,list(found.values()),artifact=artifact)
         require(verified==frozenset(found),'incomplete closure authorization')
         # Existing lifecycle rechecks dependency conflicts and hashes, CAS, SQL and activation.
         # The snapshot authorization is scoped to this call; never persisted as a bypass.
-        return Packs(self.db,self.cas,self.platform,lambda b:digest(b) in verified)
+        return Packs(self.db,self.cas,self.platform,lambda b:digest(b) in verified,
+                     verify_asset=self._validate_media)
 
     def _before_commit(self,fail):
         fail()
@@ -159,9 +181,112 @@ class TrustedPacks:
             try:fresh()
             except Exception as e:raise StorageError('authorization expired before commit') from e
 
+    def _validate_media(self, descriptor, path):
+        # The signed media type is a claim, not proof of actual bytes.
+        # Reject GLB magic mislabeled as another media type. Other media
+        # formats remain outside this laboratory validation.
+        with path.open('rb') as asset:
+            magic=asset.read(4)
+            declared=descriptor['media_type']=='model/gltf-binary'
+            require(declared or magic!=b'glTF','mislabeled GLB')
+            if not declared:
+                return
+            require(callable(self.glb_validator),'GLB reference validator unavailable')
+            require(time.monotonic()<=self._media_deadline,'GLB operation deadline')
+            glb_preflight(asset)
+            asset.seek(0)
+            raw=asset.read(descriptor['size']+1)
+            require(len(raw)==descriptor['size'] and digest(raw)==descriptor['sha256'],'GLB bytes changed')
+            # Reuse only within this guarded operation, after exact-byte verification.
+            # Count repeated reads against the budget even when reference parsing is reused.
+            self._media_checks+=1
+            self._media_bytes+=len(raw)
+            require(self._media_checks<=GLB_MAX_CHECKS and self._media_bytes<=GLB_MAX_BYTES,'GLB operation budget')
+            if descriptor['sha256'] in self._media_validated:
+                return
+            try:
+                accepted=self.glb_validator(raw)
+            except Exception as e:
+                raise StorageError('GLB reference unavailable or failed') from e
+            require(accepted is True,'GLB reference rejected')
+            require(time.monotonic()<=self._media_deadline,'GLB operation deadline')
+            self._media_validated.add(descriptor['sha256'])
+
     def stage(self, raw, metadata, now, fail=lambda:None):
         with self._operation():
             return self._verified(raw,metadata).stage(raw,now,fail=lambda:self._before_commit(fail))
+
+    def import_archive(self, source, raw, metadata, now, limits=Limits(), fail=lambda:None, *, archive_format=PackFormat.ZIP32):
+        """Legacy lab ingestion without physical variant authorization."""
+        return self._import_archive(source,raw,metadata,now,limits,fail,archive_format,None)
+
+    def import_bound_archive(self, source, raw, metadata, now, identity, limits=Limits(),
+                             fail=lambda:None, *, archive_format=PackFormat.ZIP32):
+        """Strict candidate: no missing identity, legacy fallback or unsigned digest."""
+        require(type(identity) is ArchiveIdentity,'physical archive identity required')
+        return self._import_archive(source,raw,metadata,now,limits,fail,archive_format,identity)
+
+    def import_tholos_lab(self, source, raw, metadata, now, identity, bridge,
+                          limits=Limits(), fail=lambda:None):
+        """Explicit laboratory path; does not enable Tholos in the ordinary port."""
+        require(type(identity) is ArchiveIdentity, 'physical archive identity required')
+        require(type(bridge) is TholosLabBridge, 'explicit lab bridge required')
+        return self._import_archive(source,raw,metadata,now,limits,fail,
+                                    PackFormat.THOLOS_V1,identity,bridge=bridge)
+
+    def _import_archive(self, source, raw, metadata, now, limits, fail, archive_format, identity, *, bridge=None):
+        with self._operation():
+            # Refuse unqualified formats before trust-state changes or source reads.
+            require(type(archive_format) is PackFormat, 'explicit pack format required')
+            require(archive_format in supported_formats() or
+                    (archive_format is PackFormat.THOLOS_V1 and
+                     type(bridge) is TholosLabBridge and type(identity) is ArchiveIdentity),
+                    'pack format not qualified')
+            limits.validate()
+            # Authenticate the exact manifest closure before reading/decompressing
+            # the untrusted transport. TUF state may advance even if the archive
+            # is subsequently rejected; this is intentional anti-rollback behavior.
+            artifact=None
+            if identity is not None:
+                identity.validate(limits)
+                # The caller's candidate identity becomes usable only if the
+                # same TUF snapshot authorizes this exact variant and closure.
+                manifest(raw,self.platform)
+                artifact=dict(manifest=digest(raw),format=archive_format.value,
+                              sha256=identity.sha256,size=identity.size)
+            packs = self._verified(raw, metadata, artifact=artifact)
+            if bridge is None:
+                staging = stage_pack(source, raw, self.platform, self.cas.staging, limits,
+                                     archive_format=archive_format, expected_archive=identity)
+            else:
+                staging = stage_tholos_candidate(source, raw, self.platform, self.cas.staging, limits,
+                                                 expected_archive=identity, bridge=bridge)
+            with staging as staged:
+                parsed = manifest(raw, self.platform)
+                # Resolve authorized dependency closure and verify dependency assets
+                # before publishing any candidate objects.
+                for _, dep in packs.closure(parsed).values():
+                    packs.verify_files(dep)
+                # Validate every staged descriptor before any CAS publication.
+                # Packs also revalidates CAS bytes on stage/activation and closure.
+                for descriptor in parsed['assets']:
+                    self._validate_media(descriptor,staged[descriptor['sha256']])
+                sizes = {asset['sha256']: asset['size'] for asset in parsed['assets']}
+                for asset_digest, path in sorted(staged.items()):
+                    self._before_commit(lambda: None)
+                    with path.open('rb') as asset:
+                        self.cas.put(asset, asset_digest, sizes[asset_digest])
+                # CAS files have already been checked; SQL only records verified state.
+                return packs.stage(raw, now, fail=lambda: self._before_commit(fail))
+
+    def inspect_archive_residue(self, name):
+        with self._operation():
+            return archive_quarantine.inspect(self.cas.staging,name)
+
+    def quarantine_archive_residue(self, name, expected, incident):
+        # Authorized maintenance only, after existing lock recovery and quiescence.
+        with self._operation():
+            return archive_quarantine.quarantine(self.cas.staging,name,expected,incident)
 
     def activate(self, release_id, metadata, now, fail=lambda:None):
         with self._operation():

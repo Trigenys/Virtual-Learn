@@ -92,7 +92,7 @@
     {
       "id": "debian-openssl",
       "name": "openssl",
-      "version": "3.5.9-1~deb13u1",
+      "version": "3.5.10-1~deb13u1",
       "kind": "os-package",
       "osv": {
         "ecosystem": "Debian:13",
@@ -198,6 +198,15 @@
       "source": ".github/workflows/project-automation.yml"
     },
     {
+      "id": "impact-analysis-workflow",
+      "name": "EagleFox31/appfactory-project-automation",
+      "version": "db234f62338dc44a520e214b5e713573c012895a",
+      "kind": "action",
+      "pin": "db234f62338dc44a520e214b5e713573c012895a",
+      "noAdvisorySource": "internal reusable workflow (reusable-impact-analysis.yml), pinned by reviewed SHA; covered by its own repository review, not by public advisory databases",
+      "source": ".github/workflows/dt01-sql-regression.yml"
+    },
+    {
       "id": "project-reconciliation-merge",
       "name": "EagleFox31/appfactory-project-automation",
       "version": "e8a83cbfd30d8477d210b6cdcb92c46e168fd6d9",
@@ -205,6 +214,23 @@
       "pin": "e8a83cbfd30d8477d210b6cdcb92c46e168fd6d9",
       "noAdvisorySource": "internal reusable workflow, pinned by reviewed SHA; covered by its own repository review, not by public advisory databases",
       "source": ".github/workflows/project-automation.yml"
+    },
+    {
+      "id": "project-roadmap-refresh",
+      "name": "EagleFox31/appfactory-project-automation",
+      "version": "179d0bc174349e5fb8a95a0c2b92257e2930db0a",
+      "kind": "action",
+      "pin": "179d0bc174349e5fb8a95a0c2b92257e2930db0a",
+      "noAdvisorySource": "internal reusable workflow, pinned by reviewed SHA; covered by its own repository review, not by public advisory databases",
+      "source": ".github/workflows/roadmap-refresh.yml"
+    },
+    {
+      "id": "gltf-validator-lab",
+      "name": "gltf-validator",
+      "version": "2.0.0-dev.3.10",
+      "kind": "library",
+      "purl": "pkg:npm/gltf-validator@2.0.0-dev.3.10",
+      "source": "spikes/glb-reference/package-lock.json (CI-only Khronos reference validator; exact npm SRI and version checked)"
     }
   ]
 }

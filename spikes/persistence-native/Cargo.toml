@@ -1,0 +1,18 @@
+[package]
+name = "vl-persistence-probe"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.96"
+publish = false
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+rusqlite = { version = "=0.43.0", default-features = false, features = ["bundled"] }
+libsqlite3-sys = { version = "=0.40.0", features = ["bundled"] }
+
+[profile.release]
+panic = "unwind"
+lto = true
+strip = "symbols"

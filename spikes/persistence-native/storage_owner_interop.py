@@ -107,8 +107,14 @@ elif phase=="positive":
     record=journal_api.observe(installation,policy=POLICY)
     assert record["delete_authorized"] is False and record["quota_release_authorized"] is False
     saved=backup.create_backup(installation,dest,require_distinct_volume=False)
-    assert backup.verify_backup(dest)["database"]==saved["database"]
-    assert saved["assets"]==[[digest,len(data)]]
+    checked=backup.verify_backup(dest)
+    # create_backup returns Python tuples; verify_backup decodes persisted JSON arrays.
+    assert saved["assets"]==[(digest,len(data))]
+    assert checked["assets"]==[[digest,len(data)]]
+    assert saved["manifests"]==[(release.hex(),hashlib.sha256(raw).hexdigest())]
+    assert checked["manifests"]==[[release.hex(),hashlib.sha256(raw).hexdigest()]]
+    assert checked==json.loads(json.dumps(saved))
+    assert checked["database"]==saved["database"]
     result=retention.inspect_offline(installation)
     assert result["profile"]==letter and result["delete_authorized"] is False and result["export_authorized"] is False
     bridge.recover_cache_offline(installation,policy=POLICY)

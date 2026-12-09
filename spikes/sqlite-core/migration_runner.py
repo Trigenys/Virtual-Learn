@@ -17,8 +17,10 @@ Contract:
 - no downgrade, no unknown version, no checksum drift: fail closed;
 - journal mode (rollback journal or WAL) is chosen at clean install and then
   preserved: the runner never switches it on an existing database;
+- migration connections explicitly require WAL/FULL or DELETE/EXTRA before BEGIN;
 - backups are written under a partial name, verified, optionally encrypted to
   an OpenPGP public key (no secret key allowed in that keyring), then renamed;
+  publication uses file sync and platform-specific no-overwrite metadata publication;
   rotation keeps the newest N and only ever deletes files named by this runner.
 """
 from dataclasses import dataclass
@@ -35,6 +37,7 @@ import sqlite3
 import sys
 
 import profile_schema as ps
+import migration_durability as durability
 
 PROFILES = ('A', 'S', 'T')
 JOURNAL_MODES = ('delete', 'wal')
@@ -182,6 +185,12 @@ def _connect(path, readonly=False):
     if db.execute('PRAGMA foreign_keys').fetchone() != (1,) or db.execute('PRAGMA recursive_triggers').fetchone() != (1,):
         db.close()
         raise RuntimeError('unsafe connection: foreign keys or recursive triggers unavailable')
+    if not readonly:
+        try:
+            durability.require_synchronous(db)
+        except BaseException:
+            db.close()
+            raise
     return db
 
 
@@ -249,7 +258,7 @@ def _fsync(path):
 
 def _backup(path, backup_dir, current, recipient=None, gnupg_home=None):
     backup_dir = Path(backup_dir)
-    backup_dir.mkdir(parents=True, exist_ok=True)
+    durability.prepare_directory(backup_dir)
     stem = Path(path).stem
     # Called under the runner's RESERVED lock: no other runner of this database is
     # writing a backup, so leftovers of a crashed run (*.partial) can be removed.
@@ -267,8 +276,11 @@ def _backup(path, backup_dir, current, recipient=None, gnupg_home=None):
         src = sqlite3.connect(path, timeout=0)
         out = sqlite3.connect(plain)
         try:
+            durability.require_synchronous(out)
             src.backup(out)
-            out.execute('PRAGMA journal_mode=DELETE')  # self-contained file, no -wal side file
+            if out.execute('PRAGMA journal_mode=DELETE').fetchone()[0] != 'delete':
+                raise MigrationError('backup is not self-contained DELETE')
+            durability.require_synchronous(out)
             if out.execute('PRAGMA integrity_check').fetchall() != [('ok',)] or out.execute('PRAGMA user_version').fetchone()[0] != current:
                 raise MigrationError(f'backup {dest} failed verification')
         finally:
@@ -278,8 +290,7 @@ def _backup(path, backup_dir, current, recipient=None, gnupg_home=None):
             _encrypt(plain, partial, recipient, gnupg_home)
         else:
             plain.replace(partial)
-        _fsync(partial)
-        partial.replace(dest)
+        durability.publish_backup(partial, dest, sync_file=_fsync)
     finally:
         partial.unlink(missing_ok=True)
         plain.unlink(missing_ok=True)
@@ -339,6 +350,7 @@ def migrate(path, profile, *, app_version, backup_dir=None, target=None, manifes
     db = _connect(path)
     try:
         _journal(db, journal_mode)
+        durability.require_synchronous(db)  # reapply after journal selection, before BEGIN
         _begin(db)
         try:
             _, current = inspect(db, profile, manifest)

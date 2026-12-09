@@ -1,7 +1,9 @@
 //! Test-only integration of local command identity with real DB06 group schema.
 //! The disposable fixture extension is not a migration or public API.
 use super::*;
-use crate::admission::{Evidence,Factory,Installation,Journal};
+use crate::admission::{Evidence,Factory,Installation,Journal,Role};
+use crate::recovery_tests::{backup,check};
+use crate::runtime::Owner;
 use rusqlite::{Connection,OpenFlags,Transaction};
 use std::path::PathBuf;
 const WAIT:Duration=Duration::from_secs(12);
@@ -96,6 +98,90 @@ fn observed(store:&SqliteSessionStore<'_>,c:Command)->Result<ResultState,StoreEr
     store.check(c.intent.key.session)?;
     store.runtime.read(|db|lookup(db,c)).map_err(runtime_error)
 }
+// Known receipts must survive from outside the restored snapshot. The test
+// harness retains them in memory; no production external witness is claimed.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+enum Continuity{KnownReceiptPresent,HistoryDiverged}
+fn compare_known_receipt(known:ResultState,observed:ResultState)->Continuity{
+    if matches!(known,ResultState::Applied(_)|ResultState::Conflict)&&known==observed{
+        Continuity::KnownReceiptPresent
+    }else{
+        Continuity::HistoryDiverged
+    }
+}
+fn restore_campaign(factory:&Factory,profile:Profile,journal:Journal,earlier:Command,competing:Command){
+    let snapshot=factory.installation.root.join("ledger-snapshot.sqlite");
+    assert!(!snapshot.exists());
+    let later=Command{intent:FreezeIntent{key:GroupKey{group:read_id(factory.installation.root.join("dc05-lost-receipt-group.bin")),..earlier.intent.key},at:30,..earlier.intent},id:id(0x58),..earlier};
+    let one=Version::new(1).unwrap();
+    let applied=ResultState::Applied(one);
+    let base_count=if profile==Profile::Student{0}else{2};
+    // Snapshot with exclusive ownership, identical admitted schema evidence.
+    {
+        let _owner=Owner::acquire(&factory.installation.root).unwrap();
+        let source=factory.open(Role::Writer).unwrap();
+        let dest=Connection::open(&snapshot).unwrap();
+        backup(&source,&dest).unwrap();
+        check(&dest);
+        assert_eq!(Evidence::read(&dest).unwrap(),factory.approved);
+        assert_eq!(lookup(&dest,later).unwrap(),ResultState::NotRecorded);
+        assert_eq!(lookup(&dest,earlier).unwrap(),if profile==Profile::Student{ResultState::NotRecorded}else{applied});
+        assert!(matches!(Runtime::new(factory.clone(),4,65536,WAIT,1,WAIT),Err(RuntimeError::Busy)));
+    }
+    let mut rt=Runtime::new(factory.clone(),4,65536,WAIT,1,WAIT).unwrap();
+    let known_later={
+        let store=SqliteSessionStore::new(&rt,profile).unwrap();
+        assert_eq!(observed(&store,later),Ok(ResultState::NotRecorded));
+        if profile==Profile::Student{
+            assert!(matches!(submit(&store,later,false),Err(StoreError::UnsupportedOperation)));
+            None
+        }else{
+            // Acknowledged command after the snapshot; witness stays outside it.
+            assert_eq!(submit(&store,later,false).unwrap().wait(WAIT),
+                Observation::Finished(Outcome::Committed(applied)));
+            assert_eq!(observed(&store,later),Ok(applied));
+            assert_eq!(store.reconcile_freeze(later.intent),Ok(FreezeEvidence::MatchingEffect));
+            Some(applied)
+        }
+    };
+    assert_eq!(count(&rt),base_count+i64::from(known_later.is_some()));
+    assert!(matches!(Owner::acquire(&factory.installation.root),Err(RuntimeError::Busy)));
+    assert!(rt.close(WAIT));
+    // Restore only the disposable candidate under exclusive maintenance.
+    {
+        let _owner=Owner::acquire(&factory.installation.root).unwrap();
+        let source=Connection::open_with_flags(&snapshot,OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+        check(&source);
+        assert_eq!(Evidence::read(&source).unwrap(),factory.approved);
+        let destination=Connection::open_with_flags(factory.installation.path().unwrap(),OpenFlags::SQLITE_OPEN_READ_WRITE).unwrap();
+        destination.pragma_update(None,"synchronous",journal.synchronous()).unwrap();
+        backup(&source,&destination).unwrap();
+        check(&destination);
+        assert_eq!(Evidence::read(&destination).unwrap(),factory.approved);
+        assert_eq!(destination.pragma_query_value(None,"journal_mode",|r|r.get::<_,String>(0)).unwrap(),match journal{Journal::Wal=>"wal",Journal::Delete=>"delete"});
+        assert!(matches!(Runtime::new(factory.clone(),4,65536,WAIT,1,WAIT),Err(RuntimeError::Busy)));
+    }
+    let mut rt=Runtime::new(factory.clone(),4,65536,WAIT,1,WAIT).unwrap();
+    {
+        let store=SqliteSessionStore::new(&rt,profile).unwrap();
+        assert_eq!(count(&rt),base_count);
+        assert_eq!(observed(&store,later),Ok(ResultState::NotRecorded));
+        assert_eq!(store.reconcile_freeze(later.intent),Ok(FreezeEvidence::NotObserved));
+        if let Some(known)=known_later{
+            assert_eq!(compare_known_receipt(known,observed(&store,later).unwrap()),Continuity::HistoryDiverged);
+            assert_eq!(compare_known_receipt(applied,observed(&store,earlier).unwrap()),Continuity::KnownReceiptPresent);
+            assert_eq!(compare_known_receipt(ResultState::Conflict,observed(&store,competing).unwrap()),Continuity::KnownReceiptPresent);
+            assert_eq!(store.reconcile_freeze(earlier.intent),Ok(FreezeEvidence::MatchingEffect));
+        }else{
+            assert_eq!(observed(&store,earlier),Ok(ResultState::NotRecorded));
+            assert_eq!(observed(&store,competing),Ok(ResultState::NotRecorded));
+            assert_eq!(store.reconcile_freeze(earlier.intent),Ok(FreezeEvidence::NotObserved));
+        }
+        // No resubmission is performed: absence after restore is not a failure
+        // proof. A production recovery fence requires an independent witness.
+    }
+    assert!(rt.close(WAIT));
+}
 fn count(rt:&Runtime)->i64{rt.read(|db|db.query_row("SELECT count(*) FROM poc_local_commands",[],|r|r.get(0))).unwrap()}
 fn exercise(profile:Profile,journal:Journal,letter:u8,name:&str){
     let root=PathBuf::from(std::env::var_os("VL_DC05_LEDGER_FIXTURES").expect("independent fixtures"))
@@ -182,6 +268,7 @@ fn exercise(profile:Profile,journal:Journal,letter:u8,name:&str){
         assert_eq!(store.reconcile_freeze(c.intent),Ok(if profile==Profile::Student{FreezeEvidence::NotObserved}else{FreezeEvidence::MatchingEffect}));
     }
     assert!(reopened.close(WAIT));
+    restore_campaign(&factory,profile,journal,c,competing);
     let _owner=crate::runtime::Owner::acquire(&factory.installation.root).unwrap();
     let db=Connection::open_with_flags(factory.installation.path().unwrap(),OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
     assert_eq!(db.query_row("PRAGMA integrity_check",[],|r|r.get::<_,String>(0)).unwrap(),"ok");

@@ -41,7 +41,7 @@ pub(crate) struct SessionKey { pub session:Id, pub scope:Scope }
 pub(crate) struct SessionVersion { pub key:SessionKey, pub version:Version }
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub(crate) enum StoreError { WrongProfile, VersionExhausted, Busy, Closed, Deadline, Unavailable }
+pub(crate) enum StoreError { WrongProfile, UnsupportedOperation, InvalidTime, VersionExhausted, Busy, Closed, Deadline, Unavailable }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub(crate) enum WriteState {
     Pending,
@@ -60,6 +60,20 @@ pub(crate) trait SessionStore {
     fn read_version(&self,key:SessionKey)->Result<Option<SessionVersion>,StoreError>;
     // Technical CAS pilot, not a business transition or externally exposed command.
     fn advance_version(&self,key:SessionKey,expected:Version)->Result<Self::Receipt,StoreError>;
+}
+
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub(crate) struct GroupKey { pub session:SessionKey, pub group:Id }
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub(crate) struct GroupSnapshot {
+    pub key:GroupKey, pub membership_version:Version, pub member_count:u64, pub frozen_at:Option<i64>,
+}
+// Narrow domain port; no participant identities, raw SQL or general update method.
+// Caller authorization remains mandatory; student writes are excluded in this slice.
+pub(crate) trait GroupStore {
+    type Receipt:VersionReceipt;
+    fn read_group(&self,key:GroupKey)->Result<Option<GroupSnapshot>,StoreError>;
+    fn freeze_group(&self,key:GroupKey,expected:Version,at:i64)->Result<Self::Receipt,StoreError>;
 }
 
 #[cfg(test)]

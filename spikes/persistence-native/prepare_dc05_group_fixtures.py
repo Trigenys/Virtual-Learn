@@ -15,7 +15,8 @@ for profile in ("A", "S", "T"):
         assert case.is_dir() and (case / "candidate.sqlite").is_file()
         group_marker = case / "dc05-group.bin"
         invalid_marker = case / "dc05-invalid-group.bin"
-        assert not group_marker.exists() and not invalid_marker.exists()
+        lost_marker = case / "dc05-lost-receipt-group.bin"
+        assert not group_marker.exists() and not invalid_marker.exists() and not lost_marker.exists()
         with closing(sqlite3.connect(case / "candidate.sqlite")) as db:
             db.execute("PRAGMA foreign_keys=ON")
             db.execute("PRAGMA recursive_triggers=ON")
@@ -48,6 +49,16 @@ for profile in ("A", "S", "T"):
             else:
                 helpers.member(db, group)
                 helpers.member(db, group, 1)
+            # Separate group for the discarded-receipt case; reuse the existing
+            # eligible membership fixture, with fresh row IDs (unique per group).
+            lost = uid()
+            helpers.put(db, "session_groups", group_id=lost, session_id=session, label="lost receipt synthetic")
+            if profile == "T":
+                helpers.member(db, lost, student_id=student, enrollment_id=enrollment)
+                helpers.member(db, lost, 1, student_id=student2, enrollment_id=enrollment2)
+            else:
+                helpers.member(db, lost)
+                helpers.member(db, lost, 1)
             invalid = uid()
             helpers.put(db, "session_groups", group_id=invalid, session_id=session, label="empty synthetic")
             db.commit()
@@ -58,4 +69,6 @@ for profile in ("A", "S", "T"):
             stream.write(group)
         with invalid_marker.open("xb") as stream:
             stream.write(invalid)
+        with lost_marker.open("xb") as stream:
+            stream.write(lost)
         print(f"DC05 group fixture {profile}/{journal}: PASS")

@@ -2,6 +2,7 @@
 Run with exact DB-06 checkout first on PYTHONPATH; never point at an installation.
 """
 import os
+import sys
 import csv
 import subprocess
 from pathlib import Path
@@ -9,6 +10,8 @@ import sqlite3
 from contextlib import closing
 import migration_runner as runner
 
+assert sys.argv[1:] in ([],["--defer-upgrade"])
+defer_upgrade = sys.argv[1:] == ["--defer-upgrade"]
 root=Path(os.environ["VL_DB06_FIXTURES"])
 assert root.is_absolute() and not root.exists()
 root.mkdir(mode=0o700)
@@ -36,6 +39,10 @@ for profile in ("A","S","T"):
         with closing(sqlite3.connect(candidate,autocommit=True)) as db:
             db.execute("INSERT INTO policy_versions VALUES (?,?,?,?,?,?,?)",
                        (b"p"*16,1,"fixture",b"s"*16,"{}",b"d"*32,1))
+        if defer_upgrade:
+            runner.migrate(case/"reference-v1.sqlite",profile,app_version="native-fixture",target=1,journal_mode=journal)
+            print(f"DB-06 maintenance fixture {profile}/{journal} v1 + independent v9: PASS")
+            continue
         result=runner.migrate(candidate,profile,app_version="native-fixture",backup_dir=case/"backups")
         assert result["to"]==runner.steps(profile)[-1].version==9
         assert Path(result["backup"]).is_file()

@@ -8,6 +8,7 @@ on:
       - 'spikes/persistence-native/src/persistence_port.rs'
       - 'spikes/persistence-native/src/recovery_tests.rs'
       - 'spikes/persistence-native/src/command_ledger_poc.rs'
+      - 'spikes/persistence-native/src/command_ledger_db06.rs'
       - 'spikes/persistence-native/src/persistence_sqlite.rs'
       - 'spikes/persistence-native/prepare_dc05_group_fixtures.py'
       - 'spikes/persistence-native/prepare_dc04_school_fixtures.py'
@@ -81,4 +82,21 @@ jobs:
         if: github.base_ref == 'feat/dc-04-native-transactions'
         run: |
           cargo +1.96.1 test --release --locked --lib persistence_sqlite::tests::dc05_real -- --ignored --test-threads=1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Independent extended DB06 ledger fixtures (DC05 only)
+        if: github.base_ref == 'feat/dc-04-native-transactions'
+        run: |
+          $env:PYTHONPATH = Join-Path $env:GITHUB_WORKSPACE ".db06-reference/spikes/sqlite-core"
+          $env:VL_DB06_FIXTURES = Join-Path $env:RUNNER_TEMP "vl-dc05-ledger-db06"
+          python -B -P prepare_db06_fixtures.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B -P prepare_dc04_school_fixtures.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B -P prepare_dc05_group_fixtures.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "VL_DC05_LEDGER_FIXTURES=$env:VL_DB06_FIXTURES" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: DC05 ledger real A/S/T WAL and DELETE
+        if: github.base_ref == 'feat/dc-04-native-transactions'
+        run: |
+          cargo +1.96.1 test --release --locked --lib persistence_sqlite::command_ledger_db06::dc05_ledger_real -- --ignored --test-threads=1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

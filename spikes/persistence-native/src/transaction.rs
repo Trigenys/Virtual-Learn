@@ -1,6 +1,6 @@
 //! DC-04 candidate: transaction boundary over the existing DC-03 writer.
 //! Trusted internal callbacks only; no engine ABI, scheduler or SQL exposure.
-use crate::{runtime::{Runtime, RuntimeError}, scheduler::{Ticket, WriteError}};
+use crate::{runtime::{Runtime, RuntimeError}, scheduler::{Ticket, WriteError, CancelRequest}};
 use rusqlite::{Connection, Error, ErrorCode, Transaction, TransactionBehavior};
 use std::time::Duration;
 
@@ -40,12 +40,13 @@ pub(crate) enum Observation<T> {
 
 pub(crate) struct TransactionTicket<T>(Ticket<Outcome<T>>);
 impl<T> TransactionTicket<T> {
+    pub(crate) fn cancel_pending(&self)->CancelRequest { self.0.cancel_pending() }
     /// Pending is not cancellation; a completed result is consumed once.
     pub(crate) fn wait(&self,timeout:Duration)->Observation<T> {
         match self.0.wait(timeout) {
             Ok(outcome)=>Observation::Finished(outcome),
             Err(WriteError::WaitTimeout)=>Observation::Pending,
-            Err(e @ (WriteError::Expired|WriteError::Admission|WriteError::DiskPressure|WriteError::SpaceUnavailable))=>Observation::NotStarted(e),
+            Err(e @ (WriteError::Cancelled|WriteError::Expired|WriteError::Admission|WriteError::DiskPressure|WriteError::SpaceUnavailable))=>Observation::NotStarted(e),
             // SQL can originate at open or at close, including after commit.
             // Panic, disconnect and unfinished cleanup do not prove rollback.
             Err(e)=>Observation::Unknown(e),
@@ -118,6 +119,33 @@ mod tests {
     use crate::{admission::{Journal, tests::Fixture}, runtime::tests::provision};
     use std::{sync::{mpsc, Arc, atomic::{AtomicUsize, Ordering}}, time::Duration};
     const WAIT: Duration = Duration::from_secs(12);
+
+    #[test] fn dc04_cancelled_before_transaction_never_calls_callback(){
+        let f=Fixture::new();let factory=f.factory(Journal::Delete);provision(&f);
+        let mut rt=Runtime::new(factory,2,4096,WAIT,1,WAIT).unwrap();
+        let (signal,started)=mpsc::channel();let (release,gate)=mpsc::channel();
+        let first=submit(&rt,1,move|tx|{
+            signal.send(()).unwrap();gate.recv().unwrap();
+            tx.execute("INSERT INTO items VALUES(1,X'01')",[])?;
+            Ok(Decision::Commit(()))
+        }).unwrap();
+        started.recv_timeout(WAIT).unwrap();
+        let calls=Arc::new(AtomicUsize::new(0));let invoked=Arc::clone(&calls);
+        let queued=submit(&rt,1,move|tx|{
+            invoked.fetch_add(1,Ordering::SeqCst);
+            tx.execute("INSERT INTO items VALUES(2,X'02')",[])?;
+            Ok(Decision::Commit(()))
+        }).unwrap();
+        assert_eq!(queued.wait(Duration::ZERO),Observation::Pending);
+        assert_eq!(queued.cancel_pending(),CancelRequest::Accepted);
+        assert_eq!(first.cancel_pending(),CancelRequest::TooLate);
+        release.send(()).unwrap();
+        assert_eq!(first.wait(WAIT),Observation::Finished(Outcome::Committed(())));
+        assert_eq!(queued.wait(WAIT),Observation::NotStarted(WriteError::Cancelled));
+        assert_eq!(calls.load(Ordering::SeqCst),0);
+        assert_eq!(rt.read(|db|db.query_row("SELECT count(*) FROM items",[],|r|r.get::<_,i64>(0))).unwrap(),1);
+        assert!(rt.close(WAIT));
+    }
 
     fn exercise(journal: Journal) {
         let f = Fixture::new();

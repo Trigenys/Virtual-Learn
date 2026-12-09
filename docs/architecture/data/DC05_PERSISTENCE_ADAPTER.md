@@ -29,3 +29,25 @@ CI [48256121022](https://github.com/Trigenys/Virtual-Learn/actions/runs/48256121
 Narrow GroupStore port uses GroupKey (session scope + group ID), GroupSnapshot (membership version, count, frozen_at only; no student identity), and freeze_group. On admitted A/T profiles the SQL atomically sets frozen_at and increments membership_version using a bound expected version, full session scope and group ownership, and an unfrozen predicate. A repeated/stale/out-of-scope command cannot overwrite the freeze. Existing classroom roster/size and immutable group triggers are retained. The candidate excludes S writes for this operation (not a ratified product authorization matrix), and rejects negative timestamps and version overflow. Trusted scope construction and authorization remain caller prerequisites. No schema migration, identity exposure, or new ABI.
 
 The same six DB06 profile/journal cases now verify scoped group reads, school/class/year/teacher mismatches, missing session/group, a student write refusal, teacher rollback for an empty group, A/T competing freeze commands, repeated receipt observation, re-freeze refusal, and persisted membership version and time after runtime close. Fixture setup reuses original roster/member helpers. These are additional assertions in existing cases, not extra independent test cases. Qualification of the new revision is pending; no claim of completion.
+
+## Increment 2 exact evidence
+
+CI [48257146986](https://github.com/Trigenys/Virtual-Learn/actions/runs/48257146986), 39369a93: 56 Linux + 59 Windows = 115 executed tests PASS, with GroupStore assertions in the 12 real adapter cases. APL DC05-002: 188.173 s / 600 s, −68.64%. SR03 remains failing.
+
+## Increment 3 — durable effect reconciliation (candidate)
+
+FreezeIntent carries the scoped group key, expected membership version and requested timestamp. The caller must retain this intent before submission; it is not itself a unique command ID. GroupStore.reconcile_freeze is a read-only observation via the existing port and query, with no second writer, retry or change to the database. It returns:
+- NotVisible: absent or out of scope (same result).
+- NotObserved: observed unfrozen group with original version; does not exclude pending work.
+- MatchingEffect: persisted frozen_at and version match the requested effect; cannot prove which command caused it.
+- DifferentState: observed state differs; do not overwrite or automatically replay.
+
+Invalid timestamps, version overflow, mismatched returned key and read failures remain errors rather than evidence. Caller authorization remains mandatory. This observes the current durable state after a new Runtime acquires ownership; it does not claim physical crash durability or exactly-once command execution.
+
+New assertions: dropped first receipt, second identical intent receives Conflict, both intents have indistinguishable desired effect; runtime close/reopen, read-only reconciliation, different timestamp and out-of-scope cases. Independent classifier unit test. The additional group fixture uses existing DB06 roster/member helpers. Exact-head CI pending.
+
+## Durable command identity — architecture decision required
+
+Existing exchange schema has outbox_messages, delivery_receipts, inbox_messages and acceptance_receipts with immutable exchange-specific identities, payload digest and authenticated receipts. Do not repurpose these tables for local group mutations: their scope and semantics are distinct. Reuse their invariant patterns, not their rows.
+
+Proposed future local-command ledger (not a ratified migration): stable caller-generated nonzero command ID, trusted installation/subject/scope binding, canonical operation and payload digest, typed terminal result (including resulting version), immutable result recorded atomically with the effect through DC04, explicit same-ID/different-payload conflict. Query by authenticated scope and command ID; absence is not proof of failure while work may be queued. Store retention horizon and recovery/backup behavior must be ratified before any expiry; no blind retry after an uncertain observation. Require proof for crash before commit, crash after commit before response, duplicates, concurrent writers, different payload, unauthorized scope and restore/retention. No schema or migration modified in this increment. Full command attribution, durable intent retention and engine integration remain open.

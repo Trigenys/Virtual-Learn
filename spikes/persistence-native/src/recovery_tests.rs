@@ -8,11 +8,11 @@ use std::{fs,path::{Path,PathBuf},process::{Child,Command,Stdio},time::{Duration
 const WAIT:Duration=Duration::from_secs(12);
 fn runtime(factory:Factory)->Runtime{Runtime::new(factory,3,1024*1024,WAIT,1,WAIT).unwrap()}
 fn read_count(rt:&Runtime)->i64 {rt.read(|db|db.query_row("SELECT count(*) FROM items",[],|r|r.get(0))).unwrap()}
-fn check(db:&Connection) {
+pub(crate) fn check(db:&Connection) {
     assert_eq!(db.query_row("PRAGMA integrity_check",[],|r|r.get::<_,String>(0)).unwrap(),"ok");
     assert!(db.prepare("PRAGMA foreign_key_check").unwrap().query([]).unwrap().next().unwrap().is_none());
 }
-fn backup(source:&Connection,destination:&Connection)->Result<(),i32>{
+pub(crate) fn backup(source:&Connection,destination:&Connection)->Result<(),i32>{
     // SAFETY: two distinct locally owned connections, no concurrent accesses.
     // The destination is exclusively borrowed by this operation. Finish exactly once.
     unsafe{

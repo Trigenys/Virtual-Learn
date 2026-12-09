@@ -84,3 +84,60 @@ fn exercise(letter:u8,journal:Journal,name:&str){
 #[test] #[ignore="requires independent real maintenance fixtures"] fn dc03_maintenance_real_s_delete(){exercise(b'S',Journal::Delete,"delete")}
 #[test] #[ignore="requires independent real maintenance fixtures"] fn dc03_maintenance_real_t_wal(){exercise(b'T',Journal::Wal,"wal")}
 #[test] #[ignore="requires independent real maintenance fixtures"] fn dc03_maintenance_real_t_delete(){exercise(b'T',Journal::Delete,"delete")}
+
+fn storage_python(phase:&str,letter:u8,name:&str)->ChildGuard{
+    let mut command=Command::new("python");
+    command.args(["-B","-P","storage_owner_interop.py",phase,&char::from(letter).to_string(),name]);
+    ChildGuard(command.spawn().unwrap())
+}
+fn storage_exercise(letter:u8,journal:Journal,name:&str){
+    let root=PathBuf::from(std::env::var_os("VL_STORAGE_FIXTURES").expect("explicit disposable Storage fixtures"))
+        .join(format!("{}-{name}",char::from(letter)));
+    let approved=factory(&root,letter,journal,9);
+    finish(&mut storage_python("prepare",letter,name));
+    let mut rt=start(&approved).unwrap();
+    let state=|runtime:&Runtime|runtime.read(|db|{
+        let policies=db.query_row("SELECT count(*) FROM policy_versions",[],|r|r.get::<_,i64>(0))?;
+        let packs=db.query_row("SELECT count(*) FROM installed_packs",[],|r|r.get::<_,i64>(0))?;
+        let assets=db.query_row("SELECT count(*) FROM asset_objects",[],|r|r.get::<_,i64>(0))?;
+        Ok((policies,packs,assets))
+    }).unwrap();
+    assert_eq!(state(&rt),(1,0,0));
+    finish(&mut storage_python("deny",letter,name));
+    assert_eq!(state(&rt),(1,0,0));
+    let (signal,started)=mpsc::channel();let (release,gate)=mpsc::channel();
+    let blocker=rt.submit(1,move|_|{signal.send(()).unwrap();gate.recv_timeout(Duration::from_secs(30)).unwrap();Ok(())}).unwrap();
+    started.recv_timeout(WAIT).unwrap();
+    assert!(!rt.close(Duration::ZERO));
+    finish(&mut storage_python("deny",letter,name));
+    release.send(()).unwrap();assert_eq!(blocker.wait(WAIT),Ok(()));
+    assert!(rt.close(WAIT));
+    let mut child=storage_python("positive",letter,name);
+    let began=Instant::now();
+    while fs::read(root.join("storage.ready")).ok().as_deref()!=Some(b"1"){
+        assert!(child.0.try_wait().unwrap().is_none(),"Storage child exited before ready");
+        assert!(began.elapsed()<WAIT,"Storage ready timeout");
+        thread::sleep(Duration::from_millis(10));
+    }
+    assert!(matches!(Owner::acquire(&root),Err(RuntimeError::Busy)));
+    assert!(matches!(start(&approved),Err(RuntimeError::Busy)));
+    fs::write(root.join("storage.release"),b"1").unwrap();
+    finish(&mut child);
+    let mut rt=start(&approved).unwrap();
+    assert_eq!(state(&rt),(2,1,1));
+    assert_eq!(rt.read(|db|db.query_row("SELECT state FROM installed_packs",[],|r|r.get::<_,String>(0))),Ok("active".into()));
+    assert!(rt.close(WAIT));
+    {
+        let _owner=Owner::acquire(&root).unwrap();
+        let db=Connection::open_with_flags(approved.installation.path().unwrap(),OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+        check(&db);
+        assert_eq!(Evidence::read(&db).unwrap(),approved.approved);
+    }
+    assert_eq!(fs::read(root.join(".virtual-learn-owner.lock")).unwrap(),b"0");
+}
+#[test] #[ignore="requires independent composed Storage fixtures"] fn dc03_storage_owner_a_wal(){storage_exercise(b'A',Journal::Wal,"wal")}
+#[test] #[ignore="requires independent composed Storage fixtures"] fn dc03_storage_owner_a_delete(){storage_exercise(b'A',Journal::Delete,"delete")}
+#[test] #[ignore="requires independent composed Storage fixtures"] fn dc03_storage_owner_s_wal(){storage_exercise(b'S',Journal::Wal,"wal")}
+#[test] #[ignore="requires independent composed Storage fixtures"] fn dc03_storage_owner_s_delete(){storage_exercise(b'S',Journal::Delete,"delete")}
+#[test] #[ignore="requires independent composed Storage fixtures"] fn dc03_storage_owner_t_wal(){storage_exercise(b'T',Journal::Wal,"wal")}
+#[test] #[ignore="requires independent composed Storage fixtures"] fn dc03_storage_owner_t_delete(){storage_exercise(b'T',Journal::Delete,"delete")}

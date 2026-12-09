@@ -68,12 +68,42 @@ pub(crate) struct GroupKey { pub session:SessionKey, pub group:Id }
 pub(crate) struct GroupSnapshot {
     pub key:GroupKey, pub membership_version:Version, pub member_count:u64, pub frozen_at:Option<i64>,
 }
+// A caller can persist this intent before submission. It is not a command ID.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub(crate) struct FreezeIntent { pub key:GroupKey, pub expected:Version, pub at:i64 }
+
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub(crate) enum FreezeEvidence {
+    NotVisible,     // absent or out of scope, deliberately indistinguishable
+    NotObserved,    // same pre-state, not proof that no accepted job is pending
+    MatchingEffect, // desired durable state observed, NOT proof of command identity
+    DifferentState, // competing or later state; never an automatic retry signal
+}
+fn classify_freeze(intent:FreezeIntent,snapshot:Option<GroupSnapshot>)->Result<FreezeEvidence,StoreError>{
+    if intent.at<0{return Err(StoreError::InvalidTime)}
+    let next=intent.expected.next().ok_or(StoreError::VersionExhausted)?;
+    let Some(snapshot)=snapshot else{return Ok(FreezeEvidence::NotVisible)};
+    if snapshot.key!=intent.key{return Err(StoreError::Unavailable)}
+    Ok(if snapshot.frozen_at==Some(intent.at) && snapshot.membership_version==next{
+        FreezeEvidence::MatchingEffect
+    }else if snapshot.frozen_at.is_none() && snapshot.membership_version==intent.expected{
+        FreezeEvidence::NotObserved
+    }else{
+        FreezeEvidence::DifferentState
+    })
+}
 // Narrow domain port; no participant identities, raw SQL or general update method.
 // Caller authorization remains mandatory; student writes are excluded in this slice.
 pub(crate) trait GroupStore {
     type Receipt:VersionReceipt;
     fn read_group(&self,key:GroupKey)->Result<Option<GroupSnapshot>,StoreError>;
     fn freeze_group(&self,key:GroupKey,expected:Version,at:i64)->Result<Self::Receipt,StoreError>;
+    // Pure observation; does not execute or requeue a write. Caller authorization applies.
+    fn reconcile_freeze(&self,intent:FreezeIntent)->Result<FreezeEvidence,StoreError>{
+        if intent.at<0{return Err(StoreError::InvalidTime)}
+        intent.expected.next().ok_or(StoreError::VersionExhausted)?;
+        classify_freeze(intent,self.read_group(intent.key)?)
+    }
 }
 
 #[cfg(test)]
@@ -109,5 +139,23 @@ mod tests{
         let key=SessionKey{session:Id::new([1;16]).unwrap(),scope:Scope::Autonomous};
         let version=Version::new(7).unwrap();
         assert_eq!(read_through_port(&Memory(version),key),Some(SessionVersion{key,version}));
+    }
+
+    #[test] fn dc05_reconciliation_distinguishes_state_not_identity(){
+        let key=GroupKey{session:SessionKey{session:Id::new([1;16]).unwrap(),scope:Scope::Autonomous},group:Id::new([2;16]).unwrap()};
+        let zero=Version::new(0).unwrap();
+        let one=Version::new(1).unwrap();
+        let intent=FreezeIntent{key,expected:zero,at:20};
+        let before=GroupSnapshot{key,membership_version:zero,member_count:2,frozen_at:None};
+        let after=GroupSnapshot{membership_version:one,frozen_at:Some(20),..before};
+        assert_eq!(classify_freeze(intent,None),Ok(FreezeEvidence::NotVisible));
+        assert_eq!(classify_freeze(intent,Some(before)),Ok(FreezeEvidence::NotObserved));
+        assert_eq!(classify_freeze(intent,Some(after)),Ok(FreezeEvidence::MatchingEffect));
+        assert_eq!(classify_freeze(FreezeIntent{at:21,..intent},Some(after)),Ok(FreezeEvidence::DifferentState));
+        assert_eq!(classify_freeze(intent,Some(GroupSnapshot{membership_version:one,..before})),Ok(FreezeEvidence::DifferentState));
+        assert_eq!(classify_freeze(intent,Some(GroupSnapshot{frozen_at:Some(20),..before})),Ok(FreezeEvidence::DifferentState));
+        assert_eq!(classify_freeze(intent,Some(GroupSnapshot{key:GroupKey{group:Id::new([3;16]).unwrap(),..key},..after})),Err(StoreError::Unavailable));
+        assert_eq!(classify_freeze(FreezeIntent{at:-1,..intent},None),Err(StoreError::InvalidTime));
+        assert_eq!(classify_freeze(FreezeIntent{expected:Version::new(i64::MAX).unwrap(),..intent},None),Err(StoreError::VersionExhausted));
     }
 }

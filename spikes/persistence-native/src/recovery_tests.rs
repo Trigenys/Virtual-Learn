@@ -63,7 +63,7 @@ fn guarded_restore_on_both_journals(){
         assert_eq!(fs::read(f.root.join(".virtual-learn-owner.lock")).unwrap(),b"0");
     }
 }
-struct ChildGuard(Child);
+pub(crate) struct ChildGuard(pub(crate) Child);
 impl Drop for ChildGuard{fn drop(&mut self){let _=self.0.kill();let _=self.0.wait();}}
 /// Test-only process recovery synchronization; caller supplies disposable fixture root.
 pub(crate) fn kill_after_marker(child:Child,root:&Path,marker:&str){

@@ -47,6 +47,7 @@ if phase=="prepare":
         LocalCAS(root/"cas")
         (root/"cache"/"derived-v1").mkdir(parents=True)
         (root/"trust").mkdir()
+        (root/"gc-audit").mkdir()  # required by the existing ST10 fixture contract
     dest.mkdir(mode=0o700)
     prepare_private_fixture(dest)
     (dest/MARKER).write_bytes(b"0")
@@ -66,6 +67,7 @@ elif phase=="deny":
     assert {p.name for p in dest.iterdir()}=={MARKER}
     assert not list((root/"cas"/"objects").iterdir())
     assert not list((root/"cache"/"derived-v1").iterdir())
+    assert not list((root/"gc-audit").iterdir())
 elif phase=="positive":
     data=b"storage-owner-interop"
     digest=hashlib.sha256(data).hexdigest()

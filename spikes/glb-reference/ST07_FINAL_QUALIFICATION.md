@@ -22,3 +22,7 @@ Signed GLB laboratory admission: preflight and reference adapter required for de
 ## Consolidated handoff after #90 (2026-12-03)
 
 PR #90 merged ad841a06f1157cc3293d542ed9e4accad34280e3, CI 47215959698 SUCCESS (6 jobs, 215 tests per OS and signed GLB budget/closure integration). Main CI 47216310602 pending at read time. Stop inventing additional laboratory work solely to advance status. Existing prerequisites: #18 approved E5, #31 instruments, #32 independent scientific cases, #33 reference assets/licences, #19 real machine/benchmark, #20 science/render contract, #21/#22 packaged comparable prototypes, #23 approved engine ADR, #52 trust/authority/writers, #44 final driver, and physical durability qualification. E5 draft, ADR-0001 proposed. No actual field evidence reviewed. #53 reopened to correct inconsistent closed issue with unchecked acceptance criterion; keep original criteria. ST-07 blocked, prior partial evidence retained. No ST-08, no new issue or change to POC ownership, no deployment.
+
+## Engine-independent transport increment
+
+User authorized candidate integration work within ST-07. See docs/architecture/data/CONTENT_FORMAT_PORT.md. Explicit format enum and ZIP delegation; Tholos recognized but disabled until upstream parser/codec/cache hardening, exact artifact authorization and dependency review. Upstream TholosVault PR #39 is pending CI. No production adoption or later milestone waiver; science, ABI and physical gates remain open. No new dependency in Virtual Learn.

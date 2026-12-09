@@ -34,7 +34,7 @@ class ContinuityTrustSession:
             from authority_transport import check_expirations
             check_expirations(self._authorized_bundle,self.time_window.latest())
 
-    def authorize(self,metadata,raws):
+    def authorize(self,metadata,raws,*,artifact=None):
         self._authorized_bundle=None
         require(type(metadata) is dict and len(metadata)<=64 and 1<=len(raws)<=257,'batch bounds')
         require(all(type(b) is bytes and 0<len(b)<=LIMIT for b in [*metadata.values(),*raws]) and sum(map(len,[*metadata.values(),*raws]))<=BUDGET,'batch size')
@@ -48,7 +48,9 @@ class ContinuityTrustSession:
                 check_expirations(bundle,self.time_window.latest())
             self._authorized_bundle=bundle
         def verify(active):
-            request=json.dumps({'active':{k:enc(v) for k,v in active.items()},'metadata':{k:enc(v) for k,v in metadata.items()},'manifests':[enc(b) for b in raws]}).encode()
+            request={'active':{k:enc(v) for k,v in active.items()},'metadata':{k:enc(v) for k,v in metadata.items()},'manifests':[enc(b) for b in raws]}
+            if artifact is not None: request['artifact']=artifact
+            request=json.dumps(request).encode()
             result=subprocess.run(self.command,input=request,capture_output=True,timeout=30,check=True)
             require(len(result.stdout)<=1500000,'candidate response bounds')
             reply=json.loads(result.stdout)

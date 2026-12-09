@@ -12,7 +12,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 from local_cas import StorageError
-from pack_archive import Limits, staged_archive
+from pack_archive import ArchiveIdentity, Limits, archive_snapshot, staged_archive
+import pack_archive
+from content_format import PackFormat, stage_pack
 
 class ArchiveTests(unittest.TestCase):
     def setUp(self):
@@ -51,6 +53,90 @@ class ArchiveTests(unittest.TestCase):
                 self.assertEqual(set(result), {self.h})
                 self.assertEqual(result[self.h].read_bytes(), self.data)
         self.assertEqual(list(self.stage.iterdir()), [])
+
+    def physical_identity(self):
+        raw = self.archive.read_bytes()
+        return ArchiveIdentity(hashlib.sha256(raw).hexdigest(), len(raw))
+
+    def test_exact_physical_identity_through_port(self):
+        self.make(self.good)
+        expected = self.physical_identity()
+        with self.archive.open('rb') as f:
+            with stage_pack(f, self.raw, 'win-x64', self.stage,
+                            archive_format=PackFormat.ZIP32, expected_archive=expected) as result:
+                self.assertEqual(result[self.h].read_bytes(), self.data)
+        self.assertEqual(list(self.stage.iterdir()), [])
+
+    def test_snapshot_descriptor_reused_for_zip_validation(self):
+        self.make(self.good)
+        identity = self.physical_identity()
+        original_parser = pack_archive._canonical_layout
+        original_zip = zipfile.ZipFile
+        opened = []
+
+        def observe_layout(handle, allowed):
+            opened.append(handle)
+            return original_parser(handle, allowed)
+
+        def observe_zip(handle, *args, **kwargs):
+            self.assertIs(handle, opened[0])
+            self.assertFalse(handle.closed)
+            return original_zip(handle, *args, **kwargs)
+
+        with patch('pack_archive._canonical_layout', side_effect=observe_layout), \
+             patch('pack_archive.zipfile.ZipFile', side_effect=observe_zip):
+            with self.archive.open('rb') as f:
+                with stage_pack(f, self.raw, 'win-x64', self.stage,
+                                expected_archive=identity) as result:
+                    self.assertEqual(result[self.h].read_bytes(), self.data)
+                    self.assertTrue(opened[0].closed)
+        self.assertEqual(len(opened), 1)
+        self.assertEqual(list(self.stage.iterdir()), [])
+
+    def test_snapshot_owns_exact_bytes_and_closes_on_consumer_failure(self):
+        self.make(self.good)
+        identity = self.physical_identity()
+        original = self.archive.read_bytes()
+        with self.archive.open('r+b') as source, self.assertRaisesRegex(RuntimeError, 'injected'):
+            with archive_snapshot(source, self.stage, Limits(), lambda n=0: None,
+                                  expected_archive=identity) as snapshot:
+                source.seek(0)
+                source.write(b'x' * len(original))
+                source.flush()
+                self.assertEqual(snapshot.read(), original)
+                raise RuntimeError('injected')
+        self.assertTrue(snapshot.closed)
+        self.assertEqual(list(self.stage.iterdir()), [])
+
+    def test_equivalent_repack_refused_before_parser(self):
+        self.make(self.good)
+        expected = self.physical_identity()
+        # Same logical content, different valid physical order and same size.
+        self.make(list(reversed(self.good)))
+        actual = self.physical_identity()
+        self.assertEqual(actual.size, expected.size)
+        self.assertNotEqual(actual.sha256, expected.sha256)
+        with patch('pack_archive._canonical_layout', side_effect=AssertionError('parser reached')) as parser:
+            with self.archive.open('rb') as f, self.assertRaisesRegex(StorageError, 'archive digest mismatch'):
+                with stage_pack(f, self.raw, 'win-x64', self.stage, expected_archive=expected):
+                    self.fail('unexpected staging')
+            parser.assert_not_called()
+        self.assertEqual(list(self.stage.iterdir()), [])
+
+    def test_invalid_identity_and_size_rejected(self):
+        self.make(self.good)
+        good = self.physical_identity()
+        for bad in (ArchiveIdentity('G'*64, good.size),
+                    ArchiveIdentity(good.sha256, True),
+                    ArchiveIdentity(good.sha256, good.size+1),
+                    ArchiveIdentity(good.sha256, Limits().archive+1),
+                    {'sha256': good.sha256, 'size': good.size}):
+            with self.subTest(bad=bad), patch('pack_archive._canonical_layout', side_effect=AssertionError('parser reached')) as parser:
+                with self.archive.open('rb') as f, self.assertRaises(StorageError):
+                    with stage_pack(f, self.raw, 'win-x64', self.stage, expected_archive=bad):
+                        self.fail('unexpected staging')
+                parser.assert_not_called()
+            self.assertEqual(list(self.stage.iterdir()), [])
 
     def test_cleanup_after_consumer_failure(self):
         self.make(self.good)

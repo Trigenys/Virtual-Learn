@@ -6,6 +6,7 @@ use std::ffi::CStr;
 mod admission;
 mod scheduler;
 mod runtime;
+mod transaction;
 mod pressure;
 #[cfg(test)] mod recovery_tests;
 #[cfg(all(test,target_os="linux"))] mod vm_lab;

@@ -89,6 +89,13 @@ impl SessionStore for SqliteSessionStore<'_>{
     }
 }
 
+fn freeze_scoped(tx:&rusqlite::Transaction<'_>,key:GroupKey,expected:Version,next:Version,at:i64)->rusqlite::Result<usize>{
+    let (mode,school,classroom,year,teacher)=bindings(key.session.scope);
+    // Existing schema triggers enforce classroom size and roster consistency.
+    tx.execute("UPDATE session_groups SET frozen_at=?8,membership_version=?9 WHERE group_id=?7 AND session_id=?1 AND membership_version=?10 AND frozen_at IS NULL AND EXISTS (SELECT 1 FROM lab_sessions s WHERE s.session_id=?1 AND s.mode=?2 AND s.school_id IS ?3 AND s.classroom_id IS ?4 AND s.year_id IS ?5 AND s.teacher_membership_id IS ?6)",
+        params![&key.session.session.bytes()[..],mode,school.as_ref().map(|x|&x[..]),classroom.as_ref().map(|x|&x[..]),year.as_ref().map(|x|&x[..]),teacher.as_ref().map(|x|&x[..]),&key.group.bytes()[..],at,next.value(),expected.value()])
+}
+
 impl GroupStore for SqliteSessionStore<'_>{
     type Receipt=SqliteReceipt;
     fn read_group(&self,key:GroupKey)->Result<Option<GroupSnapshot>,StoreError>{
@@ -110,11 +117,8 @@ impl GroupStore for SqliteSessionStore<'_>{
         if self.profile==Profile::Student{return Err(StoreError::UnsupportedOperation)}
         if at<0{return Err(StoreError::InvalidTime)}
         let next=expected.next().ok_or(StoreError::VersionExhausted)?;
-        let (mode,school,classroom,year,teacher)=bindings(key.session.scope);
         let ticket=transaction::submit(self.runtime,128,move|tx|{
-            // Existing schema triggers enforce classroom size and roster consistency.
-            let count=tx.execute("UPDATE session_groups SET frozen_at=?8,membership_version=?9 WHERE group_id=?7 AND session_id=?1 AND membership_version=?10 AND frozen_at IS NULL AND EXISTS (SELECT 1 FROM lab_sessions s WHERE s.session_id=?1 AND s.mode=?2 AND s.school_id IS ?3 AND s.classroom_id IS ?4 AND s.year_id IS ?5 AND s.teacher_membership_id IS ?6)",
-                params![&key.session.session.bytes()[..],mode,school.as_ref().map(|x|&x[..]),classroom.as_ref().map(|x|&x[..]),year.as_ref().map(|x|&x[..]),teacher.as_ref().map(|x|&x[..]),&key.group.bytes()[..],at,next.value(),expected.value()])?;
+            let count=freeze_scoped(tx,key,expected,next,at)?;
             match count{
                 0=>Ok(Decision::Conflict),
                 1=>Ok(Decision::Commit(next)),
@@ -272,3 +276,7 @@ mod tests{
     #[test] #[ignore="requires generated DB06 adapter fixtures"] fn dc05_real_t_wal(){exercise(Profile::Teacher,Journal::Wal,b'T',"wal")}
     #[test] #[ignore="requires generated DB06 adapter fixtures"] fn dc05_real_t_delete(){exercise(Profile::Teacher,Journal::Delete,b'T',"delete")}
 }
+
+#[cfg(test)]
+#[path="command_ledger_db06.rs"]
+mod command_ledger_db06;
